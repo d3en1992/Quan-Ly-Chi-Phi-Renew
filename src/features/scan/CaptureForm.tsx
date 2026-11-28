@@ -170,9 +170,11 @@ export function CaptureForm({ kind, setKind, allowed, note, setNote, input, onPi
       <p className="m-0 text-[12px] text-muted">AI đọc rồi điền sẵn để anh kiểm tra — app không tự lưu.</p>
 
       <Button variant="primary" size="lg" data-testid="scan-read" disabled={!canRead} onClick={onRead} className="justify-center">
-        <Icon name={busy ? 'hourglass_top' : 'auto_awesome'} />{busy ? busyLabel || 'AI đang đọc…' : 'Gửi cho AI'}
+        <Icon name={busy ? 'hourglass_top' : 'auto_awesome'} />{busy ? 'AI đang đọc…' : 'Gửi cho AI'}
       </Button>
-      {busy ? <Button className="justify-center" data-testid="scan-cancel" onClick={onCancel}><Icon name="close" />Thôi chờ (giữ lại ghi âm, ảnh, lời nhắn)</Button> : null}
+      {/* Lời báo đang tự thử lại: dòng chữ riêng dưới nút (xuống dòng được) — để trong nút thì chữ dài kéo nút tràn ngang trên điện thoại */}
+      {busy && busyLabel ? <p className="m-0 text-center text-[12.5px] text-muted" role="status" data-testid="scan-retry-note">{busyLabel}</p> : null}
+      {busy ? <Button className="h-auto min-h-9 justify-center whitespace-normal py-1.5 text-center" data-testid="scan-cancel" onClick={onCancel}><Icon name="close" />Thôi chờ (giữ lại ghi âm, ảnh, lời nhắn)</Button> : null}
     </div>
   );
 }

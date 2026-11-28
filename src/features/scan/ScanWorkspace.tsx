@@ -126,7 +126,7 @@ export function ScanWorkspace({ defaultKind = 'auto', lockKind = false, compact 
     setBusy(true);
     setBusyLabel('');
     // Chờ lâu thường là Google bận và máy chủ đang tự thử mô hình khác — báo để khỏi bấm lại
-    const slow = window.setTimeout(() => { if (run.current === id) setBusyLabel((l) => l || 'Google hơi bận — AI đang tự thử lại, cứ chờ…'); }, 15_000);
+    const slow = window.setTimeout(() => { if (run.current === id) setBusyLabel((l) => l || 'Google hơi bận — AI đang tự thử lại, anh cứ chờ, không cần bấm lại.'); }, 15_000);
     try {
       const files: AiFile[] = [];
       if (input?.kind === 'image') files.push({ mime: input.image.mime, base64: input.image.base64 });
