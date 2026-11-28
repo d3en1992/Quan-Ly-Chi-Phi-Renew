@@ -13,7 +13,7 @@
 //      (cách cũ { image_base64, mime_type } vẫn nhận)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import {
-  applyProjectGuess, buildPrompt, normalizeScan, pickFixture, promptKinds, SCAN_FIXTURES, scanExtras, supplierRecentProjects, workerRecentProjects,
+  applyProjectGuess, buildPrompt, foldVi, normalizeScan, pickFixture, promptKinds, SCAN_FIXTURES, scanExtras, supplierRecentProjects, workerRecentProjects,
   type ExpenseHistoryRow, type KindPermissions, type ScanContext, type ScanKind, type ScanRequestKind, type ScanResponse, type TimesheetHistoryRow,
 } from '../_shared/scan.ts';
 import fxInvoiceNew from './fixtures/hoa-don-ncc-moi.json' with { type: 'json' };
@@ -72,7 +72,12 @@ const DEFAULT_GROQ_MODELS = 'openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8
 /** Model Groq xem được ảnh (đổi bằng secret GROQ_VISION_MODELS) */
 const DEFAULT_GROQ_VISION = 'qwen/qwen3.8-27b';
 const DEFAULT_GROQ_WHISPER = 'whisper-large-v3-turbo';
-const GROQ_RESERVE_MS = 25_000;
+const GROQ_RESERVE_MS = 30_000;
+/** Model nhỏ để đoán loại (lượt token / phút tính riêng từng model) */
+const GROQ_CLASSIFY_MODEL = 'openai/gpt-oss-20b';
+/** Độ dài tối đa câu lệnh + lời nhắn gửi Groq (gói miễn phí ~8.000 token / phút; ảnh tự tốn thêm token) */
+const GROQ_MAX_CHARS_TEXT = 12_000;
+const GROQ_MAX_CHARS_IMAGE = 8_000;
 const MAX_BASE64 = 21_500_000; // tổng các tệp ~16 MB: PDF nhận tới 15 MB (app gửi bản đã nén nếu nén được), ảnh ~300 KB, ghi âm ~4 MB
 
 Deno.serve(async (req) => {
@@ -217,18 +222,22 @@ Deno.serve(async (req) => {
       }
     }
     // Gemini không được → Groq: ghi âm chép lời bằng Whisper, rồi model Groq điền mẫu JSON (có ảnh thì dùng model xem ảnh)
+    const groqErrors: string[] = [];
     if (groqUsable) {
       try {
-        const g = await askGroq(groqKey, buildPrompt(kind, note, ctx, perms), {
+        const g = await askGroq(groqKey, promptKinds(kind, perms), (k, n) => buildPrompt(k, note, slimContext(ctx, n), perms), {
           note, text,
           audio: files.filter((f) => String(f.mime_type).startsWith('audio/')),
           images: files.filter((f) => String(f.mime_type).startsWith('image/')),
-        });
+        }, groqErrors);
         if (g) return finish(g.raw, 'groq', g.model, g.transcript);
       } catch (e) {
-        console.error('Groq lỗi', e instanceof Error ? e.message : String(e));
+        groqErrors.push(e instanceof Error ? e.message : String(e));
       }
+      console.error('Groq lỗi', groqErrors.join(' | '));
       fails.push({ model: 'groq', status: 503 });
+      // Chế độ kiểm tra Groq: trả lý do lỗi (không có key trong đó) để biết sửa gì
+      if (body.engine === 'groq') return json(503, { error: 'Groq lỗi', groq_errors: groqErrors });
     }
     // Mọi model đều lỗi
     const codes = fails.map((f) => f.status);
@@ -248,9 +257,34 @@ Deno.serve(async (req) => {
 /**
  * Dự phòng Groq khi Gemini bận: ghi âm → Whisper chép lời tiếng Việt; rồi model chữ (gpt-oss) điền đúng mẫu JSON của câu lệnh.
  * Có ảnh → model xem được ảnh (Qwen). Trả null nếu mọi model Groq đều lỗi. PDF không gửi (Groq không đọc PDF).
+ * Gói miễn phí Groq chỉ nhận ~7–8 nghìn token / phút / model → câu lệnh phải gọn: "AI tự nhận" thì đoán loại trước
+ * (1 lần gọi ngắn), rồi chỉ gửi mẫu của loại đó + danh mục rút gọn (promptFor(loại, số dòng mỗi danh mục)).
  */
-async function askGroq(key: string, system: string, input: { note: string; text: string; audio: InFile[]; images: InFile[] }): Promise<{ raw: unknown; model: string; transcript: string } | null> {
+async function askGroq(
+  key: string,
+  kinds: ScanKind[],
+  promptFor: (kind: ScanKind, maxItems: number) => string,
+  input: { note: string; text: string; audio: InFile[]; images: InFile[] },
+  errs: string[] = [],
+): Promise<{ raw: unknown; model: string; transcript: string } | null> {
   const auth = { Authorization: `Bearer ${key}` };
+  const chat = async (model: string, system: string, user: unknown, maxTokens: number, timeoutMs: number) => {
+    const res = await fetch(`${GROQ_URL}/chat/completions`, {
+      method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({
+        model, temperature: 0.1, max_completion_tokens: maxTokens, response_format: { type: 'json_object' },
+        // gpt-oss: suy nghĩ ít cho nhanh; Qwen: giấu phần suy nghĩ để chỉ còn JSON
+        ...(model.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : { reasoning_format: 'hidden' }),
+        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+      }),
+    });
+    if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 300)}`);
+    const out = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+    const answer = String(out.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '')
+      .replace(/^\s*```(json)?/i, '').replace(/```\s*$/, '');
+    return JSON.parse(answer) as Record<string, unknown>;
+  };
+
   let transcript = '';
   for (const a of input.audio) {
     const bin = Uint8Array.from(atob(a.data!), (c) => c.charCodeAt(0));
@@ -267,37 +301,85 @@ async function askGroq(key: string, system: string, input: { note: string; text:
     input.images.length ? 'Người dùng gửi ảnh chứng từ (kèm dưới đây).' : '',
     transcript ? `Người dùng nói (ghi âm đã chép lời — đưa nguyên văn vào transcript): ${transcript}` : '',
     input.note.trim() ? `Ghi chú / lời nhắn: ${input.note.trim()}` : '',
-    input.text.trim() ? `Nội dung chữ (dán / từ tệp Excel):\n${input.text}` : '',
+    input.text.trim() ? `Nội dung chữ (dán / từ tệp Excel):\n${input.text.slice(0, 6_000)}` : '',
   ].filter(Boolean).join('\n') || 'Không có lời nhắn.';
+
+  // ---- Đoán loại khi có nhiều loại (AI tự nhận / Lưu thông tin) ----
+  let kind: ScanKind = kinds[0]!;
+  if (kinds.length > 1) {
+    const said = `${input.note} ${transcript} ${input.text.slice(0, 300)}`;
+    const byWord = FIXTURE_KIND[pickFixture('auto', said)] ?? 'invoice';
+    const hasHint = byWord !== 'invoice' || /hoa don|phieu giao|bien nhan|mua /.test(foldVi(said));
+    if (input.images.length || hasHint || !said.trim()) {
+      kind = kinds.includes(byWord) ? byWord : kinds[0]!; // ảnh: không có từ khóa thì coi là hóa đơn
+    } else {
+      try {
+        const sys = `Phân loại yêu cầu của người dùng app quản lý chi phí công trình xây dựng thành ĐÚNG MỘT loại:\n${kinds.map((k) => `- ${k}: ${KIND_HINT[k]}`).join('\n')}\nTrả về JSON {"kind": "<loại>"}.`;
+        const r = await chat(GROQ_CLASSIFY_MODEL, sys, userText, 300, 8_000);
+        if (kinds.includes(r.kind as ScanKind)) kind = r.kind as ScanKind;
+      } catch (e) {
+        errs.push(`phân loại: ${e instanceof Error ? e.message : String(e)}`);
+        kind = kinds.includes(byWord) ? byWord : kinds[0]!;
+      }
+    }
+  }
+
+  // ---- Câu lệnh gọn vừa giới hạn token (tiếng Việt ~2,3 ký tự / token) ----
+  const limit = input.images.length ? GROQ_MAX_CHARS_IMAGE : GROQ_MAX_CHARS_TEXT;
+  let system = '';
+  for (const n of [60, 40, 25, 15, 8, 0]) {
+    system = `${promptFor(kind, n)}\n\nChỉ trả về đúng 1 đối tượng JSON theo mẫu trên.`;
+    if (system.length + userText.length <= limit) break;
+  }
   const user = input.images.length
     ? [{ type: 'text', text: userText }, ...input.images.map((f) => ({ type: 'image_url', image_url: { url: `data:${f.mime_type};base64,${f.data}` } }))]
     : userText;
   const list = input.images.length ? env('GROQ_VISION_MODELS') || DEFAULT_GROQ_VISION : env('GROQ_MODELS') || DEFAULT_GROQ_MODELS;
-  const models = list.split(',').map((m) => m.trim()).filter(Boolean);
-  for (const model of models) {
+  for (const model of list.split(',').map((m) => m.trim()).filter(Boolean)) {
     try {
-      const res = await fetch(`${GROQ_URL}/chat/completions`, {
-        method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(input.images.length ? 25_000 : 15_000),
-        body: JSON.stringify({
-          model, temperature: 0.1, response_format: { type: 'json_object' },
-          // gpt-oss: suy nghĩ ít cho nhanh; Qwen: giấu phần suy nghĩ để chỉ còn JSON
-          ...(model.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : { reasoning_format: 'hidden' }),
-          messages: [{ role: 'system', content: `${system}\n\nChỉ trả về đúng 1 đối tượng JSON theo mẫu trên.` }, { role: 'user', content: user }],
-        }),
-      });
-      if (!res.ok) {
-        console.error('Groq lỗi', model, res.status, (await res.text()).slice(0, 200));
-        continue;
-      }
-      const out = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-      const answer = String(out.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '')
-        .replace(/^\s*```(json)?/i, '').replace(/```\s*$/, '');
-      return { raw: JSON.parse(answer), model: `groq:${model}`, transcript };
+      // Qwen gói miễn phí chỉ cho 1.000 token trả lời / phút
+      const raw = await chat(model, system, user, model.startsWith('qwen/') ? 900 : 2_000, input.images.length ? 25_000 : 15_000);
+      return { raw, model: `groq:${model}`, transcript };
     } catch (e) {
-      console.error('Groq lỗi', model, e instanceof Error ? e.message : String(e));
+      errs.push(`${model} (${system.length + userText.length} ký tự): ${e instanceof Error ? e.message : String(e)}`);
     }
   }
   return null;
+}
+
+/** Tên mẫu giả lập (đoán theo từ khóa) → loại */
+const FIXTURE_KIND: Record<string, ScanKind> = {
+  'hoa-don-ncc-moi': 'invoice', 'hoa-don-chu-mo': 'invoice', cccd: 'id_card', 'hop-dong': 'contract',
+  'tien-ung': 'advance', 'thu-tien': 'receipt', 'hd-thau-phu': 'subcontract', 'cham-cong': 'timesheet', 'cua-hang': 'shop',
+};
+/** Mô tả ngắn từng loại cho lần gọi phân loại */
+const KIND_HINT: Record<ScanKind, string> = {
+  invoice: 'hóa đơn / mua vật tư, vật liệu (xi măng, sắt, cát, copha…) cho công trình',
+  advance: 'chi tiền: ứng tiền cho thầu phụ / tổ thợ, hoặc trả nợ nhà cung cấp',
+  receipt: 'thu tiền: khách hàng / chủ nhà chuyển hoặc đưa tiền',
+  contract: 'hợp đồng / dự toán với khách hàng (chủ nhà)',
+  subcontract: 'hợp đồng giao khoán cho thầu phụ',
+  timesheet: 'chấm công thợ theo tuần',
+  id_card: 'lưu thông tin một người (CCCD, khách hàng, công nhân, thầu phụ, số điện thoại)',
+  shop: 'lưu thông tin cửa hàng / nhà cung cấp (bán gì, giá, địa chỉ)',
+};
+
+/** Danh mục rút gọn cho Groq: CT đang thi công trước, NCC / thợ dùng gần đây trước; bỏ lịch sử dài. 0 = không gửi danh mục */
+function slimContext(ctx: ScanContext, n: number): ScanContext {
+  const firstBy = (order: string[], all: string[]) => [...new Set([...order.filter((x) => all.includes(x)), ...all])].slice(0, n);
+  const active = ctx.project_meta.filter((p) => p.status === 'active').map((p) => p.name);
+  const projects = firstBy(active, ctx.projects);
+  const keep = (h: Record<string, string>, keys: string[]) => Object.fromEntries(keys.filter((k) => h[k]).map((k) => [k, h[k]!.slice(0, 70)]));
+  return {
+    ...ctx,
+    projects, project_hints: keep(ctx.project_hints, projects), project_meta: ctx.project_meta.filter((p) => projects.includes(p.name)),
+    suppliers: firstBy(ctx.recent_expenses.map((r) => r.supplier), ctx.suppliers), supplier_hints: {},
+    workers: firstBy(ctx.recent_timesheets.map((r) => r.worker), ctx.workers), worker_hints: {}, worker_aliases: {},
+    customers: ctx.customers.slice(0, n), employees: ctx.employees.slice(0, n), buyers: ctx.buyers.slice(0, n),
+    subcontractors: ctx.subcontractors.slice(0, n), subcontractor_hints: {},
+    expense_types: ctx.expense_types.slice(0, Math.max(n, 30)),
+    recent_expenses: [], recent_timesheets: [],
+  };
 }
 
 /** AI tự nhận ra loại mà người này không có quyền → không trả dữ liệu */
