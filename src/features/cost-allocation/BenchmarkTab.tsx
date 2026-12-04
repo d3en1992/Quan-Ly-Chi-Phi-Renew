@@ -144,10 +144,12 @@ function BenchmarkCard({ rec, b, canEdit, busy, picked, onToggle, onRename, onRe
   );
 }
 
-export function BenchmarkTab({ benchmarks, projects, buildLive, canEdit, busy, onRename, onRefresh, onDelete }: {
+export function BenchmarkTab({ benchmarks, projects, yearIds, buildLive, canEdit, busy, onRename, onRefresh, onDelete }: {
   benchmarks: AllocRecord[];
   /** Công trình có khối lượng sàn (so sánh được theo m²) */
   projects: { id: string; name: string }[];
+  /** Công trình của năm đang chọn (null = không lọc) — chỉ lọc danh sách chọn "Công trình", định mức đã lưu luôn hiện đủ */
+  yearIds: Set<string> | null;
   /** Số liệu mới nhất của 1 công trình, cùng dạng với định mức đã lưu */
   buildLive: (projectId: string) => Benchmark | null;
   canEdit: boolean; busy: boolean;
@@ -158,6 +160,7 @@ export function BenchmarkTab({ benchmarks, projects, buildLive, canEdit, busy, o
   const [view, setView] = useState<'group' | 'type'>('group');
   const [allTypes, setAllTypes] = useState(false);
 
+  const inYear = (k: string) => !yearIds || !k.startsWith('p:') || yearIds.has(k.slice(2));
   const options = useMemo(() => [
     ...projects.map((p) => ({ key: 'p:' + p.id, name: p.name, saved: false })),
     ...benchmarks.map((r) => ({ key: 'b:' + r.id, name: r.name ?? 'Định mức', saved: true })),
@@ -166,9 +169,9 @@ export function BenchmarkTab({ benchmarks, projects, buildLive, canEdit, busy, o
   const initial = useMemo(() => {
     const keys = benchmarks.slice(0, MAX_COMPARE).map((r) => 'b:' + r.id);
     const used = new Set(benchmarks.map((r) => String(r.data.nguonPid ?? '')));
-    for (const p of projects) if (keys.length < 2 && !used.has(p.id)) keys.push('p:' + p.id);
+    for (const p of projects) if (keys.length < 2 && !used.has(p.id) && (!yearIds || yearIds.has(p.id))) keys.push('p:' + p.id);
     return keys;
-  }, [benchmarks, projects]);
+  }, [benchmarks, projects, yearIds]);
   const keys = (sel ?? initial).filter((k) => options.some((o) => o.key === k));
   const items = useMemo(() => keys.flatMap((k): Item[] => {
     const o = options.find((x) => x.key === k)!;
@@ -208,7 +211,7 @@ export function BenchmarkTab({ benchmarks, projects, buildLive, canEdit, busy, o
               <Select aria-label={`Công trình so sánh ${LETTERS[i]}`} value={keys[i] ?? ''} onChange={(e) => setAt(i, e.target.value)}>
                 <option value="">{keys[i] ? '— Bỏ chọn —' : i === 2 ? '— Thêm (không bắt buộc) —' : '— Chọn —'}</option>
                 {[false, true].map((saved) => {
-                  const list = options.filter((o) => o.saved === saved && (o.key === keys[i] || !keys.includes(o.key)));
+                  const list = options.filter((o) => o.saved === saved && (o.key === keys[i] || (!keys.includes(o.key) && inYear(o.key))));
                   return list.length ? <optgroup key={String(saved)} label={saved ? 'Định mức đã lưu' : 'Công trình (số mới nhất)'}>{list.map((o) => <option key={o.key} value={o.key}>{o.name}</option>)}</optgroup> : null;
                 })}
               </Select>

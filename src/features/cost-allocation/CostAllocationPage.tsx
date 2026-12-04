@@ -19,7 +19,7 @@ import {
 import { formatDate, formatMoney, formatShortMoney } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
 import { useProjectsFull, type ProjectFull } from '@/features/projects/api';
-import { useReportData } from '@/features/reports/api';
+import { useProjectIdsInYear, useReportData } from '@/features/reports/api';
 import {
   toAllocSource, useAllExpenseLines, useAllocRecords, useCreateBenchmark, useDeleteBenchmark, useSaveConfig, useSaveFloorAreas, useSaveProjectAlloc, useUpdateBenchmark,
   type AllocRecord,
@@ -148,13 +148,17 @@ export function CostAllocationPage({ tab, onTabChange: setTab }: { tab: AllocTab
   const [rule, setRule] = useState({ tuKhoa: '', loai: '', nhom: '2' });
 
   const projects = useMemo(() => (projectsQ.data ?? []).filter((p) => !p.is_company_overhead), [projectsQ.data]);
+  // Ô chọn công trình chỉ hiện CT của năm đang chọn (04/12/2026); số liệu vẫn tính TRỌN công trình (mọi năm)
+  const yearIds = useProjectIdsInYear();
+  const yearProjects = useMemo(() => (yearIds ? projects.filter((p) => yearIds.has(p.id)) : projects), [projects, yearIds]);
   const recs = records.data ?? [];
   const configRec = recs.find((r) => r.kind === 'config');
   const benchmarks = useMemo(() => recs.filter((r) => r.kind === 'benchmark').sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))), [recs]);
   // Mặc định mở công trình có bảng sàn và đã từng lưu định mức / phân nhóm; không có thì công trình đầu danh sách
   const projectId = pid || (() => {
     const withData = new Set(recs.map((r) => (r.kind === 'benchmark' ? String(r.data.nguonPid ?? '') : r.project_id ?? '')));
-    return (projects.find((p) => withData.has(p.id) && floorAreaTotal(p.floor_areas as FloorRow[]) > 0) ?? projects.find((p) => floorAreaTotal(p.floor_areas as FloorRow[]) > 0) ?? projects[0])?.id ?? '';
+    const pool = yearProjects.length ? yearProjects : projects;
+    return (pool.find((p) => withData.has(p.id) && floorAreaTotal(p.floor_areas as FloorRow[]) > 0) ?? pool.find((p) => floorAreaTotal(p.floor_areas as FloorRow[]) > 0) ?? pool[0])?.id ?? '';
   })();
   const project = projects.find((p) => p.id === projectId);
   const projectRec = recs.find((r) => r.kind === 'project' && r.project_id === projectId);
@@ -204,7 +208,7 @@ export function CostAllocationPage({ tab, onTabChange: setTab }: { tab: AllocTab
     saveAlloc.mutate({ projectId: project.id, current: projectRec, changes: { theoHdtp } }, { onSuccess: () => toast('Đã lưu nhóm của HĐ thầu phụ'), onError: onErr });
   };
   const saveConfig = (changes: Parameters<typeof saveCfg.mutate>[0]['changes'], msg: string) => saveCfg.mutate({ current: configRec, changes }, { onSuccess: () => toast(msg), onError: onErr });
-  const projectOpts = projects.map((p) => ({ value: p.id, label: p.name }));
+  const projectOpts = projects.filter((p) => !yearIds || yearIds.has(p.id) || p.id === project.id).map((p) => ({ value: p.id, label: p.name }));
 
   if (phone && tab !== 'benchmark') {
     return (
@@ -317,7 +321,7 @@ export function CostAllocationPage({ tab, onTabChange: setTab }: { tab: AllocTab
     updateDm.mutate({ record: rec, fields }, { onSuccess: () => toast('Đã cập nhật định mức theo số liệu mới nhất'), onError: onErr });
   };
   const benchmarkTab = (
-    <BenchmarkTab benchmarks={benchmarks} projects={comparable} buildLive={buildLive} canEdit={canEdit} busy={updateDm.isPending}
+    <BenchmarkTab benchmarks={benchmarks} projects={comparable} yearIds={yearIds} buildLive={buildLive} canEdit={canEdit} busy={updateDm.isPending}
       onRename={(rec) => setRename({ rec, name: rec.name ?? '' })} onRefresh={refreshDm} onDelete={setDelDm} />
   );
 

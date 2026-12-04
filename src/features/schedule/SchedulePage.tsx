@@ -13,6 +13,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { hasLevel } from '@/lib/permissions';
 import { canEditRow } from '@/features/payments/shared';
+import { useProjectIdsInYear } from '@/features/reports/api';
 import { matchesSearch, todayIso } from '@/features/reports/shared';
 import {
   calendarOf, projectSchedule, useAddPhase, useAddTask, useCreatePlan, useDeletePhase, useDeletePlan, useSaveTemplate, useSchedData,
@@ -416,6 +417,7 @@ export function SchedulePage() {
   const today = todayIso();
 
   const data = q.data;
+  const yearIds = useProjectIdsInYear();
   const projectId = useMemo(() => {
     if (!data) return '';
     const ok = (id: string) => data.projects.some((p) => p.id === id);
@@ -423,9 +425,12 @@ export function SchedulePage() {
     if (ok(fromUrl)) return fromUrl;
     const saved = lsGet();
     if (ok(saved)) return saved;
-    const planned = data.projects.find((p) => p.status !== 'closed' && data.plans.some((x) => x.project_id === p.id));
-    return planned?.id ?? data.projects.find((p) => p.status === 'active')?.id ?? data.projects[0]?.id ?? '';
-  }, [data, params]);
+    // Mặc định lấy công trình của năm đang chọn
+    const inYear = (id: string) => !yearIds || yearIds.has(id);
+    const planned = data.projects.find((p) => p.status !== 'closed' && inYear(p.id) && data.plans.some((x) => x.project_id === p.id))
+      ?? data.projects.find((p) => p.status !== 'closed' && data.plans.some((x) => x.project_id === p.id));
+    return planned?.id ?? data.projects.find((p) => p.status === 'active' && inYear(p.id))?.id ?? data.projects.find((p) => p.status === 'active')?.id ?? data.projects[0]?.id ?? '';
+  }, [data, params, yearIds]);
   const choose = (id: string) => { lsSet(id); setParams((sp) => { const n = new URLSearchParams(sp); n.set('project', id); return n; }, { replace: true }); };
 
   const header = (extra?: ReactNode) => (
@@ -454,7 +459,9 @@ function ProjectSchedule(props: {
   const templates = [...DEFAULT_TEMPLATES, ...data.customTemplates];
   const phone = mode === 'phone';
 
-  const projectOpts = data.projects.filter((p) => p.status !== 'closed' || p.id === projectId || data.plans.some((x) => x.project_id === p.id))
+  // Chỉ công trình của năm đang chọn (04/12/2026); công trình đang mở luôn giữ
+  const yearIds = useProjectIdsInYear();
+  const projectOpts = data.projects.filter((p) => p.id === projectId || ((!yearIds || yearIds.has(p.id)) && (p.status !== 'closed' || data.plans.some((x) => x.project_id === p.id))))
     .map((p) => ({ value: p.id, label: `${p.name}${data.plans.some((x) => x.project_id === p.id) ? '' : ' · chưa lập'}` }));
   const actions = plan ? <>
     <Button onClick={() => setZalo(true)} data-testid="td-zalo"><Icon name="chat" />Báo cáo Zalo</Button>
