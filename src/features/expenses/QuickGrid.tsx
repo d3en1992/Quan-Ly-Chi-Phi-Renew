@@ -20,7 +20,8 @@ import { findDuplicates, historySuggest, isoToVn, type DupHit } from './logic';
 import type { ExpenseInput } from './schema';
 import { DuplicateDialog, toDupCandidate, type Lists } from './shared';
 
-const WIDTHS = [36, 92, 170, 250, 116, 0, 130, 170, 62];
+// Cột Nội dung (0 = phần còn lại) luôn ≥ 300px: tổng cột cố định 922 + 308 = minWidth bảng
+const WIDTHS = [36, 88, 150, 210, 108, 0, 124, 150, 56];
 const AC_LABEL: Partial<Record<Col, string>> = { type: 'Loại chi phí', project: 'Công trình', buyer: 'Người lập phiếu', supplier: 'Nhà cung cấp', description: 'Nội dung đã nhập' };
 const CREATE_KIND: Partial<Record<Col, CreatableKind>> = { type: 'expense_type', buyer: 'person', supplier: 'supplier' };
 
@@ -149,7 +150,7 @@ export function QuickGrid({ lists, expenses, today, onActiveDate }: {
         </Button>
       </header>
       <div className="tbl">
-        <table ref={tableRef} data-testid="quick-grid" className="!w-full table-fixed select-none" style={{ minWidth: 1140 }} onCopy={grid.onCopy} onPaste={(e) => grid.onPaste(e, (c) => COLS[c] === 'description')}>
+        <table ref={tableRef} data-testid="quick-grid" className="!w-full table-fixed select-none" style={{ minWidth: 1230 }} onCopy={grid.onCopy} onPaste={(e) => grid.onPaste(e, (c) => COLS[c] === 'description')}>
           <colgroup>{WIDTHS.map((w, i) => <col key={i} style={w ? { width: w } : undefined} />)}</colgroup>
           <thead>
             <tr>

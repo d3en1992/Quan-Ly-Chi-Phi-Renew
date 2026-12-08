@@ -79,8 +79,8 @@ export function LinesGrid({ draft, setDraft, suggestions, compact, bad, unsure, 
   return (
     <div className={cn('tbl rounded-lg border', bad ? 'border-bad' : 'border-line')}>
       <table ref={tableRef} data-testid="invoice-lines" className="!w-full table-fixed select-none [&_th]:border-r [&_th]:border-line-soft [&_tr>*:last-child]:border-r-0"
-        style={{ minWidth: compact ? 600 : 680 }} onCopy={grid.onCopy} onPaste={(e) => grid.onPaste(e, (c) => LCOLS[c] === 'name')}>
-        <colgroup><col style={{ width: 34 }} /><col style={{ minWidth: 160 }} /><col style={{ width: 70 }} /><col style={{ width: 80 }} /><col style={{ width: 112 }} /><col style={{ width: 112 }} /><col style={{ width: 36 }} /></colgroup>
+        style={{ minWidth: compact ? 640 : 720 }} onCopy={grid.onCopy} onPaste={(e) => grid.onPaste(e, (c) => LCOLS[c] === 'name')}>
+        <colgroup><col style={{ width: 34 }} /><col /><col style={{ width: 60 }} /><col style={{ width: 78 }} /><col style={{ width: 104 }} /><col style={{ width: 108 }} /><col style={{ width: 36 }} /></colgroup>
         <thead>
           <tr><th className="!px-0 !text-center">#</th><th>Tên vật tư</th><th>ĐVT</th><th className="!text-right">Số lượng</th><th className="!text-right">Đơn giá</th><th className="!text-right">Thành tiền</th><th /></tr>
         </thead>

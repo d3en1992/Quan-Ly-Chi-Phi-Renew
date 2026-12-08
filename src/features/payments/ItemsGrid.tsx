@@ -63,8 +63,8 @@ export function ItemsGrid({ items, onChange, disabled }: { items: ContractItem[]
   return (
     <div className="tbl rounded-lg border border-line">
       <table ref={tableRef} data-testid="items-table" className="!w-full table-fixed select-none [&_th]:border-r [&_th]:border-line-soft [&_tr>*:last-child]:border-r-0"
-        style={{ minWidth: 620 }} onCopy={grid.onCopy} onPaste={(e) => { setBuf(null); grid.onPaste(e, (c) => ICOLS[c] === 'name'); }}>
-        <colgroup><col style={{ width: 34 }} /><col style={{ minWidth: 160 }} /><col style={{ width: 70 }} /><col style={{ width: 90 }} /><col style={{ width: 120 }} /><col style={{ width: 130 }} /><col style={{ width: 36 }} /></colgroup>
+        style={{ minWidth: 680 }} onCopy={grid.onCopy} onPaste={(e) => { setBuf(null); grid.onPaste(e, (c) => ICOLS[c] === 'name'); }}>
+        <colgroup><col style={{ width: 34 }} /><col /><col style={{ width: 60 }} /><col style={{ width: 90 }} /><col style={{ width: 108 }} /><col style={{ width: 116 }} /><col style={{ width: 36 }} /></colgroup>
         <thead>
           <tr><th className="!px-0 !text-center">#</th><th>Hạng mục</th><th>ĐVT</th><th className="!text-right">Khối lượng</th><th className="!text-right">Đơn giá</th><th className="!text-right">Thành tiền</th><th /></tr>
         </thead>
