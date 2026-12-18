@@ -13,7 +13,7 @@ export const LEVEL_LABEL: Record<Level, string> = {
 export const MODULES = [
   'projects', 'expenses', 'expense_stats', 'timesheets', 'payments', 'payables',
   'cost_allocation', 'equipment', 'schedule', 'contacts',
-  'revenue', 'settlements', 'profit', 'dashboard', 'catalog', 'accounts',
+  'revenue', 'settlements', 'profit', 'dashboard', 'drawings', 'catalog', 'accounts',
 ] as const;
 export type ModuleKey = (typeof MODULES)[number];
 

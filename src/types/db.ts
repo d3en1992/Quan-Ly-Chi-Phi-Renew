@@ -184,6 +184,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"drawing_jobs": {
+                  Row: {
+                    "company_id": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"error": string | null,"external_id": string | null,"feature": string,"finished_at": string | null,"gemini_usd": number,"gemini_vnd": number,"id": string,"input_files": NonNullable<Json>,"options": NonNullable<Json>,"output_files": NonNullable<Json>,"progress": string | null,"project_id": string | null,"started_at": string | null,"status": string,"step": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"error"?: string | null,"external_id"?: string | null,"feature": string,"finished_at"?: string | null,"gemini_usd"?: number,"gemini_vnd"?: number,"id"?: string,"input_files"?: NonNullable<Json>,"options"?: NonNullable<Json>,"output_files"?: NonNullable<Json>,"progress"?: string | null,"project_id"?: string | null,"started_at"?: string | null,"status"?: string,"step"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"error"?: string | null,"external_id"?: string | null,"feature"?: string,"finished_at"?: string | null,"gemini_usd"?: number,"gemini_vnd"?: number,"id"?: string,"input_files"?: NonNullable<Json>,"options"?: NonNullable<Json>,"output_files"?: NonNullable<Json>,"progress"?: string | null,"project_id"?: string | null,"started_at"?: string | null,"status"?: string,"step"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "drawing_jobs_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "drawing_jobs_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"employees": {
                   Row: {
                     "archived": boolean,"company_id": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"full_name": string,"id": string,"note": string | null,"profile_id": string | null,"started_on": string | null,"title": string | null,"updated_at": string

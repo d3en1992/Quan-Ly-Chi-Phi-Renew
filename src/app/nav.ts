@@ -71,6 +71,15 @@ export const NAV_TABS: NavItem[] = [
   },
   { key: 'thietbi', path: '/thiet-bi', icon: 'build', label: 'Thiết Bị', module: 'equipment' },
   { key: 'dashboard', path: '/dashboard', icon: 'monitoring', label: 'Dashboard', module: 'dashboard' },
+  {
+    // 10 chức năng bản vẽ CAD (cad-automation\trien-khai-ban-ve\chuc-nang); danh sách ở features/drawings/features.ts
+    key: 'banve', path: '/ban-ve', icon: 'architecture', label: 'Tối Ưu Bản Vẽ', short: 'Bản vẽ',
+    subs: [
+      { key: 'bvchucnang', slug: 'chuc-nang', label: 'Chức năng', hint: 'Gửi file DWG, máy trả bộ bản vẽ chuẩn công ty', module: 'drawings', aka: 'cad chuẩn hóa bản vẽ' },
+      { key: 'bvviec', slug: 'viec', label: 'Việc đã gửi', short: 'Việc', hint: 'Trạng thái các bộ bản vẽ đã gửi, tải kết quả', module: 'drawings' },
+      { key: 'bvchiphi', slug: 'chi-phi-ai', label: 'Chi phí AI', short: 'Chi phí', hint: 'Tiền Gemini theo tháng và theo chức năng', module: 'drawings' },
+    ],
+  },
   AI_TAB,
   {
     key: 'caidat', path: '/cai-dat', icon: 'settings', label: 'Cài Đặt',
@@ -138,7 +147,7 @@ export function firstVisiblePath(perms: PermissionMap): string {
 }
 
 /** Mục "Thêm" trên điện thoại: các tab không nằm ở thanh dưới */
-export const PHONE_MORE_KEYS = ['chiphi', 'thauphu', 'thulai', 'kehoach', 'thietbi', 'caidat'];
+export const PHONE_MORE_KEYS = ['chiphi', 'thauphu', 'thulai', 'kehoach', 'thietbi', 'banve', 'caidat'];
 
 /** Điện thoại: lối tắt đầu trang Tổng quan (việc hay xem nhất, không có ở thanh dưới) — trỏ thẳng tab con */
 export const PHONE_HOME_SHORTCUTS: { tab: string; sub: string; label: string; icon: string }[] = [

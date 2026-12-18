@@ -1,0 +1,113 @@
+// 10 chức năng bản vẽ CAD — MỘT chỗ duy nhất. Nguồn: D:\10-CONG-VIEC\cad-automation\trien-khai-ban-ve\chuc-nang\README.md
+// (anh Đen chốt 17/12/2026). Chức năng nào phía CAD chấm đạt thì đổi `status` sang 'trial' / 'ready' ở đây.
+// Mã `code` = 2 chữ số đầu tên thư mục chức năng, cũng là cột `feature` của bảng drawing_jobs.
+
+export type FeatureStatus = 'ready' | 'trial' | 'planned';
+
+export type FeatureStep = {
+  key: string;      // cột `step` của drawing_jobs
+  label: string;
+  hint: string;
+  accept: string[]; // đuôi file nhận
+};
+
+export type DrawingFeature = {
+  code: string;     // '01'..'10'
+  folder: string;   // thư mục trong cad-automation\trien-khai-ban-ve\chuc-nang
+  name: string;
+  short: string;    // tên ngắn trên thẻ
+  icon: string;     // Material Symbols
+  input: string;
+  output: string;
+  status: FeatureStatus;
+  steps?: FeatureStep[];
+};
+
+export const STATUS_LABEL: Record<FeatureStatus, { label: string; tone: 'good' | 'accent' | 'neutral' }> = {
+  ready: { label: 'Dùng được', tone: 'good' },
+  trial: { label: 'Đang làm', tone: 'accent' },
+  planned: { label: 'Chờ bàn', tone: 'neutral' },
+};
+
+const DWG = ['.dwg'];
+const BASE_INPUT = 'Mặt bằng đã chuẩn hóa (đầu ra của chức năng 1)';
+
+export const DRAWING_FEATURES: DrawingFeature[] = [
+  {
+    code: '01', folder: '01-chuan-hoa', name: 'Chuẩn hóa bản vẽ', short: 'Chuẩn hóa', icon: 'auto_fix_high',
+    input: 'Một file DWG có toàn bộ bản vẽ (kiến trúc, kết cấu, điện, nước), hoặc bản phác, ảnh 3D đã chốt',
+    output: 'Chính bản vẽ đó chuẩn lại: layer, chữ, dim, đường nét, khung tên, số tờ; DWG 2007 in được A3',
+    status: 'trial',
+    steps: [
+      { key: 'lam-sach', label: 'Làm sạch', hint: 'Bản phác (mặt bằng bố trí, vẽ tay) → bản CAD đúng layer, nét', accept: DWG },
+      { key: 'mat-tien', label: 'Mặt đứng từ ảnh 3D', hint: 'Ảnh phối cảnh khách đã chốt + mặt bằng → mặt đứng, mặt cắt', accept: [...DWG, '.jpg', '.jpeg', '.png'] },
+      { key: 'chuan-hoa', label: 'Chuẩn hóa', hint: 'Layer, chữ, dim, nét, khung tên; kiểm tra, đánh lại số tờ', accept: DWG },
+    ],
+  },
+  {
+    code: '02', folder: '02-kich-thuoc-cua', name: 'Xuất bản vẽ kích thước và bản vẽ cửa', short: 'Kích thước, cửa', icon: 'straighten',
+    input: BASE_INPUT,
+    output: 'Tờ kích thước từng tầng (giữ tường, cửa, thang, bếp, thiết bị vệ sinh, thêm dim) và tờ bố trí cửa có mã cửa',
+    status: 'planned',
+  },
+  {
+    code: '03', folder: '03-dien-dong-luc', name: 'Xuất bản vẽ điện động lực', short: 'Điện động lực', icon: 'power',
+    input: BASE_INPUT,
+    output: 'Mặt bằng ổ cắm, nguồn máy lạnh, bếp, máy nước nóng; sơ đồ tủ điện; bảng số lượng',
+    status: 'planned',
+  },
+  {
+    code: '04', folder: '04-dien-chieu-sang', name: 'Xuất bản vẽ điện chiếu sáng', short: 'Điện chiếu sáng', icon: 'lightbulb',
+    input: BASE_INPUT,
+    output: 'Mặt bằng đèn, công tắc, dây ra đèn; bảng đếm số lượng',
+    status: 'planned',
+  },
+  {
+    code: '05', folder: '05-cap-thoat-nuoc', name: 'Xuất bản vẽ cấp thoát nước', short: 'Cấp thoát nước', icon: 'water_drop',
+    input: BASE_INPUT,
+    output: 'Mặt bằng cấp, mặt bằng thoát, sơ đồ, bể tự hoại, bảng vật tư',
+    status: 'planned',
+  },
+  {
+    code: '06', folder: '06-tran-la-phong', name: 'Xuất bản vẽ trần la phông', short: 'Trần la phông', icon: 'roofing',
+    input: BASE_INPUT,
+    output: 'Mặt bằng trần từng tầng, cao độ trần, mặt cắt giật cấp, diện tích trần',
+    status: 'planned',
+  },
+  {
+    code: '07', folder: '07-op-lat-gach', name: 'Xuất bản vẽ ốp lát gạch', short: 'Ốp lát gạch', icon: 'grid_on',
+    input: BASE_INPUT,
+    output: 'Mặt bằng lát gạch từng tầng, khai triển ốp tường WC, bảng diện tích và số viên',
+    status: 'planned',
+  },
+  {
+    code: '08', folder: '08-mong', name: 'Xuất bản vẽ móng', short: 'Móng', icon: 'foundation',
+    input: BASE_INPUT,
+    output: 'Mặt bằng móng, định vị tim cọc, chi tiết đài, dầm móng, thống kê thép',
+    status: 'planned',
+  },
+  {
+    code: '09', folder: '09-cot-da-san', name: 'Xuất bản vẽ cột, đà, sàn và bố trí thép', short: 'Cột, đà, sàn', icon: 'view_column',
+    input: BASE_INPUT,
+    output: 'Mặt bằng cột, chi tiết cột, mặt bằng đà sàn, chi tiết đà, thép sàn, thống kê thép',
+    status: 'planned',
+  },
+  {
+    code: '10', folder: '10-cau-thang', name: 'Xuất bản vẽ kết cấu cầu thang toàn bộ nhà', short: 'Cầu thang', icon: 'stairs',
+    input: BASE_INPUT,
+    output: 'Mặt bằng, mặt cắt và thép cầu thang cho tất cả các tầng',
+    status: 'planned',
+  },
+];
+
+export function featureByCode(code: string): DrawingFeature | undefined {
+  return DRAWING_FEATURES.find((f) => f.code === code);
+}
+
+/** Tên hiện cho một việc: "Chuẩn hóa bản vẽ · Làm sạch" */
+export function jobLabel(feature: string, step: string | null): string {
+  const f = featureByCode(feature);
+  if (!f) return `Chức năng ${feature}`;
+  const s = f.steps?.find((x) => x.key === step);
+  return s ? `${f.short} · ${s.label}` : f.short;
+}

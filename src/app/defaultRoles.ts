@@ -16,6 +16,7 @@ export const DEFAULT_ROLE_GRID: [string, string, string, string, string, string]
   ['settlements', 'f', 'f', 'f', 'h', 'h'],
   ['profit', 'f', 'f', 'v', 'h', 'h'],
   ['dashboard', 'f', 'f', 'v', 'h', 'h'],
+  ['drawings', 'f', 'f', 'h', 'h', 'h'], // thêm 18/12/2026, migration 20261218000024
   ['catalog', 'f', 'v', 'v', 'h', 'h'],
   ['accounts', 'f', 'h', 'h', 'h', 'h'],
 ];

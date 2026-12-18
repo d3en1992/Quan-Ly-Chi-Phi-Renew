@@ -7,6 +7,7 @@ import { ErrorState, LoadingState, PageHeader } from '@/components/ui/misc';
 import { Button } from '@/components/ui/button';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { AssistantPage } from '@/features/scan/AssistantPage';
+import { DrawingCostPage, DrawingFeaturesPage, DrawingJobsPage } from '@/features/drawings/DrawingsPage';
 import { ChangePasswordPage } from '@/features/auth/ChangePasswordPage';
 import { AccountsTab } from '@/features/accounts/AccountsTab';
 import { RolesTab } from '@/features/accounts/RolesTab';
@@ -87,6 +88,9 @@ const SUB_PAGES: Record<string, (go: (subKey: string) => void) => ReactNode> = {
   phanquyen: () => <><div className="hidden sm:block"><PageHeader title="Phân Quyền" sub="Quyền xem / nhập từng mục, xếp theo tab trên menu" /></div><RolesTab /></>,
   xuat: () => <ExportPage />,
   thungrac: () => <TrashPage />,
+  bvchucnang: () => <DrawingFeaturesPage />,
+  bvviec: () => <DrawingJobsPage />,
+  bvchiphi: () => <DrawingCostPage />,
 };
 
 function Guard({ item, children }: { item: NavItem; children: ReactNode }) {

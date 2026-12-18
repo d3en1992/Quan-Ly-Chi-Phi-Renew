@@ -17,7 +17,7 @@ const ALL_SUBS = Object.fromEntries(NAV_TABS.map((t) => [t.key, (t.subs ?? []).m
 const EXPECT: Record<string, Record<string, string[]>> = {
   admin: ALL_SUBS,
   giamdoc: { ...ALL_SUBS, caidat: ['danhba', 'danhmuc', 'xuat', 'thungrac'] },
-  quanly: { ...ALL_SUBS, caidat: ['danhba', 'danhmuc', 'xuat', 'thungrac'] },
+  quanly: Object.fromEntries(Object.entries({ ...ALL_SUBS, caidat: ['danhba', 'danhmuc', 'xuat', 'thungrac'] }).filter(([k]) => k !== 'banve')),
   ketoan: {
     congtrinh: [], chiphi: ['nhap', 'tracuu'], chamcong: [], thauphu: ['hdtp', 'ncc', 'phieuchi'],
     kehoach: ['tiendo'], trolyai: [], caidat: ['danhba', 'xuat', 'thungrac'],
@@ -35,9 +35,9 @@ describe('menu theo vai trò', () => {
     });
   });
 
-  it('menu 10 tab, đúng thứ tự (Trợ lý AI ngay dưới Dashboard)', () => {
+  it('menu 11 tab, đúng thứ tự (Tối Ưu Bản Vẽ ngay trên Trợ lý AI)', () => {
     expect(NAV_TABS.map((t) => t.label)).toEqual([
-      'Công Trình', 'Chi Phí', 'Chấm Công', 'Thầu Phụ & NCC', 'Thu & Lãi', 'Kế Hoạch', 'Thiết Bị', 'Dashboard', 'Trợ lý AI', 'Cài Đặt',
+      'Công Trình', 'Chi Phí', 'Chấm Công', 'Thầu Phụ & NCC', 'Thu & Lãi', 'Kế Hoạch', 'Thiết Bị', 'Dashboard', 'Tối Ưu Bản Vẽ', 'Trợ lý AI', 'Cài Đặt',
     ]);
   });
 

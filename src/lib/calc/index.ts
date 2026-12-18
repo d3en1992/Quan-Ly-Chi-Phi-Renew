@@ -11,3 +11,4 @@ export * from './stats';
 export * from './projectDetail';
 export * from './expense';
 export * from './cost-allocation';
+export * from './drawing-cost';
