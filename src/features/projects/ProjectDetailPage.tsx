@@ -19,6 +19,7 @@ import { ALL_YEARS, collapseBreakdown, inYear, inYearLoose, percentOf, projectCo
 import { formatDate, formatMoney } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
 import { supabase } from '@/lib/supabase';
+import { EditExpenseById } from '@/features/expenses/EditExpenseSheet';
 import { buildRows, DetailSheet, PaidPill, SOURCE_LABEL, type Row } from '@/features/reports/ExpenseStatsPage';
 import { useReportData, type ReportData } from '@/features/reports/api';
 import { useReport } from '@/features/reports/shared';
@@ -84,6 +85,8 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
   const update = useUpdateProject();
   const del = useDeleteProject();
   const [open, setOpen] = useState<Row | null>(null);
+  const [editExpenseId, setEditExpenseId] = useState<string | null>(null);
+  const canEditExpense = hasLevel(access.permissions, 'expenses', 'add');
 
   const nums = useMemo(() => projectNumbers(data, years, data.loadedAt), [data, years]);
   const n = nums.of(project);
@@ -222,7 +225,8 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
       <DateSheet open={dateAction === 'close'} title="Quyết toán công trình" label="Ngày quyết toán" busy={update.isPending} onClose={() => setDateAction(null)} onSubmit={(d) => void setStatus('close', d)} />
       <ConfirmDialog open={deleting} onOpenChange={setDeleting} title="Xóa công trình?" danger busy={del.isPending} confirmLabel="Xóa"
         message={<>Xóa công trình <b>{project.name}</b>? Chỉ xóa được khi công trình không còn dữ liệu (hóa đơn, chấm công, phiếu chi, thu…). Công trình bị xóa vào Thùng Rác.</>} onConfirm={() => void doDelete()} />
-      <DetailSheet row={open} onClose={() => setOpen(null)} />
+      <DetailSheet row={open} onClose={() => setOpen(null)} onEdit={canEditExpense ? (id) => { setOpen(null); setEditExpenseId(id); } : undefined} />
+      <EditExpenseById id={editExpenseId} onClose={() => setEditExpenseId(null)} />
     </>
   );
 }
