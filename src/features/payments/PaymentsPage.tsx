@@ -148,6 +148,15 @@ export function PaymentsPage() {
   const allocated = useMemo(() => allocatedByPayment(data?.allocations ?? []), [data]);
   const paged = usePaged(rows, 50, `${kind}|${project}|${q}|${yearSel}`);
   const total = sumOf(rows, (r) => r.amount);
+  // Tách tổng theo loại: "Tất cả" gộp cả trả thầu phụ (dòng B ở Chi tiết CT) lẫn trả nợ NCC (nằm trong A) → ghi rõ từng phần cho khỏi nhầm
+  const subTotal = sumOf(rows.filter((r) => r.kind !== 'supplier_payment'), (r) => r.amount);
+  const nccTotal = sumOf(rows.filter((r) => r.kind === 'supplier_payment'), (r) => r.amount);
+  const summary = (
+    <span data-testid="pay-summary">
+      {rows.length} phiếu · {formatShortMoney(total)}
+      {subTotal && nccTotal ? <> (thầu phụ <span className="num" data-testid="pay-summary-sub">{formatMoney(subTotal)}</span> · trả nợ NCC <span className="num">{formatMoney(nccTotal)}</span>)</> : null}
+    </span>
+  );
 
   if (query.isPending) return <><PageHeader title="Phiếu Chi" /><Card><LoadingState label="Đang tải phiếu chi…" /></Card></>;
   if (query.isError || !data || !calc) return <><PageHeader title="Phiếu Chi" /><Card><ErrorState error={query.error} onRetry={() => void query.refetch()} /></Card></>;
@@ -177,7 +186,7 @@ export function PaymentsPage() {
   if (phone) {
     return (
       <>
-        <PageHeader title="Phiếu chi" sub={<span data-testid="pay-summary">{rows.length} phiếu · {formatShortMoney(total)}</span>} />
+        <PageHeader title="Phiếu chi" sub={summary} />
         {canAdd ? <Button variant="primary" size="lg" data-testid="pay-add" onClick={() => setDraft(blankPayDraft())}><Icon name="add" />Ghi phiếu chi</Button> : null}
         {filters}
         {rows.length === 0 ? <Card><EmptyState icon="account_balance_wallet" title="Chưa có phiếu chi trong kỳ này" /></Card> : (
@@ -205,7 +214,7 @@ export function PaymentsPage() {
       {canAdd ? <EntryGrid data={data} calc={calc} /> : null}
       {filters}
       <Card>
-        <CardHeader title="Lịch sử phiếu chi" sub={<span data-testid="pay-summary">{rows.length} phiếu · {formatShortMoney(total)}</span>} />
+        <CardHeader title="Lịch sử phiếu chi" sub={summary} />
         {rows.length === 0 ? <EmptyState icon="account_balance_wallet" title="Chưa có phiếu chi trong kỳ này" /> : (
           <>
             <div className="tbl">
