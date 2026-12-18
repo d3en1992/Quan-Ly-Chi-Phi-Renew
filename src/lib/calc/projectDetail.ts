@@ -58,6 +58,33 @@ export function projectSubcontracts(
     .map((h) => ({ id: h.id, subcontractorId: h.subcontractor_id, date: h.date, total: subcontractTotal(h), paid: paid.get(h.id)?.paid ?? 0, debt: paid.get(h.id)?.debt ?? 0 }));
 }
 
+export type UncontractedPaymentRow = { subcontractorId: string; lastDate: string | null; count: number; paid: number };
+
+/**
+ * Thầu phụ được chi tiền ở công trình này mà KHÔNG có hợp đồng (việc nhỏ trả theo phiếu, 18/12/2026).
+ * Tiền này đã nằm trong B (đã ứng thầu phụ); hàm chỉ để tab Thầu phụ hiện đủ, không tạo nợ.
+ * Cặp thầu phụ × công trình đã có HĐ thì phiếu đã tính vào HĐ đó (`subcontractPayables`) → bỏ qua ở đây.
+ */
+export function projectUncontractedPayments(
+  projectId: string,
+  contracts: readonly CalcSubcontract[],
+  payments: readonly CalcPayment[],
+  years: YearFilter,
+): UncontractedPaymentRow[] {
+  const withContract = new Set(contracts.filter((h) => h.project_id === projectId).map((h) => h.subcontractor_id));
+  const m = new Map<string, UncontractedPaymentRow>();
+  for (const u of payments) {
+    if ((u.kind !== 'advance' && u.kind !== 'progress') || u.project_id !== projectId || !u.subcontractor_id) continue;
+    if (withContract.has(u.subcontractor_id) || !inYearLoose(u.date, years)) continue;
+    let r = m.get(u.subcontractor_id);
+    if (!r) { r = { subcontractorId: u.subcontractor_id, lastDate: null, count: 0, paid: 0 }; m.set(u.subcontractor_id, r); }
+    r.count++;
+    r.paid += u.amount || 0;
+    if (u.date && (!r.lastDate || u.date > r.lastDate)) r.lastDate = u.date;
+  }
+  return [...m.values()].sort((a, b) => (b.lastDate ?? '').localeCompare(a.lastDate ?? ''));
+}
+
 export type ProjectCostSummary = {
   /** Nợ thầu phụ = Σ phần chưa trả của từng hợp đồng (HĐ trả dư không làm giảm nợ HĐ khác) */
   subcontractDebt: number;

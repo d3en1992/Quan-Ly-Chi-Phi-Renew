@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { transformSnapshot } from '../../../../scripts/legacy/transform.ts';
 import {
-  ALL_YEARS, buildProfitIndex, collapseBreakdown, profitContext, projectCostByType, projectCostSummary, projectProfit, projectSubcontracts,
+  ALL_YEARS, buildProfitIndex, collapseBreakdown, profitContext, projectCostByType, projectCostSummary, projectProfit, projectSubcontracts, projectUncontractedPayments,
   type CalcData,
 } from '../index';
 
@@ -106,5 +106,21 @@ describe('thầu phụ: tổng hợp theo từng thầu phụ', () => {
       { id: 'b', kind: 'progress', date: '2026-02-01', amount: 100, project_id: 'p2', subcontractor_id: 'tp1', subcontract_id: 'h2' },
     ];
     expect(subcontractorStandings(subs, pays).get('tp1')).toEqual({ contracts: 2, total: 1500, paid: 1300, debt: 400 });
+  });
+});
+
+describe('thầu phụ được chi mà không có hợp đồng (tab Thầu phụ)', () => {
+  const subs = [{ id: 'h1', project_id: 'p1', subcontractor_id: 'tp1', date: '2026-02-01', value: 1000, legacy_variation: 0 }];
+  const pays = [
+    { id: 'a', kind: 'advance', date: '2026-02-05', amount: 400, project_id: 'p1', subcontractor_id: 'tp1' }, // có HĐ → không tính
+    { id: 'b', kind: 'advance', date: '2026-03-01', amount: 70, project_id: 'p1', subcontractor_id: 'tp3' },
+    { id: 'c', kind: 'advance', date: '2026-04-01', amount: 30, project_id: 'p1', subcontractor_id: 'tp3' },
+    { id: 'd', kind: 'advance', date: '2025-12-01', amount: 9, project_id: 'p1', subcontractor_id: 'tp4' }, // khác năm
+    { id: 'e', kind: 'advance', date: '2026-03-01', amount: 5, project_id: 'p2', subcontractor_id: 'tp3' }, // khác CT
+    { id: 'n', kind: 'supplier_payment', date: '2026-04-01', amount: 200, project_id: 'p1', supplier_id: 's1' },
+  ];
+  it('gom theo thầu phụ, bỏ cặp đã có HĐ, CT khác, phiếu trả NCC; lọc năm', () => {
+    expect(projectUncontractedPayments('p1', subs, pays, [2026])).toEqual([{ subcontractorId: 'tp3', lastDate: '2026-04-01', count: 2, paid: 100 }]);
+    expect(projectUncontractedPayments('p1', subs, pays, ALL_YEARS).map((r) => r.subcontractorId)).toEqual(['tp3', 'tp4']);
   });
 });

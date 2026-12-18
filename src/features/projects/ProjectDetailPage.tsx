@@ -15,7 +15,7 @@ import { Field, Input } from '@/components/ui/input';
 import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill, SubTabs } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
-import { ALL_YEARS, collapseBreakdown, inYear, inYearLoose, percentOf, projectCostByType, projectCostSummary, projectDays, projectK, projectSubcontracts, type YearFilter } from '@/lib/calc';
+import { ALL_YEARS, collapseBreakdown, inYear, inYearLoose, percentOf, projectCostByType, projectCostSummary, projectDays, projectK, projectSubcontracts, projectUncontractedPayments, type YearFilter } from '@/lib/calc';
 import { formatDate, formatMoney } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
 import { supabase } from '@/lib/supabase';
@@ -97,6 +97,7 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
 
   const byType = useMemo(() => collapseBreakdown(projectCostByType(project.id, data, scope, typeName), 8), [data, project.id, scope]); // eslint-disable-line react-hooks/exhaustive-deps
   const subs = useMemo(() => projectSubcontracts(project.id, data.subcontracts, data.payments, scope), [data, project.id, scope]);
+  const subsNoContract = useMemo(() => projectUncontractedPayments(project.id, data.subcontracts, data.payments, scope), [data, project.id, scope]);
   const cost = projectCostSummary(n, subs);
   const days = projectDays(project, years, data.loadedAt);
   const k = projectK(project);
@@ -217,7 +218,7 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
         </div>
       ) : null}
       {tab === 'invoices' ? <InvoicesTab data={data} projectId={project.id} years={scope} onOpen={setOpen} /> : null}
-      {tab === 'subs' ? <SubsTab data={data} rows={subs} /> : null}
+      {tab === 'subs' ? <SubsTab data={data} rows={subs} extra={subsNoContract} /> : null}
       {tab === 'receipts' && money ? <ReceiptsTab projectId={project.id} years={scope} /> : null}
 
       <ProjectFormSheet open={editing} onClose={() => setEditing(false)} project={project} />
@@ -269,28 +270,47 @@ function InvoicesTab({ data, projectId, years, onOpen }: { data: ReportData; pro
   );
 }
 
-function SubsTab({ data, rows }: { data: ReportData; rows: ReturnType<typeof projectSubcontracts> }) {
+function SubsTab({ data, rows, extra }: { data: ReportData; rows: ReturnType<typeof projectSubcontracts>; extra: ReturnType<typeof projectUncontractedPayments> }) {
   const phone = useLayoutMode() === 'phone';
-  if (rows.length === 0) return <Card><EmptyState icon="engineering" title="Chưa có hợp đồng thầu phụ" /></Card>;
+  if (rows.length === 0 && extra.length === 0) return <Card><EmptyState icon="engineering" title="Chưa có hợp đồng thầu phụ" /></Card>;
+  const name = (id: string) => data.subcontractorName.get(id) ?? '—';
+  // Thầu phụ được chi mà không có HĐ (việc nhỏ trả theo phiếu): không có nợ, chỉ hiện số đã trả
+  const noContract = <Pill tone="neutral">Không HĐ</Pill>;
+  const paidNote = (count: number, last: string | null) => `${count} phiếu chi · gần nhất ${formatDate(last)}`;
   if (phone) return (
-    <MiniList items={rows.map((r) => ({
-      key: r.id, title: data.subcontractorName.get(r.subcontractorId) ?? '—',
-      sub: `HĐ ${formatDate(r.date)} · ${formatMoney(r.total)}`,
-      value: Math.round(r.debt) > 0 ? <span className="text-bad">{formatMoney(r.debt)}</span> : <Pill tone="good">Đã trả đủ</Pill>,
-      valueSub: `đã trả ${formatMoney(r.paid)}`,
-    }))} />
+    <MiniList items={[
+      ...rows.map((r) => ({
+        key: r.id, title: name(r.subcontractorId),
+        sub: `HĐ ${formatDate(r.date)} · ${formatMoney(r.total)}`,
+        value: Math.round(r.debt) > 0 ? <span className="text-bad">{formatMoney(r.debt)}</span> : <Pill tone="good">Đã trả đủ</Pill>,
+        valueSub: `đã trả ${formatMoney(r.paid)}`,
+      })),
+      ...extra.map((r) => ({
+        key: `nc-${r.subcontractorId}`, title: name(r.subcontractorId),
+        sub: `Không hợp đồng · ${paidNote(r.count, r.lastDate)}`,
+        value: formatMoney(r.paid), valueSub: 'đã trả',
+      })),
+    ]} />
   );
   return (
     <Card>
       <div className="tbl">
-        <table>
+        <table data-testid="detail-subs">
           <thead><tr><th>Thầu phụ</th><th>Ngày HĐ</th><th className="!text-right">Giá trị HĐ</th><th className="!text-right">Đã trả</th><th className="!text-right">Còn phải trả</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <td className="font-semibold">{data.subcontractorName.get(r.subcontractorId) ?? '—'}</td><td className="num">{formatDate(r.date)}</td>
+                <td className="font-semibold">{name(r.subcontractorId)}</td><td className="num">{formatDate(r.date)}</td>
                 <td className="text-right"><Money value={r.total} /></td><td className="text-right"><Money value={r.paid} /></td>
                 <td className="text-right">{Math.round(r.debt) > 0 ? <Money value={r.debt} className="text-bad" /> : <Pill tone="good">Đã trả đủ</Pill>}</td>
+              </tr>
+            ))}
+            {extra.map((r) => (
+              <tr key={`nc-${r.subcontractorId}`} data-testid="detail-subs-nocontract">
+                <td className="font-semibold">{name(r.subcontractorId)}<div className="text-[11.5px] font-normal text-muted">{paidNote(r.count, r.lastDate)}</div></td>
+                <td>{noContract}</td>
+                <td className="text-right text-faint">—</td><td className="text-right"><Money value={r.paid} /></td>
+                <td className="text-right text-faint">—</td>
               </tr>
             ))}
           </tbody>
