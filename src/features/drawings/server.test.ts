@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { patchFromServer, type JobRow } from '../../../supabase/functions/_shared/drawings.ts';
+import { DRAWING_FEATURES, fileProblem } from './features';
+
+const now = new Date('2026-12-19T05:00:00Z');
+const row: JobRow = { id: 'a', status: 'queued', progress: null, external_id: 'x', options: { gemini: true }, started_at: null, created_at: '2026-12-19T04:59:00Z' };
+
+describe('patchFromServer', () => {
+  it('đang làm: bỏ số đếm, cùng bước thì không ghi lại', () => {
+    const p = patchFromServer(row, { id: 'x', trang_thai: 'dang-lam', buoc: 'Xuất ảnh xem 3/8' }, now);
+    expect(p).toMatchObject({ status: 'running', progress: 'Xuất ảnh xem', started_at: now.toISOString() });
+    expect(patchFromServer({ ...row, status: 'running', progress: 'Xuất ảnh xem' }, { id: 'x', trang_thai: 'dang-lam', buoc: 'Xuất ảnh xem 4/8' }, now)).toBeNull();
+  });
+  it('xong: giữ DWG và ảnh, bỏ báo cáo máy, giữ tùy chọn cũ, ghi tiền', () => {
+    const p = patchFromServer(row, { id: 'x', trang_thai: 'xong', ket_qua: ['a.dwg', 'a.bao-cao.json', 'KT-01.png'], co: [10, 20, 30], ghi_chu: ['g'], giay: 9, chi_phi: { usd: 0.05, vnd: 1315 } }, now)!;
+    expect(p.output_files).toEqual([{ name: 'a.dwg', size: 10 }, { name: 'KT-01.png', size: 30 }]);
+    expect(p).toMatchObject({ status: 'done', gemini_usd: 0.05, gemini_vnd: 1315, options: { gemini: true, notes: ['g'], seconds: 9 } });
+  });
+  it('lỗi vẫn ghi tiền đã tốn; máy chủ mất việc thì báo gửi lại', () => {
+    expect(patchFromServer(row, { id: 'x', trang_thai: 'loi', loi: 'hỏng', chi_phi: { usd: 0.01, vnd: 263 } }, now)).toMatchObject({ status: 'failed', error: 'hỏng', gemini_vnd: 263 });
+    expect(patchFromServer(row, null, now)).toMatchObject({ status: 'failed' });
+  });
+  it('chờ file: quá 1 giờ mới coi là lỗi', () => {
+    expect(patchFromServer(row, { id: 'x', trang_thai: 'cho-file' }, now)).toBeNull();
+    expect(patchFromServer({ ...row, created_at: '2026-12-19T03:00:00Z' }, { id: 'x', trang_thai: 'cho-file' }, now)).toMatchObject({ status: 'failed' });
+  });
+});
+
+describe('fileProblem', () => {
+  const steps = DRAWING_FEATURES[0]!.steps!;
+  const dwg = steps[0]!.files[0]!;
+  const photo = steps.find((s) => s.key === 'mat-tien')!.files[1]!;
+  it('đúng đuôi (không phân biệt hoa thường), đúng cỡ', () => {
+    expect(fileProblem(dwg, { name: 'NHA.DWG', size: 1000 })).toBeNull();
+    expect(fileProblem(dwg, { name: 'nha.pdf', size: 1000 })).toContain('.dwg');
+    expect(fileProblem(dwg, { name: 'nha.dwg', size: 40 * 1024 * 1024 })).toContain('31 MB');
+    expect(fileProblem(dwg, { name: 'nha.dwg', size: 0 })).toContain('trống');
+    expect(fileProblem(photo, { name: 'IMG_1.JPG', size: 5 })).toBeNull();
+    expect(fileProblem(photo, { name: 'IMG_1.HEIC', size: 5 })).toContain('.jpg');
+  });
+});

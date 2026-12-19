@@ -8,7 +8,15 @@ export type FeatureStep = {
   key: string;      // cột `step` của drawing_jobs
   label: string;
   hint: string;
-  accept: string[]; // đuôi file nhận
+  time: string;     // mất bao lâu, tốn khoảng bao nhiêu tiền AI
+  files: StepFile[];
+};
+
+export type StepFile = {
+  role: 'ban-ve' | 'anh'; // tên vai bên máy chủ bản vẽ
+  label: string;
+  accept: string[];       // đuôi file nhận
+  hint: string;
 };
 
 export type DrawingFeature = {
@@ -25,11 +33,14 @@ export type DrawingFeature = {
 
 export const STATUS_LABEL: Record<FeatureStatus, { label: string; tone: 'good' | 'accent' | 'neutral' }> = {
   ready: { label: 'Dùng được', tone: 'good' },
-  trial: { label: 'Đang làm', tone: 'accent' },
+  trial: { label: 'Dùng thử', tone: 'accent' },
   planned: { label: 'Chờ bàn', tone: 'neutral' },
 };
 
-const DWG = ['.dwg'];
+const PHOTO = ['.jpg', '.jpeg', '.png', '.webp'];
+const sketch: StepFile = { role: 'ban-ve', label: 'Bản phác DWG', accept: ['.dwg'], hint: 'Vẽ đúng tỉ lệ mm, tường nét đôi, có hình khống chế chiều cao' };
+/** Cloud Run không nhận gói tin trên 32 MB */
+export const MAX_FILE_MB = 31;
 const BASE_INPUT = 'Mặt bằng đã chuẩn hóa (đầu ra của chức năng 1)';
 
 export const DRAWING_FEATURES: DrawingFeature[] = [
@@ -39,9 +50,9 @@ export const DRAWING_FEATURES: DrawingFeature[] = [
     output: 'Chính bản vẽ đó chuẩn lại: layer, chữ, dim, đường nét, khung tên, số tờ; DWG 2007 in được A3',
     status: 'trial',
     steps: [
-      { key: 'lam-sach', label: 'Làm sạch', hint: 'Bản phác (mặt bằng bố trí, vẽ tay) → bản CAD đúng layer, nét', accept: DWG },
-      { key: 'mat-tien', label: 'Mặt đứng từ ảnh 3D', hint: 'Ảnh phối cảnh khách đã chốt + mặt bằng → mặt đứng, mặt cắt', accept: [...DWG, '.jpg', '.jpeg', '.png'] },
-      { key: 'chuan-hoa', label: 'Chuẩn hóa', hint: 'Layer, chữ, dim, nét, khung tên; kiểm tra, đánh lại số tờ', accept: DWG },
+      { key: 'chuan-hoa', label: 'Chuẩn hóa', hint: 'Bộ bản vẽ có sẵn → đúng layer, chữ, dim, nét, khung tên, số tờ', time: '1 đến 5 phút', files: [{ role: 'ban-ve', label: 'File DWG', accept: ['.dwg'], hint: 'Cả bộ kiến trúc, kết cấu, điện, nước đều được' }] },
+      { key: 'lam-sach', label: 'Làm sạch bản phác', hint: 'Mặt bằng phác bằng CAD → bộ mặt bằng vật dụng, mặt đứng, mặt cắt', time: '2 đến 3 phút, khoảng 2.000đ tiền AI', files: [sketch] },
+      { key: 'mat-tien', label: 'Mặt tiền từ ảnh 3D', hint: 'Bản phác + ảnh phối cảnh đã chốt → mặt đứng, mặt cắt, ban công theo ảnh', time: '3 đến 4 phút, khoảng 4.000đ tiền AI', files: [sketch, { role: 'anh', label: 'Ảnh 3D mặt tiền', accept: PHOTO, hint: 'Chụp thấy trọn mặt tiền, càng thẳng càng đúng số' }] },
     ],
   },
   {
@@ -99,6 +110,15 @@ export const DRAWING_FEATURES: DrawingFeature[] = [
     status: 'planned',
   },
 ];
+
+/** Lỗi của một file người dùng chọn; null = dùng được */
+export function fileProblem(spec: StepFile, file: { name: string; size: number }): string | null {
+  const n = file.name.toLowerCase();
+  if (!spec.accept.some((x) => n.endsWith(x))) return `Cần file ${spec.accept.join(', ')}`;
+  if (file.size <= 0) return 'File trống';
+  if (file.size > MAX_FILE_MB * 1024 * 1024) return `File quá ${MAX_FILE_MB} MB`;
+  return null;
+}
 
 export function featureByCode(code: string): DrawingFeature | undefined {
   return DRAWING_FEATURES.find((f) => f.code === code);

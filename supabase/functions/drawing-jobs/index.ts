@@ -1,0 +1,147 @@
+// Edge Function drawing-jobs — cầu nối tab Tối Ưu Bản Vẽ với máy chủ bản vẽ (Google Cloud Run).
+// Khóa của máy chủ chỉ nằm ở đây (secret), trình duyệt không bao giờ thấy. File đi thẳng trình duyệt ↔ máy chủ bằng link tạm có chữ ký.
+//   create { feature, step, title, project_id, files: {"ban-ve": tên, "anh": tên}, sizes, options } → { job_id, upload: {vai: link PUT} }
+//   start  { job_id }  tải file xong thì bắt đầu   ·  cancel { job_id }  hủy việc còn chờ
+//   sync   {}          hỏi máy chủ các việc đang chạy, ghi vào drawing_jobs  ·  links { job_id } → { tên file: link tải 60 phút }
+// Secret: DRAWING_API_URL (địa chỉ Cloud Run), DRAWING_API_KEY (= secret KHOA bên Google).
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { type JobRow, patchFromServer, type ServerJob } from '../_shared/drawings.ts';
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (status: number, data: unknown) =>
+  new Response(JSON.stringify(data), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+const env = (...names: string[]) => names.map((n) => Deno.env.get(n)).find(Boolean) ?? '';
+
+const CAP_USD = 40; // trần tiền Gemini cả bộ công cụ (src/lib/calc/drawing-cost.ts)
+const STEPS = ['chuan-hoa', 'lam-sach', 'mat-tien'];
+const COLS = 'id, status, progress, external_id, options, started_at, created_at';
+
+class Fail extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+async function server<T>(method: string, path: string, body?: unknown): Promise<T | null> {
+  const base = env('DRAWING_API_URL').replace(/\/+$/, '');
+  const key = env('DRAWING_API_KEY');
+  if (!base || !key) throw new Fail(503, 'Chưa nối máy chủ bản vẽ (thiếu DRAWING_API_URL / DRAWING_API_KEY)');
+  let res: Response;
+  try {
+    res = await fetch(base + path, {
+      method, headers: { 'X-Khoa': key, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(60_000),
+    });
+  } catch {
+    throw new Fail(502, 'Máy chủ bản vẽ chưa trả lời, thử lại sau ít phút');
+  }
+  if (res.status === 404) return null;
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    if (res.status === 401) throw new Fail(503, 'Khóa nối máy chủ bản vẽ không đúng');
+    throw new Fail(res.status === 409 ? 409 : 400, typeof data?.detail === 'string' ? data.detail : `Máy chủ bản vẽ lỗi ${res.status}`);
+  }
+  return data as T;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return json(405, { error: 'Chỉ nhận POST' });
+  try {
+    const url = env('SUPABASE_URL');
+    const authHeader = req.headers.get('Authorization') ?? '';
+    // Mọi việc đọc / thêm / sửa theo quyền người gọi đều đi qua phiên của họ (RLS)
+    const caller = createClient(url, env('SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEY'), {
+      global: { headers: { Authorization: authHeader } }, auth: { persistSession: false },
+    });
+    const { data: userData, error: userErr } = await caller.auth.getUser(authHeader.replace(/^Bearer\s+/i, ''));
+    if (userErr || !userData.user) return json(401, { error: 'Chưa đăng nhập' });
+    // Chỉ dùng để ghi trạng thái, tiền do máy chủ báo về
+    const admin = createClient(url, env('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEY'), { auth: { persistSession: false } });
+
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const save = async (id: string, patch: Record<string, unknown>) => {
+      const { error } = await admin.from('drawing_jobs').update(patch).eq('id', id).in('status', ['queued', 'running']);
+      if (error) throw new Error(error.message);
+    };
+    /** Việc người gọi được SỬA (của mình, hoặc toàn quyền): RLS update trả dòng thì mới đúng */
+    const mine = async (): Promise<JobRow> => {
+      const { data, error } = await caller.from('drawing_jobs').update({ updated_at: new Date().toISOString() }).eq('id', String(body.job_id ?? '')).select(COLS);
+      if (error || !data?.length) throw new Fail(403, 'Không tìm thấy việc này hoặc không có quyền sửa');
+      return data[0] as JobRow;
+    };
+
+    switch (body.action) {
+      case 'create': {
+        const { data: ok } = await caller.rpc('has_permission', { module: 'drawings', level: 'add' });
+        if (!ok) throw new Fail(403, 'Tài khoản này chưa có quyền gửi bản vẽ');
+        const step = String(body.step ?? '');
+        if (body.feature !== '01' || !STEPS.includes(step)) throw new Fail(400, 'Chức năng này chưa làm');
+        const o = (body.options ?? {}) as Record<string, unknown>;
+        const options = {
+          gemini: step !== 'chuan-hoa' || o.gemini === true, ten: String(o.ten ?? '').trim().slice(0, 200),
+          ...(step !== 'chuan-hoa' ? { nho_chi_tret: o.nho_chi_tret === true, ghi_chu: String(o.ghi_chu ?? '').trim().slice(0, 500) } : {}),
+        };
+        if (options.gemini) {
+          const { data: rows, error } = await caller.from('drawing_jobs').select('gemini_usd').gt('gemini_usd', 0);
+          if (error) throw new Error(error.message);
+          const spent = (rows ?? []).reduce((s, r) => s + Math.round(Number(r.gemini_usd) * 1e6), 0) / 1e6;
+          if (spent >= CAP_USD) throw new Fail(400, `Đã dùng hết trần ${CAP_USD} USD tiền Gemini của bộ bản vẽ`);
+        }
+        const files = (body.files ?? {}) as Record<string, string>;
+        const sizes = (body.sizes ?? {}) as Record<string, number>;
+        const s = await server<{ id: string; gui: Record<string, string> }>('POST', '/viec-moi', { loai: step, files, tuy_chon: options });
+        if (!s) throw new Fail(502, 'Máy chủ bản vẽ đang chạy bản cũ, chưa có chức năng này');
+        const { data, error } = await caller.from('drawing_jobs').insert({
+          feature: '01', step, title: String(body.title ?? '').trim().slice(0, 200), project_id: body.project_id || null, options,
+          input_files: Object.entries(files).map(([role, name]) => ({ name: String(name), size: Number(sizes[role]) || 0, path: role })),
+          external_id: s.id, progress: 'Đang tải file lên',
+        }).select('id').single();
+        if (error) throw new Fail(403, 'Không lưu được việc: ' + error.message);
+        return json(200, { job_id: data.id, upload: s.gui });
+      }
+      case 'start': {
+        const row = await mine();
+        try {
+          if (!(await server('POST', `/viec/${row.external_id}/chay`))) throw new Fail(404, 'Máy chủ không còn giữ việc này');
+        } catch (e) {
+          await save(row.id, { status: 'failed', error: e instanceof Error ? e.message : String(e), progress: null, finished_at: new Date().toISOString() });
+          throw e;
+        }
+        await save(row.id, { progress: 'Chờ tới lượt' });
+        return json(200, { ok: true });
+      }
+      case 'cancel': {
+        const row = await mine();
+        await server('POST', `/viec/${row.external_id}/huy`); // 409 = đang làm rồi → báo lỗi, không đổi dòng
+        await save(row.id, { status: 'canceled', progress: null, finished_at: new Date().toISOString() });
+        return json(200, { ok: true });
+      }
+      case 'sync': {
+        const { data, error } = await caller.from('drawing_jobs').select(COLS).in('status', ['queued', 'running']).not('external_id', 'is', null).limit(20);
+        if (error) throw new Error(error.message);
+        const rows = (data ?? []) as JobRow[];
+        await Promise.all(rows.map(async (row) => {
+          const patch = patchFromServer(row, await server<ServerJob>('GET', `/viec/${row.external_id}`), new Date());
+          if (patch) await save(row.id, patch);
+        }));
+        return json(200, { active: rows.length });
+      }
+      case 'links': {
+        const { data, error } = await caller.from('drawing_jobs').select('external_id').eq('id', String(body.job_id ?? '')).eq('status', 'done').maybeSingle();
+        if (error || !data) throw new Fail(404, 'Không tìm thấy kết quả');
+        const links = await server<Record<string, string>>('POST', `/viec/${data.external_id}/lien-ket`);
+        if (!links) throw new Fail(404, 'File đã bị xóa khỏi kho');
+        return json(200, { links });
+      }
+      default:
+        return json(400, { error: 'Không rõ yêu cầu' });
+    }
+  } catch (e) {
+    if (e instanceof Fail) return json(e.status, { error: e.message });
+    console.error(e);
+    return json(500, { error: e instanceof Error ? e.message : String(e) });
+  }
+});
