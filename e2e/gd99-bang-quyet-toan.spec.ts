@@ -55,23 +55,38 @@ const saved = (page: Page) => expect(page.getByTestId('doc-save-state')).toHaveT
 const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 const docs = async () => (await admin.from('settlement_docs').select('*').eq('project_id', pid).is('deleted_at', null).order('created_at')).data!;
 
-test('máy tính: lập từ chi tiết công trình, sửa 2 xe → 88.000.000, tải Excel, in', async ({ page }) => {
+test('máy tính: lập từ chi tiết công trình, sửa 2 xe → 79.000.000, tải Excel, in', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await open(page, 1440, 900);
   await page.goto(`/cong-trinh/${pid}`);
   await page.getByRole('button', { name: 'Lập quyết toán' }).click();
-  await expect(page.getByTestId('new-total')).toHaveText('87.500.000');
+  await expect(page.getByTestId('new-total')).toHaveText('78.500.000');
+  await expect(page.getByText(/chưa được chia chi phí chung/)).toBeVisible(); // CT thử không có ngày bắt đầu
   await page.getByTestId('doc-create').click();
-  await expect(page.getByTestId('doc-total')).toHaveText('87.500.000');
+  await expect(page.getByTestId('doc-total')).toHaveText('78.500.000');
+  await expect(page.getByLabel('Số', { exact: true })).toHaveValue(/^\d\d\/\d{4}-QTSC\/NH$/);
+  await expect(page.getByTestId('doc-up').getByText('Hệ số')).toHaveCount(0);
   await expect(page.getByTestId('amt-labor:tho')).toHaveText('37.450.000');
-  await page.locator('[data-line="labor:tho"] input').first().fill('Nhân công thợ hồ, thợ sơn');
-  const trip = page.locator('tr[data-line^="type:"]', { has: page.locator('input[value="Vận chuyển coppha, máy thi công"]') });
+  await page.getByLabel('Nội dung 2', { exact: true }).fill('Nhân công thợ hồ, thợ sơn');
+  // Nội dung dài: tự xuống hàng, dòng cao lên, thấy hết chữ; xóa bớt thì thấp lại
+  const cell = page.getByLabel('Nội dung 3', { exact: true });
+  const high = async () => (await cell.boundingBox())!.height;
+  const low = await high();
+  await cell.fill('Nhân công phụ hồ, dọn dẹp, vận chuyển vật tư lên lầu, che chắn bụi, đục và sửa lại gờ trang trí, trám trét hoàn thiện các vị trí đục phá, bàn giao mặt bằng sạch sẽ cho chủ nhà mỗi ngày');
+  await expect.poll(high).toBeGreaterThan(low + 15);
+  expect(await cell.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: `${SHOTS}/bang-qt-xuong-hang.png`, fullPage: true });
+  await cell.press('Enter');
+  await expect(page.getByLabel('Nội dung 4', { exact: true })).toBeFocused();
+  await cell.fill('Nhân công phụ hồ');
+  await expect.poll(high).toBe(low);
+  const trip = page.locator('tr[data-line^="type:"]', { hasText: 'Vận chuyển coppha, máy thi công' });
   await trip.locator('input[data-c="2"]').fill('2');
-  await expect(page.getByTestId('doc-total')).toHaveText('88.000.000');
-  await expect(page.getByTestId('doc-remaining')).toHaveText('48.000.000');
+  await expect(page.getByTestId('doc-total')).toHaveText('79.000.000');
+  await expect(page.getByTestId('doc-remaining')).toHaveText('39.000.000');
   await saved(page);
-  expect((await docs())[0]).toMatchObject({ kind: 'repair', total_amount: 88_000_000, advance_amount: 40_000_000 });
+  expect((await docs())[0]).toMatchObject({ kind: 'repair', total_amount: 79_000_000, advance_amount: 40_000_000 });
   await noSideScroll(page);
   await page.screenshot({ path: `${SHOTS}/bang-qt-1440.png`, fullPage: true });
 
@@ -84,7 +99,7 @@ test('máy tính: lập từ chi tiết công trình, sửa 2 xe → 88.000.000,
 
   await page.getByRole('button', { name: 'Xem tờ gửi khách' }).click();
   const paper = page.locator('main').getByTestId('qt-paper');
-  await expect(paper).toContainText('Bốn mươi tám triệu đồng chẵn');
+  await expect(paper).toContainText('Ba mươi chín triệu đồng chẵn');
   await expect(paper).not.toContainText(/giá gốc|hệ số|nội bộ/i);
   await page.screenshot({ path: `${SHOTS}/bang-qt-to.png` });
   await page.pdf({ path: `${SHOTS}/bang-qt.pdf`, preferCSSPageSize: true, printBackground: true });
@@ -104,7 +119,9 @@ test('lấy lại số từ chi phí: dòng sửa tay không tích sẵn; nhân 
   await page.getByTestId('doc-more').click();
   await page.getByRole('menuitem', { name: 'Nhân bản' }).click();
   await expect.poll(async () => (await docs()).length).toBe(2);
-  await expect(page.getByLabel('Số', { exact: true })).toHaveValue(new RegExp(`^${String(Number((await docs())[0].doc_no.slice(0, 2)) + 1).padStart(2, '0')}/`));
+  await expect(page.getByLabel('Số', { exact: true })).toHaveValue(/-QTSC\/NH$/);
+  await page.getByLabel('Ngày', { exact: true }).fill('2027-03-09');
+  await expect(page.getByLabel('Số', { exact: true })).toHaveValue('03/2027-QTSC/NH');
   await page.getByTestId('doc-more').click();
   await page.getByRole('menuitem', { name: /Đánh dấu đã gửi/ }).click();
   await saved(page);
@@ -113,8 +130,8 @@ test('lấy lại số từ chi phí: dòng sửa tay không tích sẵn; nhân 
   await page.getByTestId('doc-more').click();
   await page.getByRole('menuitem', { name: /Ghi vào sổ/ }).click();
   await expect(page).toHaveURL(/quyet-toan$/);
-  await expect(page.getByLabel('Số tiền quyết toán')).toHaveValue('88.000.000');
-  await expect(page.getByTestId('qt-after')).toHaveText('88.000.000');
+  await expect(page.getByLabel('Số tiền quyết toán')).toHaveValue('79.000.000');
+  await expect(page.getByTestId('qt-after')).toHaveText('79.000.000');
   expect((await admin.from('settlements').select('id').eq('project_id', pid)).data).toEqual([]); // chưa tự ghi
 
   await page.goBack();

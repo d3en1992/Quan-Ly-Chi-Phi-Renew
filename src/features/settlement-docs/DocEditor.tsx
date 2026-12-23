@@ -25,7 +25,7 @@ import type { RevData } from '@/features/revenue/api';
 import { ConflictError, saveDoc, useCreateDoc, useDeleteDoc, useDocCache } from './api';
 import { CostPicker, type PickTab } from './CostPicker';
 import { DocGrid } from './DocGrid';
-import { docFileName, DOC_TITLE, DOWN_TITLE, KIND_NAME, lastLaborPrices, moneyOf, nextDocNo, priceHints, toCustomerDoc, UP_TITLE } from './model';
+import { docFileName, DOC_TITLE, DOWN_TITLE, KIND_NAME, docNoFor, docOverhead, lastLaborPrices, moneyOf, priceHints, toCustomerDoc, UP_TITLE, withDocDate } from './model';
 import { Paper, PrintCopy, printDoc } from './Paper';
 import { PhoneLines } from './PhoneLines';
 import type { DocDraft, DocHeader, SettlementDoc } from './schema';
@@ -126,6 +126,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
   const editable = hasLevel(access.permissions, 'settlements', 'add') && canEditRow(access, 'settlements', server.created_by);
   const locked = !editable || doc.status === 'sent';
   const projectName = report.projectById.get(doc.project_id)?.name ?? '—';
+  const projectKind = report.projectById.get(doc.project_id)?.kind;
   const others = useMemo(() => docs.filter((d) => d.id !== server.id), [docs, server.id]);
   const hints = useMemo(() => priceHints(others), [others]);
   const prices = useMemo(() => lastLaborPrices([{ ...server, ...doc }], lastLaborPrices(others, { tho: 700_000, phu: 550_000 })), [server, doc, others]);
@@ -140,7 +141,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
   const rounding = doc.header.rounding;
 
   const openRefresh = () => {
-    const lines = doc.kind === 'repair' ? diffFromCosts(doc.lines.up, buildRepairLines(doc.project_id, report, prices, names).lines) : [];
+    const lines = doc.kind === 'repair' ? diffFromCosts(doc.lines.up, buildRepairLines(doc.project_id, report, prices, names, docOverhead(report, doc.project_id)).lines) : [];
     const meta: MetaChange[] = [];
     const adv = docAdvance(rev.receipts, doc.project_id);
     if (adv !== doc.advance_amount) meta.push({ key: 'advance', label: 'Tiền đã ứng (theo phiếu thu)', before: doc.advance_amount, after: adv });
@@ -164,7 +165,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
     try { const { downloadDocExcel } = await import('./export-excel'); await downloadDocExcel(paper, fileName); toast(`Đã tải ${fileName}.xlsx`); }
     catch (e) { toast(`Chưa tạo được file: ${e instanceof Error ? e.message : String(e)}`, 'error'); }
   };
-  const duplicate = () => create.mutate({ ...doc, status: 'draft', doc_no: nextDocNo(docs, doc.date) }, { onSuccess: (r) => { toast('Đã nhân bản, đang mở bản mới'); onOpen(r.id); }, onError: (e) => toast(e.message, 'error') });
+  const duplicate = () => create.mutate({ ...doc, status: 'draft', doc_no: docNoFor(projectKind, doc.date) }, { onSuccess: (r) => { toast('Đã nhân bản, đang mở bản mới'); onOpen(r.id); }, onError: (e) => toast(e.message, 'error') });
   const toLedger = async () => {
     if (!(await flush())) return;
     const p = new URLSearchParams({ ct: doc.project_id, tong: String(totals.total), ngay: doc.date, nd: `Theo bảng quyết toán ${doc.doc_no}`.trim(), bh: doc.warranty_amount > 0 ? '1' : '0' });
@@ -233,7 +234,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
             <b className="text-[12px] text-warn">NỘI BỘ, KHÔNG IN RA</b>
             {sumLine('Giá gốc', formatMoney(gain.cost))}
             {sumLine(doc.kind === 'contract' ? 'Lời phần phát sinh' : 'Lời dự kiến', signedMoney(gain.profit), { tone: gain.profit < 0 ? 'text-bad' : 'text-good', id: 'doc-profit' })}
-            <small className="text-muted">Chưa trừ chi phí chung.{gain.unknown ? ` ${gain.unknown} dòng chưa có giá gốc nên số lời đang cao hơn thật.` : ''}</small>
+            <small className="text-muted">{gain.overhead ? `Đã trừ chi phí chung ${formatMoney(gain.overhead)}.` : 'Chưa trừ chi phí chung.'}{gain.unknown ? ` ${gain.unknown} dòng chưa có giá gốc nên số lời đang cao hơn thật.` : ''}</small>
           </div>
         ) : null}
       </fieldset>
@@ -280,7 +281,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
               <fieldset disabled={locked} className="grid min-w-0 grid-cols-2 gap-3 p-4">
                 {field('Tiêu đề', 'title', 'col-span-2', DOC_TITLE[doc.kind])}
                 <Field label="Số"><Input aria-label="Số" value={doc.doc_no} onChange={(e) => set('doc_no', e.target.value)} /></Field>
-                <Field label="Ngày"><Input type="date" aria-label="Ngày" value={doc.date} onChange={(e) => { if (e.target.value) set('date', e.target.value); }} /></Field>
+                <Field label="Ngày"><Input type="date" aria-label="Ngày" value={doc.date} onChange={(e) => { const v = e.target.value; if (v) setDoc((d) => withDocDate(d, projectKind, v)); }} /></Field>
                 {field('Chủ đầu tư', 'owner', 'col-span-2 sm:col-span-1')}
                 {field('Hạng mục', 'scope', 'col-span-2 sm:col-span-1')}
                 {field('Địa chỉ', 'address', 'col-span-2')}

@@ -79,6 +79,9 @@ export type SheetOptions<T> = {
   onPick?: (r: number, c: number, name: string) => void;
 };
 
+/** Ô chữ của lưới: input, hoặc textarea (ô dài tự xuống hàng) */
+const isTextCell = (el: unknown): el is HTMLInputElement | HTMLTextAreaElement => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
+
 export function useSheetGrid<T>(o: SheetOptions<T>) {
   const [sel, setSel] = useState<SheetSel>({ ar: 0, ac: 0, fr: 0, fc: 0 });
   const [fillTo, setFillTo] = useState<number | null>(null);
@@ -163,7 +166,7 @@ export function useSheetGrid<T>(o: SheetOptions<T>) {
     if (!el) return;
     pending.current = null;
     el.focus();
-    if (el instanceof HTMLInputElement) el.select();
+    if (isTextCell(el)) el.select();
   });
 
   // ── Hoàn tác: chụp lại lưới trước mỗi lần sửa (vào ô mới, dán, xóa, điền) ──
@@ -243,7 +246,7 @@ export function useSheetGrid<T>(o: SheetOptions<T>) {
    */
   const handleKey = (e: KeyboardEvent<HTMLElement>, r: number, c: number): boolean => {
     const el = e.currentTarget;
-    const input = el instanceof HTMLInputElement ? el : null;
+    const input = isTextCell(el) ? el : null;
     const ctrl = e.ctrlKey || e.metaKey;
     const key = e.key;
     const k = key.toLowerCase();
@@ -319,7 +322,7 @@ export function useSheetGrid<T>(o: SheetOptions<T>) {
     const t = e.target;
     const g = rangeOf(selRef.current);
     const isMulti = g.r1 !== g.r2 || g.c1 !== g.c2;
-    if (!isMulti && t instanceof HTMLInputElement && t.selectionStart !== t.selectionEnd && !(t.selectionStart === 0 && t.selectionEnd === t.value.length)) return; // bôi 1 phần chữ → trình duyệt tự copy
+    if (!isMulti && isTextCell(t) && t.selectionStart !== t.selectionEnd && !(t.selectionStart === 0 && t.selectionEnd === t.value.length)) return; // bôi 1 phần chữ → trình duyệt tự copy
     e.preventDefault();
     const tsv = rangeTsv(g);
     e.clipboardData.setData('text/plain', tsv);

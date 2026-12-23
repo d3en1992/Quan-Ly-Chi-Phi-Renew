@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { moneyWords } from '../../money-words';
 import {
-  applyChanges, buildRepairLines, classifyExpense, customerTable, diffFromCosts, docAdvance, docItem, docLineAmount, docLineFactor, docProfit, docTotals,
-  insertIntoGroup, suggestFees, withFactor, type DocLine, type DocNames, type DocSource,
+  applyChanges, buildRepairLines, classifyExpense, customerTable, diffFromCosts, docAdvance, docItem, docLineAmount, docProfit, docTotals,
+  insertIntoGroup, overheadFees, projectOverheadLifetime, suggestFees, type DocLine, type DocNames, type CalcData, type DocSource,
 } from '../index';
 
 const ROLE: Record<string, string> = { toan: 'C', son: 'C', thanh: 'T', duong: 'T', tam: 'P', nhu: 'P' };
@@ -46,7 +46,7 @@ describe('tự lập bảng sửa chữa — nhà anh Phượng', () => {
     expect(docTotals(money(lines)).total).toBe(87_500_000);
     const two = lines.map((l) => (l.key === 'type:vc' ? { ...l, qty: 2 } : l));
     expect(docTotals(money(two))).toMatchObject({ total: 88_000_000, remaining: 48_000_000 });
-    expect(docProfit(money(two))).toEqual({ cost: 71_060_000, profit: 16_940_000, unknown: 0 });
+    expect(docProfit(money(two))).toEqual({ cost: 71_060_000, profit: 16_940_000, unknown: 0, overhead: 0 });
   });
   it('bản gửi khách không có giá gốc, hệ số, nguồn', () => {
     const t = customerTable(lines);
@@ -94,9 +94,25 @@ describe('quy tắc lẻ', () => {
     expect(suggestFees(300e6)).toEqual({ machine: 6_000_000, manage: 13_500_000 });
     expect(suggestFees(800e6)).toEqual({ machine: 8_000_000, manage: 28_000_000 });
   });
-  it('sửa hệ số → đổi đơn giá; số lẻ không sai đồng', () => {
-    const l = withFactor(docItem({ qty: 2, price: 100, base: 1_000_000 }), 1.2);
-    expect([l.price, docLineFactor(l), l.edited]).toEqual([600_000, 1.2, true]);
+  it('công trình SC / SN: phí quản lý = chi phí chung × 1,2, chia 70% giám sát + 30% máy móc, tròn 10.000đ', () => {
+    expect(overheadFees(10_000_000)).toEqual({ machine: { price: 3_600_000, base: 3_000_000 }, manage: { price: 8_400_000, base: 7_000_000 } });
+    const f = overheadFees(1_234_567);
+    expect([f.machine.price, f.manage.price, f.machine.base + f.manage.base]).toEqual([440_000, 1_040_000, 1_234_567]);
+    const { lines } = buildRepairLines('p', phuong(), prices, names, 5_000_000);
+    expect(['fee:machine', 'fee:manage'].map((k) => [line(lines, k).price, line(lines, k).base])).toEqual([[1_800_000, 1_500_000], [4_200_000, 3_500_000]]);
+    expect(docProfit({ kind: 'repair', lines: { up: lines, down: [] }, rounding: none, contractValue: 0, advance: 0, warranty: 0 })).toMatchObject({ overhead: 5_000_000, cost: 76_060_000 });
+    expect(buildRepairLines('p', phuong(), prices, names, 0).lines.some((l) => l.key.startsWith('fee:'))).toBe(false);
+  });
+  it('chi phí chung của 1 công trình = phần chia theo ngày thi công từng năm, cộng cả vòng đời', () => {
+    const pj = (id: string, start_date: string | null, end_date: string | null, o = {}) => ({ id, name: id, is_company_overhead: false, start_date, end_date, cost_weight_k: null, ...o });
+    const data = {
+      projects: [pj('p', '2026-01-01', '2026-01-10'), pj('q', '2026-01-01', '2026-01-30'), pj('cty', null, null, { is_company_overhead: true })],
+      expenses: [ex('1', 'vp', 40_000_000, { project_id: 'cty', date: '2026-02-01' })], timesheetWeeks: [], timesheetLines: [], payments: [], paymentAllocations: [], receipts: [], mainContracts: [], settlements: [],
+    } as unknown as CalcData;
+    expect(projectOverheadLifetime(data, 'p', Date.parse('2026-12-23'))).toBe(10_000_000);
+    expect(projectOverheadLifetime(data, 'khong-co', Date.parse('2026-12-23'))).toBe(0);
+  });
+  it('số lẻ không sai đồng', () => {
     expect(docLineAmount(docItem({ qty: 18.815, price: 210_000 }))).toBe(3_951_150);
   });
   it('sửa chữa có giảm trừ', () => {

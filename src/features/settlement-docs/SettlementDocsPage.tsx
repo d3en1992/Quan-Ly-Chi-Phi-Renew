@@ -20,7 +20,7 @@ import { matchesSearch, todayIso } from '@/features/reports/shared';
 import { useRevData, type RevData } from '@/features/revenue/api';
 import { useCreateDoc, useSettlementDocs, useWorkerRoles } from './api';
 import { DocEditor } from './DocEditor';
-import { COMPANY_TITLE, DOC_TITLE, KIND_NAME, lastLaborPrices, moneyOf, nextDocNo } from './model';
+import { COMPANY_TITLE, DOC_TITLE, KIND_NAME, lastLaborPrices, docNoFor, docOverhead, moneyOf } from './model';
 import type { DocDraft, SettlementDoc } from './schema';
 
 type Loaded = { docs: SettlementDoc[]; report: ReportData; rev: RevData; projects: ProjectFull[]; customers: CustomerLite[]; names: DocNames };
@@ -77,14 +77,15 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
     clearStart();
   }, [startWith]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const built = useMemo(() => (projectId && kind === 'repair' ? buildRepairLines(projectId, report, prices, names) : null), [projectId, kind, report, prices, names]);
+  const overhead = useMemo(() => (projectId && kind === 'repair' ? docOverhead(report, projectId) : null), [projectId, kind, report]);
+  const built = useMemo(() => (projectId && kind === 'repair' ? buildRepairLines(projectId, report, prices, names, overhead) : null), [projectId, kind, report, prices, names, overhead]);
   const advance = projectId ? docAdvance(rev.receipts, projectId) : 0;
   const contract = projectId ? rev.contractOf(projectId) : undefined;
   const draft = (): DocDraft => {
     const date = todayIso();
     const cus = customers.find((c) => c.id === project?.customer_id);
     return {
-      project_id: projectId, kind, status: 'draft', doc_no: nextDocNo(docs, date), date,
+      project_id: projectId, kind, status: 'draft', doc_no: docNoFor(project?.kind, date), date,
       header: {
         company: COMPANY_TITLE, title: DOC_TITLE[kind], owner: (cus?.full_name || cus?.name || rev.ownerOf(projectId)).toLocaleUpperCase('vi'), address: project?.address || cus?.address || '',
         scope: project?.scope_note || '', basis: kind === 'contract' && contract ? `Hợp đồng số …… ngày ${formatDate(contract.date)}` : '', place: 'TP HCM', rounding: { mode: kind === 'repair' ? 'auto' : 'none', value: 0 },
@@ -160,6 +161,8 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
               <div className="flex justify-between"><span className="text-muted">Còn lại</span><b className="num">{formatMoney(total.remaining)}</b></div>
             </div>
             {!built.lines.length ? <Note icon="warning">Công trình chưa có chi phí nào trong app. Bảng sẽ trống để tự nhập.</Note> : null}
+            {overhead === 0 ? <Note icon="warning">Công trình chưa được chia chi phí chung (chưa có ngày bắt đầu, hoặc hệ số k = 0) nên bảng không có dòng chi phí quản lý. Thêm tay nếu cần.</Note> : null}
+            {overhead ? <Note icon={project.end_date ? 'info' : 'warning'}>Chi phí quản lý lấy từ chi phí chung {formatMoney(overhead)} × 1,2.{project.end_date ? '' : ' Công trình chưa có ngày kết thúc nên đang tính tới hôm nay. Nhập ngày kết thúc trước rồi lập, kẻo số này cao hơn thật.'}</Note> : null}
             {built.noRole.length ? <Note icon="warning">Chưa có vai trò Thợ / Phụ ở Danh Bạ, đang tính là thợ: {built.noRole.join(', ')}.</Note> : null}
             {built.skipped.length ? <Note>Không đưa vào bảng vì là chi phí nội bộ: {built.skipped.map((s) => `${s.name} ${formatMoney(s.amount)}`).join(', ')}.</Note> : null}
           </>

@@ -2,12 +2,12 @@ import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { docGroup, docItem } from '@/lib/calc';
 import { buildDocWorkbook } from './export-excel';
-import { docFileName, moveLine, nextDocNo, toCustomerDoc } from './model';
+import { docFileName, docNoFor, moveLine, toCustomerDoc, withDocDate } from './model';
 import type { DocDraft } from './schema';
 
 const header = (o = {}) => ({ company: '', title: '', owner: 'ANH PHƯỢNG', address: '80/8 Phan Đình Phùng', scope: '', basis: '', place: 'TP HCM', rounding: { mode: 'auto' as const, value: 0 }, ...o });
 const phuong = (): DocDraft => ({
-  project_id: 'p', kind: 'repair', status: 'draft', doc_no: '01/2026-QT/NH', date: '2026-12-23', header: header(), contract_value: 0, advance_amount: 40_000_000, warranty_amount: 0,
+  project_id: 'p', kind: 'repair', status: 'draft', doc_no: '12/2026-QTSC/NH', date: '2026-12-23', header: header(), contract_value: 0, advance_amount: 40_000_000, warranty_amount: 0,
   lines: { down: [], up: [
     docGroup('CHI PHÍ NHÂN CÔNG'), docItem({ name: 'Thợ hồ', unit: 'Công', qty: 53.5, price: 700_000, base: 33_333_333, key: 'labor:tho' }), docItem({ name: 'Phụ hồ', unit: 'Công', qty: 31.5, price: 550_000, base: 14_205_000 }), docItem({ name: 'Vận chuyển', unit: 'Xe', qty: 2, price: 500_000, base: 300_000 }),
     docGroup('NHÓM TRỐNG'), docGroup('CHI PHÍ VẬT TƯ'), docItem({ name: 'Vật tư', unit: 'TB', qty: 1, price: 23_225_000, base: 23_225_000 }), docItem(),
@@ -67,8 +67,10 @@ describe('file Excel gửi khách', () => {
 });
 
 describe('hàm phụ', () => {
-  it('số chứng từ nối tiếp theo năm', () => {
-    expect(nextDocNo([{ doc_no: '04/2026-QT/NH' }, { doc_no: '09/2025-QT/NH' }, { doc_no: 'abc' }], '2026-12-23')).toBe('05/2026-QT/NH');
+  it('số chứng từ = tháng/năm quyết toán + QTSC / QTCT; đổi ngày thì đổi theo, số gõ tay thì giữ', () => {
+    expect(['renovation', 'small_repair', 'new_build'].map((k) => docNoFor(k, '2026-12-23'))).toEqual(['12/2026-QTSC/NH', '12/2026-QTSC/NH', '12/2026-QTCT/NH']);
+    expect(withDocDate({ doc_no: '12/2026-QTSC/NH', date: '2026-12-23' }, 'renovation', '2027-01-05').doc_no).toBe('01/2027-QTSC/NH');
+    expect(withDocDate({ doc_no: 'SO RIENG', date: '2026-12-23' }, 'renovation', '2027-01-05')).toEqual({ doc_no: 'SO RIENG', date: '2027-01-05' });
   });
   it('tên file không dấu', () => expect(docFileName(phuong(), 'x')).toBe('QUYET TOAN - ANH PHUONG - 2026-12-23'));
   it('dời dòng, dời cả nhóm', () => {

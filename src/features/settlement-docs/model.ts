@@ -1,5 +1,6 @@
 // Hàm thuần của bảng quyết toán: bản nháp mới, bản gửi khách (đã bỏ số nội bộ), số chứng từ, gợi ý đơn giá.
-import { customerTable, docTotals, type CustomerTable, type DocLine, type DocMoney, type DocKind } from '@/lib/calc';
+import type { ReportData } from '@/features/reports/api';
+import { customerTable, docTotals, projectOverheadLifetime, type CustomerTable, type DocLine, type DocMoney, type DocKind } from '@/lib/calc';
 import { moneyWords } from '@/lib/money-words';
 import { PRICE_SEEDS, type PriceHint } from './price-seeds';
 import type { DocDraft, SettlementDoc } from './schema';
@@ -14,12 +15,19 @@ export const moneyOf = (d: Pick<DocDraft, 'kind' | 'lines' | 'header' | 'contrac
   kind: d.kind, lines: d.lines, rounding: d.header.rounding, contractValue: d.contract_value, advance: d.advance_amount, warranty: d.warranty_amount,
 });
 
-/** Số chứng từ kế tiếp trong năm: "07/2026-QT/NH" (sửa tay được) */
-export function nextDocNo(docs: readonly Pick<SettlementDoc, 'doc_no'>[], date: string): string {
-  const y = date.slice(0, 4);
-  const used = docs.map((d) => new RegExp(`^(\\d+)/${y}\\b`).exec(d.doc_no)).map((m) => (m ? Number(m[1]) : 0));
-  return `${String(Math.max(0, ...used) + 1).padStart(2, '0')}/${y}-QT/NH`;
+/**
+ * Số chứng từ = tháng / năm quyết toán + loại công trình: "12/2026-QTSC/NH" (sửa chữa: SC, SN…), "12/2026-QTCT/NH" (CT = nhà xây mới). Sửa tay được.
+ */
+export function docNoFor(projectKind: string | null | undefined, date: string): string {
+  return `${date.slice(5, 7)}/${date.slice(0, 4)}-${projectKind === 'new_build' ? 'QTCT' : 'QTSC'}/NH`;
 }
+/** Đổi ngày thì số đổi theo, trừ khi người dùng đã gõ số riêng */
+export function withDocDate<T extends Pick<SettlementDoc, 'doc_no' | 'date'>>(d: T, projectKind: string | null | undefined, date: string): T {
+  return { ...d, date, doc_no: d.doc_no === docNoFor(projectKind, d.date) ? docNoFor(projectKind, date) : d.doc_no };
+}
+/** Chi phí chung đưa vào phí quản lý: chỉ công trình SC / SN; CT → null (phí theo quy mô) */
+export const docOverhead = (data: ReportData, projectId: string): number | null =>
+  data.projectById.get(projectId)?.kind === 'new_build' ? null : projectOverheadLifetime(data, projectId, data.loadedAt);
 
 /** Đơn giá công ở bảng gần nhất (người dùng đã sửa thì lần sau lấy theo) */
 export function lastLaborPrices(docs: readonly SettlementDoc[], fallback: { tho: number; phu: number }): { tho: number; phu: number } {

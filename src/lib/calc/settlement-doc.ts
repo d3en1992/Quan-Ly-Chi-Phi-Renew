@@ -1,7 +1,8 @@
 // BẢNG QUYẾT TOÁN GỬI KHÁCH (23/12/2026) — lập từ chi phí thật rồi sửa tay. Không vào công thức doanh thu / lợi nhuận.
 // Quy luật rút từ quyết toán cũ của công ty (nhà anh Phượng khớp từng con số với app):
 //   nhân công = số công trong sổ × đơn giá tính khách · vật tư giữ giá gốc (có hóa đơn đính kèm) · thầu phụ × 1,15
-//   · thêm phí máy móc + quản lý trọn gói. Lời nằm ở đơn giá công + phí quản lý, không nằm ở vật tư.
+//   · công trình SC / SN: phí quản lý = chi phí chung thật × 1,2, chia 70% giám sát + 30% máy móc (anh chốt 23/12/2026).
+import { buildProfitIndex, profitContext } from './profit';
 import { projectSubcontracts, projectUncontractedPayments } from './projectDetail';
 import { lineWageCost, round2, totalDayUnits } from './timesheet';
 import type { CalcData, CalcExpense, CalcReceipt, CalcSubcontract, CalcTimesheetLine } from './types';
@@ -33,7 +34,8 @@ export type DocRounding = { mode: 'none' | 'auto' | 'manual'; value: number };
 
 export const DOC_DEFAULTS = {
   tho: 700_000, phu: 550_000, trip: 500_000, rubbishTrip: 250_000,
-  materialFactor: 1, subcontractFactor: 1.15, roundTo: 100_000, feeRoundTo: 500_000, warranty: 10_000_000,
+  materialFactor: 1, subcontractFactor: 1.15, roundTo: 100_000, feeRoundTo: 500_000,
+  overheadFactor: 1.2, manageShare: 0.7, overheadRoundTo: 10_000, warranty: 10_000_000,
 } as const;
 
 export const DOC_GROUP = { labor: 'CHI PHÍ NHÂN CÔNG, VẬN CHUYỂN', material: 'CHI PHÍ VẬT TƯ', sub: 'THI CÔNG THẦU PHỤ', fee: 'CHI PHÍ QUẢN LÝ' } as const;
@@ -52,16 +54,6 @@ export function docLineAmount(l: Pick<DocLine, 'type' | 'qty' | 'price'>): numbe
   return l.type === 'group' ? 0 : Math.round((Math.round(round3(l.qty) * 1000) * (l.price || 0)) / 1000);
 }
 export const docLinesTotal = (lines: readonly DocLine[]): number => lines.reduce((s, l) => s + docLineAmount(l), 0);
-
-/** Hệ số nội bộ = thành tiền / giá gốc (null khi không có giá gốc) */
-export function docLineFactor(l: DocLine): number | null {
-  return l.type === 'item' && l.base ? docLineAmount(l) / l.base : null;
-}
-/** Gõ hệ số → tính lại đơn giá */
-export function withFactor(l: DocLine, factor: number): DocLine {
-  if (!l.base || !l.qty || !(factor > 0)) return l;
-  return { ...l, price: Math.round((l.base * factor) / l.qty), edited: true };
-}
 
 /** Tổng từng nhóm: dòng thuộc nhóm đứng gần nhất phía trên (dòng trước nhóm đầu tiên: khóa '') */
 export function docGroupTotals(lines: readonly DocLine[]): Map<string, number> {
@@ -99,17 +91,32 @@ export function docTotals(d: DocMoney): DocTotals {
   return { up, down, rounded, total, remaining: total - (d.advance || 0) - (d.warranty || 0) };
 }
 
-/** Lời dự kiến trên các dòng (chưa trừ chi phí chung), sau làm tròn; `unknown` = số dòng có tiền mà chưa có giá gốc */
-export function docProfit(d: DocMoney): { cost: number; profit: number; unknown: number } {
+/** Lời dự kiến trên các dòng, sau làm tròn; `unknown` = số dòng có tiền mà chưa có giá gốc; `overhead` = chi phí chung đã nằm trong giá gốc */
+export function docProfit(d: DocMoney): { cost: number; profit: number; unknown: number; overhead: number } {
   const items = d.lines.up.filter((l) => l.type === 'item' && docLineAmount(l) !== 0);
   const cost = items.reduce((s, l) => s + (l.base ?? 0), 0);
   const t = docTotals(d);
-  return { cost, profit: (d.kind === 'repair' ? t.total : t.rounded) - cost, unknown: items.filter((l) => l.base === null).length };
+  return { cost, profit: (d.kind === 'repair' ? t.total : t.rounded) - cost, unknown: items.filter((l) => l.base === null).length,
+    overhead: items.reduce((s, l) => s + (l.key.startsWith('fee:') ? l.base ?? 0 : 0), 0) };
 }
 
 // ───────────── Lập từ chi phí ─────────────
 
-/** Phí quản lý + máy móc gợi ý theo quy mô (rút từ quyết toán cũ, không phải quy định công ty) */
+/** Chi phí chung CÔNG TY chia cho 1 công trình, cả vòng đời (đúng số cột C ở tab Lợi nhuận khi xem Tất cả năm), tròn đồng */
+export function projectOverheadLifetime(data: CalcData, projectId: string, now: number): number {
+  return Math.round(profitContext(buildProfitIndex(data), ALL_YEARS, now).overheadByProject.get(projectId) ?? 0);
+}
+
+export type DocFee = { price: number; base: number };
+/** Công trình SC / SN: tính khách = chi phí chung × 1,2, chia 70% giám sát quản lý + 30% máy móc (tròn 10.000đ). Giá gốc = phần chi phí chung thật. */
+export function overheadFees(overhead: number): { machine: DocFee; manage: DocFee } {
+  const o = Math.max(0, Math.round(overhead));
+  const base = Math.round(o * DOC_DEFAULTS.manageShare);
+  const fee = (share: number, b: number): DocFee => ({ price: roundTo(o * DOC_DEFAULTS.overheadFactor * share, DOC_DEFAULTS.overheadRoundTo), base: b });
+  return { machine: fee(1 - DOC_DEFAULTS.manageShare, o - base), manage: fee(DOC_DEFAULTS.manageShare, base) };
+}
+
+/** Nhà xây mới (CT) lập theo chi phí: phí quản lý + máy móc gợi ý theo quy mô (rút từ quyết toán cũ, không phải quy định công ty) */
 export function suggestFees(direct: number): { machine: number; manage: number } {
   if (direct <= 0) return { machine: 0, manage: 0 };
   const [manage, machine] = direct < 100e6 ? [0.075, 0.04] : direct < 200e6 ? [0.06, 0.03] : direct < 500e6 ? [0.045, 0.02] : [0.035, 0.01];
@@ -191,8 +198,8 @@ export type RepairDraft = {
   skipped: { name: string; amount: number }[];
 };
 
-/** Tự lập bảng sửa chữa từ mọi chi phí của công trình */
-export function buildRepairLines(projectId: string, src: DocSource, prices: DocPrices, names: DocNames): RepairDraft {
+/** Tự lập bảng sửa chữa từ mọi chi phí của công trình. `overhead` = chi phí chung của công trình SC / SN; null (CT) → phí theo quy mô. */
+export function buildRepairLines(projectId: string, src: DocSource, prices: DocPrices, names: DocNames, overhead: number | null = null): RepairDraft {
   const weekIds = new Set(src.timesheetWeeks.filter((w) => w.project_id === projectId).map((w) => w.id));
   const work = laborLines(src.timesheetLines.filter((l) => weekIds.has(l.week_id)), prices, names);
   const byType = new Map<string, { name: string; cls: ExpenseClass; amount: number; count: number }>();
@@ -218,10 +225,11 @@ export function buildRepairLines(projectId: string, src: DocSource, prices: DocP
   }
   if (work.retail) material.push(lumpLine('Hóa đơn mua lẻ', work.retail, 1, 'retail', 'HĐ đính kèm'));
   for (const s of projectSubcontractCosts(projectId, src)) sub.push(lumpLine(names.subcontractor(s.subcontractorId), s.amount, DOC_DEFAULTS.subcontractFactor, `sub:${s.subcontractorId}`));
-  const fee = suggestFees(docLinesTotal(labor) + docLinesTotal(material));
+  const byScale = suggestFees(docLinesTotal(labor) + docLinesTotal(material));
+  const fee = overhead === null ? { machine: { price: byScale.machine, base: 0 }, manage: { price: byScale.manage, base: 0 } } : overheadFees(overhead);
   const fees = [
-    docItem({ name: 'Chi phí thiết bị máy móc, giàn giáo', unit: 'TB', qty: 1, price: fee.machine, base: 0, key: 'fee:machine' }),
-    docItem({ name: 'Chi phí giám sát, quản lý', unit: 'TB', qty: 1, price: fee.manage, base: 0, key: 'fee:manage' }),
+    docItem({ name: 'Chi phí thiết bị máy móc, giàn giáo', unit: 'TB', qty: 1, ...fee.machine, key: 'fee:machine' }),
+    docItem({ name: 'Chi phí giám sát, quản lý', unit: 'TB', qty: 1, ...fee.manage, key: 'fee:manage' }),
   ].filter((l) => l.price > 0);
   const lines = ([[DOC_GROUP.labor, labor], [DOC_GROUP.material, material], [DOC_GROUP.sub, sub], [DOC_GROUP.fee, fees]] as [string, DocLine[]][])
     .flatMap(([name, items]) => (items.length ? [docGroup(name), ...items] : []));
