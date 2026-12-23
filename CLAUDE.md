@@ -32,6 +32,8 @@ src/components/ui/  nút, ô nhập, bảng trượt (Sheet), hộp xác nhận,
                     data.tsx = dải số tổng (KpiStrip), thanh lọc, HBarList, ProfitPill, Money, Pager, MobileCard, PhoneKpis (dùng lại, đừng viết mới)
 src/features/reports/  Lợi nhuận, Dashboard, Tra cứu chi phí (chỉ xem) + api.ts `useReportData()` đọc mọi bảng cho công thức
 src/features/cost-allocation/  Tỉ Trọng & Định Mức (công thức ở lib/calc/cost-allocation.ts; jsonb giữ tên trường app cũ: nhomTay, theoHdtp, nhomLoai…)
+src/features/settlement-docs/  Bảng quyết toán gửi khách (công thức ở lib/calc/settlement-doc.ts; file Excel + bản in CHỈ nhận `CustomerDoc` từ model.ts
+                    → đừng đưa giá gốc / hệ số vào đó; tự lưu + kiểm phiên bản ở DocEditor.tsx)
 src/features/equipment/  Theo Dõi TB (thêm / chuyển / sửa qua hàm kho save_equipment, transfer_equipment, edit_equipment)
 src/features/schedule/ Tiến Độ (logic.ts = lịch làm việc, trễ / chậm, mẫu giai đoạn, Gantt, báo cáo Zalo — hàm thuần có test; kế hoạch ở schedule_plans)
 src/features/search/   Tìm kiếm chung (ô tìm thanh trên = app/CommandPalette.tsx): api.ts gọi hàm kho search_all + Edge Function search-assist,

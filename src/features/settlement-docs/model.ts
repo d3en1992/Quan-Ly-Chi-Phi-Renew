@@ -1,0 +1,103 @@
+// Hàm thuần của bảng quyết toán: bản nháp mới, bản gửi khách (đã bỏ số nội bộ), số chứng từ, gợi ý đơn giá.
+import { customerTable, docTotals, type CustomerTable, type DocLine, type DocMoney, type DocKind } from '@/lib/calc';
+import { moneyWords } from '@/lib/money-words';
+import { PRICE_SEEDS, type PriceHint } from './price-seeds';
+import type { DocDraft, SettlementDoc } from './schema';
+
+export const COMPANY_TITLE = 'CTY TNHH XD - TM - DV NGUYỄN HỮU';
+export const DOC_TITLE: Record<DocKind, string> = { repair: 'BẢNG QUYẾT TOÁN SỬA CHỮA', contract: 'BẢNG QUYẾT TOÁN CÔNG TRÌNH' };
+export const KIND_NAME: Record<DocKind, string> = { repair: 'Sửa chữa', contract: 'Hợp đồng + phát sinh' };
+export const UP_TITLE: Record<DocKind, string> = { repair: 'B. CHI TIẾT', contract: 'B1. PHÁT SINH TĂNG' };
+export const DOWN_TITLE: Record<DocKind, string> = { repair: 'C. GIẢM TRỪ', contract: 'B2. PHÁT SINH GIẢM' };
+
+export const moneyOf = (d: Pick<DocDraft, 'kind' | 'lines' | 'header' | 'contract_value' | 'advance_amount' | 'warranty_amount'>): DocMoney => ({
+  kind: d.kind, lines: d.lines, rounding: d.header.rounding, contractValue: d.contract_value, advance: d.advance_amount, warranty: d.warranty_amount,
+});
+
+/** Số chứng từ kế tiếp trong năm: "07/2026-QT/NH" (sửa tay được) */
+export function nextDocNo(docs: readonly Pick<SettlementDoc, 'doc_no'>[], date: string): string {
+  const y = date.slice(0, 4);
+  const used = docs.map((d) => new RegExp(`^(\\d+)/${y}\\b`).exec(d.doc_no)).map((m) => (m ? Number(m[1]) : 0));
+  return `${String(Math.max(0, ...used) + 1).padStart(2, '0')}/${y}-QT/NH`;
+}
+
+/** Đơn giá công ở bảng gần nhất (người dùng đã sửa thì lần sau lấy theo) */
+export function lastLaborPrices(docs: readonly SettlementDoc[], fallback: { tho: number; phu: number }): { tho: number; phu: number } {
+  const sorted = [...docs].sort((a, b) => b.date.localeCompare(a.date) || b.updated_at.localeCompare(a.updated_at));
+  const find = (k: string) => sorted.flatMap((d) => d.lines.up).find((l) => l.key.startsWith(`labor:${k}`) && l.price > 0)?.price;
+  return { tho: find('tho') ?? fallback.tho, phu: find('phu') ?? fallback.phu };
+}
+
+/** Gợi ý tên việc + đơn giá: bảng đã lập trước, rồi tới danh sách tham khảo. Bỏ dòng trọn gói (giá riêng từng công trình). */
+export function priceHints(docs: readonly SettlementDoc[]): PriceHint[] {
+  const m = new Map<string, PriceHint>();
+  const add = (h: PriceHint) => { const k = h.name.trim().toLocaleLowerCase('vi'); if (k && !m.has(k)) m.set(k, h); };
+  for (const d of [...docs].sort((a, b) => b.date.localeCompare(a.date))) {
+    for (const l of [...d.lines.up, ...d.lines.down]) if (l.type === 'item' && l.price > 0 && l.unit.trim() && !/^tb$/i.test(l.unit.trim())) add({ name: l.name.trim(), unit: l.unit, price: l.price });
+  }
+  PRICE_SEEDS.forEach(add);
+  return [...m.values()];
+}
+
+/** Dời 1 dòng (hoặc cả nhóm) từ vị trí `from` tới trước vị trí `to` */
+export function moveLine(lines: readonly DocLine[], from: number, to: number): DocLine[] {
+  const src = lines[from];
+  if (!src) return [...lines];
+  let end = from + 1;
+  if (src.type === 'group') while (end < lines.length && lines[end]!.type !== 'group') end++;
+  if (to >= from && to <= end) return [...lines];
+  const block = lines.slice(from, end);
+  const rest = [...lines.slice(0, from), ...lines.slice(end)];
+  let at = to > from ? to - block.length : to;
+  // Cả nhóm thì chỉ chen vào giữa 2 nhóm
+  if (src.type === 'group') while (at < rest.length && rest[at]!.type !== 'group') at++;
+  return [...rest.slice(0, at), ...block, ...rest.slice(at)];
+}
+
+// ───────────── Bản gửi khách ─────────────
+export type SummaryKey = 'contract' | 'up' | 'down' | 'rounded' | 'total' | 'advance' | 'warranty' | 'remaining';
+export type SummaryRow = { key: SummaryKey; no: string; label: string; amount: number; note: string; strong: boolean };
+/** Dữ liệu DUY NHẤT mà file Excel và bản in nhận: không có giá gốc, hệ số, lời. */
+export type CustomerDoc = {
+  company: string; docNo: string; title: string; owner: string; address: string; scope: string; basis: string; dateText: string;
+  kind: DocKind; roundMode: 'none' | 'auto' | 'manual';
+  summary: SummaryRow[]; words: string;
+  up: { title: string; table: CustomerTable }; down: { title: string; table: CustomerTable };
+};
+
+export function toCustomerDoc(d: DocDraft): CustomerDoc {
+  const t = docTotals(moneyOf(d));
+  const up = customerTable(d.lines.up), down = customerTable(d.lines.down);
+  const isC = d.kind === 'contract';
+  const rows: SummaryRow[] = [];
+  let no = 0;
+  const add = (key: SummaryKey, label: string, amount: number, note = '', strong = false) => rows.push({ key, no: strong ? '' : String(++no), label, amount, note, strong });
+  const rounded = t.rounded !== (isC ? t.up : t.up - t.down);
+  if (isC) {
+    add('contract', 'Giá trị hợp đồng', d.contract_value);
+    add('up', 'Giá trị phát sinh tăng (+)', t.up, up.groups.length ? 'Chi tiết phần B1' : '');
+    if (rounded) add('rounded', 'Phát sinh tăng làm tròn', t.rounded);
+    if (t.down) add('down', 'Giá trị phát sinh giảm (−)', t.down, 'Chi tiết phần B2');
+    add('total', 'TỔNG GIÁ TRỊ CÔNG TRÌNH', t.total, '', true);
+  } else {
+    add('up', 'Giá trị thi công', t.up, 'Chi tiết phần B');
+    if (t.down) add('down', 'Giảm trừ (−)', t.down, 'Chi tiết phần C');
+    if (rounded || t.down) add('total', rounded ? 'TỔNG GIÁ TRỊ QUYẾT TOÁN (làm tròn)' : 'TỔNG GIÁ TRỊ QUYẾT TOÁN', t.total, '', true);
+  }
+  if (d.advance_amount) add('advance', 'Trừ tiền đã ứng (−)', d.advance_amount, 'Đối chiếu sổ tạm ứng');
+  if (d.warranty_amount) add('warranty', 'Giữ lại bảo hành (−)', d.warranty_amount, 'Thanh toán sau 12 tháng');
+  add('remaining', t.remaining < 0 ? 'ĐÃ ỨNG DƯ, HOÀN LẠI CHỦ ĐẦU TƯ' : 'CÒN LẠI PHẢI THANH TOÁN', Math.abs(t.remaining), '', true);
+  const [y, m, day] = d.date.split('-');
+  return {
+    company: d.header.company || COMPANY_TITLE, docNo: d.doc_no, title: d.header.title || DOC_TITLE[d.kind], owner: d.header.owner, address: d.header.address,
+    scope: d.header.scope, basis: d.header.basis, dateText: `${d.header.place || 'TP HCM'}, ngày ${day} tháng ${m} năm ${y}`,
+    kind: d.kind, roundMode: d.header.rounding.mode, summary: rows, words: moneyWords(Math.abs(t.remaining)),
+    up: { title: UP_TITLE[d.kind], table: up }, down: { title: DOWN_TITLE[d.kind], table: down },
+  };
+}
+
+/** Tên file không dấu: "QUYET TOAN - ANH PHUONG - 2026-12-23" */
+export function docFileName(d: Pick<DocDraft, 'header' | 'date'>, projectName: string): string {
+  const s = (d.header.owner || projectName).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^A-Za-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+  return `QUYET TOAN - ${s.slice(0, 60)} - ${d.date}`;
+}

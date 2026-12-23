@@ -74,6 +74,8 @@ const DEFS: Def[] = [
     describe: (r, c) => ({ content: [dm(r.date), c.subcontractor(r.subcontractor_id), s(r.description)].filter(Boolean).join(' · '), project: c.project(r.project_id), amount: n(r.value) + n(r.legacy_variation) }) },
   { table: 'settlements', tab: 'settlement', type: (r) => `Quyết toán · ${SETTLE_KIND[s(r.kind)] ?? ''}`, modules: ['settlements'], cols: 'project_id,date,kind,amount,note',
     describe: (r, c) => ({ content: [dm(r.date), s(r.note)].filter(Boolean).join(' · ') || 'Quyết toán', project: c.project(r.project_id), amount: n(r.amount) }) },
+  { table: 'settlement_docs', tab: 'settlement', type: 'Bảng quyết toán gửi khách', modules: ['settlements'], cols: 'project_id,date,doc_no,total_amount',
+    describe: (r, c) => ({ content: [dm(r.date), s(r.doc_no)].filter(Boolean).join(' · ') || 'Bảng quyết toán', project: c.project(r.project_id), amount: n(r.total_amount) }) },
   { table: 'equipment', tab: 'other', type: 'Thiết bị', modules: ['equipment'], cols: 'project_id,name_id,location,quantity,note',
     describe: (r, c) => ({ content: `${c.catalog(r.name_id)} × ${n(r.quantity).toLocaleString('vi-VN')}${r.note ? ` · ${s(r.note)}` : ''}`, project: r.location === 'project' ? c.project(r.project_id) : PLACE[s(r.location)] ?? '' }) },
   { table: 'projects', tab: 'other', type: 'Công trình', modules: ['projects'], cols: 'name', describe: (r) => ({ content: s(r.name), project: s(r.name) }) },

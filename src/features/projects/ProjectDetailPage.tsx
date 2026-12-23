@@ -123,8 +123,11 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
     catch (e) { toast(e instanceof Error ? e.message : String(e), 'error'); setDeleting(false); }
   };
 
-  const actions = canEdit ? (
+  const canDoc = hasLevel(access.permissions, 'settlements', 'add') && !project.is_company_overhead;
+  const actions = canEdit || canDoc ? (
     <>
+      {canDoc ? <Button onClick={() => navigate(`/thu-lai/bang-quyet-toan?moi=${project.id}`)}><Icon name="request_quote" />Lập quyết toán</Button> : null}
+      {canEdit ? <>
       <Button onClick={() => setEditing(true)}><Icon name="edit" />Sửa công trình</Button>
       <DropdownMenu>
         <DropdownTrigger asChild><Button aria-label="Thêm thao tác"><Icon name="more_horiz" />Khác</Button></DropdownTrigger>
@@ -134,6 +137,7 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
           {canDelete ? <DropdownItem danger onSelect={() => setDeleting(true)}><Icon name="delete" />Xóa công trình</DropdownItem> : null}
         </DropdownContent>
       </DropdownMenu>
+      </> : null}
     </>
   ) : null;
 

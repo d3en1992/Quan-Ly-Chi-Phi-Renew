@@ -31,7 +31,7 @@ async function subTabs(page: Page) {
 const CASES: { user: string; tabs: string[]; subs: Record<string, string[]>; blocked: string[] }[] = [
   {
     user: 'e2e.kt',
-    tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'kehoach', 'caidat'],
+    tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'kehoach', 'trolyai', 'caidat'],
     subs: { '/ke-hoach': [], '/cai-dat': ['DANH BẠ', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'], '/chi-phi': ['NHẬP', 'TRA CỨU'] },
     blocked: ['/ke-hoach/dinh-muc', '/thu-lai/loi-nhuan', '/cai-dat/phan-quyen', '/dashboard'],
   },
@@ -43,8 +43,8 @@ const CASES: { user: string; tabs: string[]; subs: Record<string, string[]>; blo
   },
   {
     user: 'e2e.gd',
-    tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'thulai', 'kehoach', 'thietbi', 'dashboard', 'caidat'],
-    subs: { '/thu-lai': ['HỢP ĐỒNG CHÍNH', 'THU TIỀN', 'QUYẾT TOÁN', 'LỢI NHUẬN'], '/cai-dat': ['DANH BẠ', 'DANH MỤC', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'] },
+    tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'thulai', 'kehoach', 'thietbi', 'dashboard', 'banve', 'trolyai', 'caidat'],
+    subs: { '/thu-lai': ['HỢP ĐỒNG CHÍNH', 'THU TIỀN', 'QUYẾT TOÁN', 'BẢNG QUYẾT TOÁN', 'LỢI NHUẬN'], '/cai-dat': ['DANH BẠ', 'DANH MỤC', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'] },
     blocked: ['/cai-dat/tai-khoan', '/cai-dat/phan-quyen'],
   },
 ];
@@ -91,7 +91,7 @@ test('Bấm tab con, nhớ tab con lần trước; Ctrl K tìm được tên cũ
   await login(page, 'e2e.admin');
   await page.locator('aside [data-nav="thulai"]').click();
   await expect(page).toHaveURL(/\/thu-lai\/hop-dong$/);
-  await page.getByTestId('tab-subs').getByRole('tab', { name: 'QUYẾT TOÁN' }).click();
+  await page.getByTestId('tab-subs').getByRole('tab', { name: 'QUYẾT TOÁN', exact: true }).click();
   await expect(page).toHaveURL(/\/thu-lai\/quyet-toan$/);
   await page.screenshot({ path: `${SHOTS}/thu-lai-1440.png` });
   await page.locator('aside [data-nav="congtrinh"]').click();
@@ -116,11 +116,11 @@ test('Bảng Phân quyền xếp theo tab, có nút cả nhóm', async ({ page }
   await page.screenshot({ path: `${SHOTS}/phan-quyen-1440.png`, fullPage: true });
 });
 
-test('Điện thoại: mục Thêm 6 tab, dải tab con cuộn trong khung', async ({ page }) => {
+test('Điện thoại: mục Thêm 7 tab, dải tab con cuộn trong khung', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'e2e.admin');
   await page.locator('[data-bottom="more"]').click();
-  await expect(page.getByTestId('phone-more').locator('[data-more]')).toHaveCount(6);
+  await expect(page.getByTestId('phone-more').locator('[data-more]')).toHaveCount(7);
   await page.screenshot({ path: `${SHOTS}/them-390.png` });
   await page.locator('[data-more="thulai"]').click();
   await expect(page).toHaveURL(/\/thu-lai\/thu-tien$/); // điện thoại mở Thu tiền trước

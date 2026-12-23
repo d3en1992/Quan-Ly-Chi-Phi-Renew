@@ -57,6 +57,7 @@ export const NAV_TABS: NavItem[] = [
       { key: 'hdchinh', slug: 'hop-dong', label: 'Hợp đồng chính', short: 'HĐ chính', hint: 'Hợp đồng chính với khách hàng, mỗi công trình 1 hợp đồng', module: 'revenue', aka: 'doanh thu' },
       { key: 'thutien', slug: 'thu-tien', label: 'Thu tiền', hint: 'Phiếu thu và tiến độ thu theo công trình', module: 'revenue' },
       { key: 'quyettoan', slug: 'quyet-toan', label: 'Quyết toán', hint: 'Điều chỉnh giá trị hợp đồng khi quyết toán', module: 'settlements' },
+      { key: 'bangqt', slug: 'bang-quyet-toan', label: 'Bảng quyết toán', short: 'Bảng QT', hint: 'Lập tờ quyết toán gửi khách từ chi phí, tải Excel / PDF', module: 'settlements', aka: 'phát sinh gửi khách báo giá' },
       { key: 'loinhuan', slug: 'loi-nhuan', label: 'Lợi nhuận', hint: 'Lãi / lỗ từng công trình', module: 'profit', aka: 'lãi lỗ' },
     ],
   },

@@ -820,6 +820,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"settlement_docs": {
+                  Row: {
+                    "advance_amount": number,"company_id": string,"contract_value": number,"created_at": string,"created_by": string | null,"date": string,"deleted_at": string | null,"deleted_by": string | null,"doc_no": string,"header": NonNullable<Json>,"id": string,"kind": string,"lines": NonNullable<Json>,"project_id": string,"status": string,"total_amount": number,"updated_at": string,"warranty_amount": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "advance_amount"?: number,"company_id"?: string,"contract_value"?: number,"created_at"?: string,"created_by"?: string | null,"date": string,"deleted_at"?: string | null,"deleted_by"?: string | null,"doc_no"?: string,"header"?: NonNullable<Json>,"id"?: string,"kind": string,"lines"?: NonNullable<Json>,"project_id": string,"status"?: string,"total_amount"?: number,"updated_at"?: string,"warranty_amount"?: number
+                  }
+                  Update: {
+                    "advance_amount"?: number,"company_id"?: string,"contract_value"?: number,"created_at"?: string,"created_by"?: string | null,"date"?: string,"deleted_at"?: string | null,"deleted_by"?: string | null,"doc_no"?: string,"header"?: NonNullable<Json>,"id"?: string,"kind"?: string,"lines"?: NonNullable<Json>,"project_id"?: string,"status"?: string,"total_amount"?: number,"updated_at"?: string,"warranty_amount"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "settlement_docs_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "settlement_docs_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"settlements": {
                   Row: {
                     "amount": number,"company_id": string,"created_at": string,"created_by": string | null,"date": string,"deleted_at": string | null,"deleted_by": string | null,"id": string,"is_final": boolean,"kind": string,"note": string | null,"project_id": string,"updated_at": string

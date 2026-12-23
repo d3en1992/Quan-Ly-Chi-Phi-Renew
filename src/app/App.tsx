@@ -28,6 +28,7 @@ import { TrashPage } from '@/features/trash/TrashPage';
 import { ExportPage } from '@/features/export/ExportPage';
 import { RevenuePage } from '@/features/revenue/RevenuePage';
 import { SettlementsPage } from '@/features/revenue/SettlementsPage';
+import { SettlementDocsPage } from '@/features/settlement-docs/SettlementDocsPage';
 import {
   BlockedPage,
   NotFoundPage,
@@ -77,6 +78,7 @@ const SUB_PAGES: Record<string, (go: (subKey: string) => void) => ReactNode> = {
   hdchinh: () => <RevenuePage tab="contracts" />,
   thutien: () => <RevenuePage tab="receipts" />,
   quyettoan: () => <SettlementsPage />,
+  bangqt: () => <SettlementDocsPage />,
   loinhuan: () => <ProfitPage />,
   tiendo: () => <SchedulePage />,
   titrong: (go) => <CostAllocationPage tab="alloc" onTabChange={(t) => go(ALLOC_SUB[t])} />,

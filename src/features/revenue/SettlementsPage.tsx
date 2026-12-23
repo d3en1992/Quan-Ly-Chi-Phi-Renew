@@ -1,6 +1,7 @@
 // Tab QUYẾT TOÁN (PAGES.quyettoan / MP.quyettoan): tăng / giảm / thay thế tổng giá trị hợp đồng; mỗi công trình 01 bản (như app cũ).
 // Tick "Ghi nhận phiếu thu tiền còn lại" → tự tạo / cập nhật phiếu thu tự động; "Chốt quyết toán cuối" → công trình sang Đã quyết toán.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { useYears } from '@/app/year';
@@ -69,6 +70,20 @@ export function SettlementsPage() {
       .sort((a, b) => b.date.localeCompare(a.date) || (b.created_at ?? '').localeCompare(a.created_at ?? ''))
       .map((s) => ({ s, before: hist.get(s.id)?.before ?? 0, delta: hist.get(s.id)?.delta ?? 0, auto: autoReceiptOf(data, s.id) }));
   }, [data, years, q]);
+
+  // Mở từ "Ghi vào sổ" của Bảng quyết toán: điền sẵn số, người dùng kiểm tra rồi tự bấm Lưu
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    const project = params.get('ct');
+    if (!data || !project) return;
+    const cur = of(data.settlements, project).sort((a, b) => b.date.localeCompare(a.date) || (b.created_at ?? '').localeCompare(a.created_at ?? ''))[0];
+    setDraft({
+      id: cur?.id ?? null, project, date: params.get('ngay') || todayIso(), kind: 'replace', amount: Number(params.get('tong')) || 0, note: params.get('nd') ?? cur?.note ?? '',
+      isFinal: cur?.is_final ?? false, wantReceipt: cur ? !!autoReceiptOf(data, cur.id) : params.get('bh') !== '1',
+    });
+    setFormOpen(true);
+    setParams({}, { replace: true });
+  }, [data, params, setParams]);
 
   const header = <PageHeader title={phone ? 'Quyết toán' : 'Quyết Toán'} sub={phone ? `${rows.length} lần quyết toán` : 'Điều chỉnh giá trị hợp đồng khi quyết toán'} />;
   if (query.isPending) return <>{header}<Card><LoadingState label="Đang tải quyết toán…" /></Card></>;

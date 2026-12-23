@@ -26,9 +26,16 @@ export function useRealtimeRefresh() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let connectedOnce = false;
     const refresh = () => void qc.invalidateQueries({ predicate: shouldRefresh });
+    let docTimer: ReturnType<typeof setTimeout> | undefined;
     const channel = supabase
       .channel(`thay-doi-${userId}`)
-      .on('postgres_changes', { event: '*', schema: 'public' }, () => {
+      .on('postgres_changes', { event: '*', schema: 'public' }, (payload) => {
+        // Bảng quyết toán gửi khách tự lưu liên tục lúc đang gõ và không vào báo cáo nào → chỉ tải lại chính nó
+        if (payload.table === 'settlement_docs') {
+          clearTimeout(docTimer);
+          docTimer = setTimeout(() => void qc.invalidateQueries({ queryKey: ['settlement-docs'] }), REALTIME_DEBOUNCE_MS);
+          return;
+        }
         clearTimeout(timer);
         timer = setTimeout(refresh, REALTIME_DEBOUNCE_MS);
       })
@@ -40,6 +47,7 @@ export function useRealtimeRefresh() {
       });
     return () => {
       clearTimeout(timer);
+      clearTimeout(docTimer);
       void supabase.removeChannel(channel);
     };
   }, [qc, userId]);

@@ -76,7 +76,7 @@ for (const size of [{ name: '1440', width: 1440, height: 900 }, { name: '820', w
     }
     if (size.width >= 640) {
       await page.goto('/ti-trong');
-      for (const [tab, shot] of [['ĐỊNH MỨC', 'dinh-muc'], ['CẤU HÌNH RỔ', 'cau-hinh-ro']] as const) {
+      for (const [tab, shot] of [['ĐỊNH MỨC', 'dinh-muc'], ['CẤU HÌNH NHÓM', 'cau-hinh-nhom']] as const) {
         await page.getByRole('tab', { name: tab }).click();
         await page.waitForTimeout(200);
         expect(await noSideScroll(page)).toBe(true);
