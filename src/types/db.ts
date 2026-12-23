@@ -874,14 +874,14 @@ isOneToOne: false
                   ]
                 },"shops": {
                   Row: {
-                    "address": string | null,"area": string | null,"company_id": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"details": string | null,"id": string,"name": string,"phone": string | null,"photo_path": string | null,"supplier_id": string | null,"updated_at": string
+                    "address": string | null,"area": string | null,"company_id": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"details": string | null,"id": string,"name": string,"phone": string | null,"photo_path": string | null,"supplier_id": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address"?: string | null,"area"?: string | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"details"?: string | null,"id"?: string,"name": string,"phone"?: string | null,"photo_path"?: string | null,"supplier_id"?: string | null,"updated_at"?: string
+                    "address"?: string | null,"area"?: string | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"details"?: string | null,"id"?: string,"name": string,"phone"?: string | null,"photo_path"?: string | null,"supplier_id"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "address"?: string | null,"area"?: string | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"details"?: string | null,"id"?: string,"name"?: string,"phone"?: string | null,"photo_path"?: string | null,"supplier_id"?: string | null,"updated_at"?: string
+                    "address"?: string | null,"area"?: string | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"details"?: string | null,"id"?: string,"name"?: string,"phone"?: string | null,"photo_path"?: string | null,"supplier_id"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
