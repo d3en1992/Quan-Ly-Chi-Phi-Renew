@@ -2,6 +2,7 @@
 // Chỉ nhận CustomerDoc nên không thể lọt giá gốc / hệ số / lời (file Excel cũ còn sheet ẩn LOI NHUAN).
 import type { Cell, Workbook } from 'exceljs';
 import type { CustomerDoc, SummaryKey } from './model';
+import { paginate, wrapLines, type PageUnit } from './paginate';
 
 const FONT = 'Times New Roman';
 const MONEY = '#,##0';
@@ -9,6 +10,11 @@ const thin = { style: 'thin' as const };
 const BOX = { top: thin, left: thin, bottom: thin, right: thin };
 const SHADE = { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb: 'FFEDEDED' } };
 const LAST = 7;
+/** Bề rộng cột: cộng lại phải lọt khổ A4 ở tỉ lệ 100% (không nhờ "co vừa trang": khung xem trang của Excel vẫn tách cột, và chế độ đó bỏ qua ngắt trang) */
+const WIDTHS = [5, 32, 6.5, 7.5, 12.5, 14, 15.5];
+const LINE = 15;
+/** Chiều cao dùng được của A4 (point) trừ lề trên + dưới, chừa 12 point sai số */
+const PAGE_PT = 842 - 72 - 12;
 
 export async function buildDocWorkbook(d: CustomerDoc): Promise<Workbook> {
   const ExcelJS = (await import('exceljs')).default;
@@ -16,22 +22,22 @@ export async function buildDocWorkbook(d: CustomerDoc): Promise<Workbook> {
   wb.creator = d.company;
   wb.calcProperties.fullCalcOnLoad = true;
   const ws = wb.addWorksheet('QUYET TOAN', {
-    pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: 0.45, right: 0.45, top: 0.5, bottom: 0.55, header: 0.25, footer: 0.25 } },
-    headerFooter: { oddFooter: '&C&9Trang &P/&N' },
+    pageSetup: { paperSize: 9, orientation: 'portrait', scale: 100, horizontalCentered: true, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0, footer: 0 } },
     views: [{ showGridLines: false }],
   });
-  [6, 42, 8, 9, 14, 17, 24].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  const units: (PageUnit & { row: number })[] = [{ kind: 'block', h: 0, row: 1 }];
+  WIDTHS.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
   let r = 1;
   const text = (row: number, c1: number, c2: number, value: string, o: { bold?: boolean; italic?: boolean; size?: number; align?: 'left' | 'center' | 'right' } = {}) => {
     if (c2 > c1) ws.mergeCells(row, c1, row, c2);
     const c = ws.getCell(row, c1);
     c.value = value;
-    c.font = { name: FONT, size: o.size ?? 12, bold: o.bold, italic: o.italic };
+    c.font = { name: FONT, size: o.size ?? 11, bold: o.bold, italic: o.italic };
     c.alignment = { horizontal: o.align ?? 'left', vertical: 'middle', wrapText: true };
     return c;
   };
   /** Dòng gộp ô không tự giãn chiều cao → ước theo số chữ */
-  const fit = (row: number, chars: number, value: string) => { ws.getRow(row).height = 17 * Math.max(1, Math.ceil(value.length / chars)); };
+  const fit = (row: number, chars: number, value: string) => { ws.getRow(row).height = LINE * wrapLines(value, chars) + 1; };
 
   text(r, 1, 3, d.company, { bold: true, size: 11, align: 'center' });
   text(r, 4, LAST, 'Cộng hòa xã hội chủ nghĩa Việt Nam', { bold: true, size: 11, align: 'center' });
@@ -46,7 +52,7 @@ export async function buildDocWorkbook(d: CustomerDoc): Promise<Workbook> {
     if (!v) continue;
     const s = `${k}: ${v}`;
     text(r, 1, LAST, s, { bold: k === 'CHỦ ĐẦU TƯ' });
-    fit(r, 95, s);
+    fit(r, 85, s);
     r++;
   }
   r++;
@@ -54,7 +60,7 @@ export async function buildDocWorkbook(d: CustomerDoc): Promise<Workbook> {
   const cell = (row: number, col: number, value: Cell['value'], o: { bold?: boolean; align?: 'left' | 'center' | 'right'; fmt?: string; shade?: boolean } = {}) => {
     const c = ws.getCell(row, col);
     c.value = value;
-    c.font = { name: FONT, size: 12, bold: o.bold };
+    c.font = { name: FONT, size: 11, bold: o.bold };
     c.alignment = { horizontal: o.align ?? 'left', vertical: 'middle', wrapText: true };
     c.border = BOX;
     if (o.fmt) c.numFmt = o.fmt;
@@ -69,7 +75,7 @@ export async function buildDocWorkbook(d: CustomerDoc): Promise<Workbook> {
   const sumRow = new Map<SummaryKey, number>();
   for (const s of d.summary) sumRow.set(s.key, r++);
   text(r, 1, LAST, `Bằng chữ: ${d.words}.`, { italic: true, bold: true });
-  fit(r, 88, d.words);
+  fit(r, 78, `Bằng chữ: ${d.words}.`);
   r += 2;
 
   // Phần chi tiết
@@ -78,6 +84,7 @@ export async function buildDocWorkbook(d: CustomerDoc): Promise<Workbook> {
   for (const side of ['up', 'down'] as const) {
     const { title, table } = d[side];
     if (!table.groups.length) continue;
+    units.push({ kind: 'title', h: 0, row: r });
     text(r, 1, LAST, title, { bold: true });
     r++;
     firstHead ??= r;
@@ -86,9 +93,11 @@ export async function buildDocWorkbook(d: CustomerDoc): Promise<Workbook> {
     r++;
     const groupCells: string[] = [];
     for (const g of table.groups) {
+      units.push({ kind: 'group', h: 0, row: r });
       const gr = r++;
       const from = r;
       for (const it of g.items) {
+        units.push({ kind: 'item', h: 0, row: r });
         cell(r, 1, it.no, { align: 'center' });
         cell(r, 2, it.name);
         cell(r, 3, it.unit, { align: 'center' });
@@ -96,7 +105,7 @@ export async function buildDocWorkbook(d: CustomerDoc): Promise<Workbook> {
         cell(r, 5, it.price, { align: 'right', fmt: MONEY });
         cell(r, 6, { formula: `ROUND(D${r}*E${r},0)`, result: it.amount }, { align: 'right', fmt: MONEY });
         cell(r, 7, it.note, { align: 'center' });
-        ws.getRow(r).height = 18.5 * Math.max(1, Math.ceil(it.name.length / 42), Math.ceil(it.note.length / 23));
+        ws.getRow(r).height = LINE * Math.max(wrapLines(it.name, 33), wrapLines(it.note, 15)) + 4;
         r++;
       }
       cell(gr, 1, g.no, { bold: true, align: 'center', shade: true });
@@ -108,6 +117,7 @@ export async function buildDocWorkbook(d: CustomerDoc): Promise<Workbook> {
       ws.getRow(gr).height = 19;
       groupCells.push(`F${gr}`);
     }
+    units.push({ kind: 'total', h: 0, row: r });
     ws.mergeCells(r, 1, r, 5);
     cell(r, 1, `TỔNG CỘNG (${table.groups.map((g) => g.no).join(' + ')})`, { bold: true, align: 'center', shade: true });
     for (const c of [2, 3, 4, 5]) ws.getCell(r, c).border = BOX;
@@ -145,9 +155,10 @@ export async function buildDocWorkbook(d: CustomerDoc): Promise<Workbook> {
     }
     cell(row, 6, v, { bold: s.strong, align: 'right', fmt: MONEY, shade: s.strong });
     cell(row, 7, s.note, { align: 'center', shade: s.strong });
-    ws.getRow(row).height = 20;
+    ws.getRow(row).height = LINE * wrapLines(s.note, 15) + 5;
   }
 
+  units.push({ kind: 'sign', h: 0, row: r });
   text(r, 4, LAST, d.dateText, { italic: true, align: 'center' });
   r++;
   text(r, 1, 3, 'ĐẠI DIỆN CHỦ ĐẦU TƯ', { bold: true, align: 'center' });
@@ -158,6 +169,10 @@ export async function buildDocWorkbook(d: CustomerDoc): Promise<Workbook> {
   r += 5;
   if (firstHead) ws.pageSetup.printTitlesRow = `${firstHead}:${firstHead}`;
   ws.pageSetup.printArea = `A1:G${r}`;
+  // Ghi chiều cao mọi dòng để ngắt trang đúng như bản in
+  for (let i = 1; i <= r; i++) ws.getRow(i).height ??= LINE;
+  units.forEach((u, i) => { for (let k = u.row; k < (units[i + 1]?.row ?? r + 1); k++) u.h += ws.getRow(k).height; });
+  for (const s of paginate(units, PAGE_PT, firstHead ? ws.getRow(firstHead).height : 0).slice(1)) ws.getRow(units[s]!.row - 1).addPageBreak();
   return wb;
 }
 

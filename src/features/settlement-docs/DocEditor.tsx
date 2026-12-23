@@ -272,7 +272,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
       <PageHeader title={projectName} sub={<>{KIND_NAME[doc.kind]} · {status}</>} actions={actions} />
       <div><Segmented value={view} onChange={setView} options={[{ value: 'edit', label: 'Sửa' }, { value: 'paper', label: 'Xem tờ gửi khách' }]} /></div>
       {view === 'paper' ? (
-        <div className="overflow-x-auto rounded-[var(--r)] border border-line bg-surface-2 p-3 sm:p-6"><div className="mx-auto w-[190mm] bg-white p-[8mm] shadow-card"><Paper doc={paper} /></div></div>
+        <div className="overflow-x-auto rounded-[var(--r)] border border-line bg-surface-2 p-3 sm:p-6"><div className="mx-auto w-[210mm] [&_.qt-page]:mb-4 [&_.qt-page]:shadow-card"><Paper doc={paper} /></div></div>
       ) : (
         <>
           <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">

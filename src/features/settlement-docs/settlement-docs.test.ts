@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { docGroup, docItem } from '@/lib/calc';
 import { buildDocWorkbook } from './export-excel';
 import { docFileName, docNoFor, moveLine, toCustomerDoc, withDocDate } from './model';
+import { paginate, wrapLines, type PageUnit } from './paginate';
 import type { DocDraft } from './schema';
 
 const header = (o = {}) => ({ company: '', title: '', owner: 'ANH PHƯỢNG', address: '80/8 Phan Đình Phùng', scope: '', basis: '', place: 'TP HCM', rounding: { mode: 'auto' as const, value: 0 }, ...o });
@@ -64,6 +65,47 @@ describe('file Excel gửi khách', () => {
     const dư = await open(d);
     expect(evaluate(dư.ws, dư.amountOf(/^ĐÃ ỨNG DƯ/))).toBe(8_700_000);
   });
+});
+
+const it1 = (name: string, unit: string, qty: number, price: number, note = '') => docItem({ name, unit, qty, price, note });
+/** Bảng nhà A Nhựt 23/12/2026: in vừa hết nội dung trang 1, ô ký bị đẩy trơ sang trang 2 */
+const nhut = (): DocDraft => ({
+  ...phuong(), kind: 'contract', header: header({ owner: 'A NHỰT', address: '205/15A Thoại Ngọc Hầu, P Phú Thạnh, HCM', basis: 'Hợp đồng số …… ngày 25/07/2026', rounding: { mode: 'none', value: 0 } }),
+  contract_value: 728_400_000, advance_amount: 700_000_000, warranty_amount: 10_000_000,
+  lines: { down: [], up: [
+    docGroup('PHẦN THÔ'), it1('Thay đổi WC lầu 2', 'tb', 1, 5e6), it1('Thay đổi đổ thêm gờ bê tông lầu 2, đụt và sửa lại gờ trang trí mặt tiền, đụt và tô lại cạnh gờ cửa chính hông', 'tb', 1, 4e6), it1('Nhân công khoan rút lõi bê tông thi công ống cầu lại WC', 'tb', 1, 3e6), it1('Nhân công phát sinh lắp đặt thiết bị điện, máy rửa chén, các thiết bị điện phát sinh khác', 'tb', 1, 5e6), it1('1 xe ba gát dọn rác bên hông do người dân bỏ nhờ', 'tb', 1, 9e5, 'HĐ đính kèm'),
+    docGroup('CHI PHÍ VẬT TƯ MUA GIÚP'), it1('Bồn nằm 700L inox, Máy NLMT 130L', 'tb', 1, 10.4e6, 'HĐ đính kèm'),
+    docGroup('ỐP LÁT GẠCH'), it1('Nhân công ốp lát gạch bậc và len cầu thang', 'Công', 18, 7e5), it1('Vật tư keo + vữa làm cầu thang', 'tb', 1, 2e6)] },
+});
+
+describe('ngắt trang', () => {
+  const u = (s: string): PageUnit[] => [...s].map((c) => ({ kind: ({ B: 'block', T: 'title', G: 'group', i: 'item', S: 'total', K: 'sign' } as const)[c]!, h: c === 'B' ? 40 : c === 'K' ? 20 : 5 }));
+  it('đủ 1 trang thì không ngắt', () => expect(paginate(u('BTGiiSK'), 100, 5)).toEqual([0]));
+  it('ô ký tràn: kéo 2 nhóm cuối xuống cùng', () => expect(paginate(u('BTGiiGiGiSK'), 95, 5)).toEqual([0, 5]));
+  it('chỉ có 1 nhóm dài: kéo 3 dòng cuối xuống cùng tổng và ô ký', () => {
+    const x = u('BTGiiiiiiiiSK');
+    expect(paginate(x, 100, 5)).toEqual([0, 8]);
+  });
+  it('bảng dài: mọi trang vừa khổ, không trơ tên nhóm cuối trang, dòng tổng không đứng đầu trang', () => {
+    const x = u(`BT${'Giiiiiii'.repeat(9)}STGiiSK`), p = paginate(x, 100, 5);
+    p.forEach((s, i) => {
+      const part = x.slice(s, p[i + 1] ?? x.length);
+      expect(part.reduce((a, b) => a + b.h, 0)).toBeLessThanOrEqual(100);
+      expect(part[0]!.kind).not.toBe('total');
+      if (i < p.length - 1) expect(['group', 'title']).not.toContain(part.at(-1)!.kind);
+    });
+  });
+  it('Excel nhà A Nhựt: cột lọt khổ A4, sang trang 2 ở CHI PHÍ VẬT TƯ MUA GIÚP, không chữ đầu / chân trang', async () => {
+    const wb = await buildDocWorkbook(toCustomerDoc(nhut())), ws = wb.worksheets[0]!;
+    const px = [1, 2, 3, 4, 5, 6, 7].reduce((s, c) => s + Math.trunc(ws.getColumn(c).width! * 7 + 5), 0);
+    expect((px / 96) * 2.54).toBeLessThan(21 - 0.8 * 2.54 - 0.5);
+    const breaks = (ws as unknown as { rowBreaks: { id: number }[] }).rowBreaks;
+    expect(breaks).toHaveLength(1);
+    expect(ws.getCell(breaks[0]!.id + 1, 2).value).toBe('CHI PHÍ VẬT TƯ MUA GIÚP');
+    expect(ws.headerFooter?.oddFooter ?? '').toBe('');
+    if (process.env.XUAT_MAU) await wb.xlsx.writeFile(process.env.XUAT_MAU);
+  });
+  it('đếm hàng khi xuống dòng', () => expect([wrapLines('', 10), wrapLines('mot hai ba', 10), wrapLines('mot hai bon', 10), wrapLines('a'.repeat(25), 10)]).toEqual([1, 1, 2, 3]));
 });
 
 describe('hàm phụ', () => {

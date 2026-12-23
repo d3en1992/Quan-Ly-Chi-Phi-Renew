@@ -145,6 +145,32 @@ test('lấy lại số từ chi phí: dòng sửa tay không tích sẵn; nhân 
   await expect.poll(async () => (await docs()).length).toBe(2);
 });
 
+test('in / PDF: chia tờ A4, ô ký đi cùng 2 nhóm cuối, không chữ đầu / chân trang của trình duyệt', async ({ page }) => {
+  const g = (name: string) => ({ id: name, type: 'group', name, unit: '', qty: 0, price: 0, note: '', base: null, key: '', edited: false });
+  const i = (name: string, unit: string, qty: number, price: number, note = '') => ({ ...g(name), type: 'item', unit, qty, price, note });
+  const up = [
+    g('PHẦN THÔ'), i('Thay đổi WC lầu 2', 'tb', 1, 5e6), i('Thay đổi đổ thêm gờ bê tông lầu 2, đụt và sửa lại gờ trang trí mặt tiền, đụt và tô lại cạnh gờ cửa chính hông', 'tb', 1, 4e6), i('Nhân công khoan rút lõi bê tông thi công ống cầu lại WC', 'tb', 1, 3e6), i('Nhân công phát sinh lắp đặt thiết bị điện, máy rửa chén, các thiết bị điện phát sinh khác', 'tb', 1, 5e6), i('1 xe ba gát dọn rác bên hông do người dân bỏ nhờ', 'tb', 1, 9e5, 'HĐ đính kèm'),
+    g('CHI PHÍ VẬT TƯ MUA GIÚP'), i('Bồn nằm 700L inox, Máy NLMT 130L', 'tb', 1, 10.4e6, 'HĐ đính kèm'), g('ỐP LÁT GẠCH'), i('Nhân công ốp lát gạch bậc và len cầu thang', 'Công', 18, 7e5), i('Vật tư keo + vữa làm cầu thang', 'tb', 1, 2e6)];
+  const [id] = await ins('settlement_docs', { company_id: COMPANY_ID, project_id: pid, kind: 'contract', doc_no: '12/2026-QTCT/NH', date: '2026-12-23', contract_value: 728_400_000, advance_amount: 700_000_000, warranty_amount: 10_000_000, total_amount: 771_300_000, lines: { up, down: [] },
+    header: { company: 'CTY TNHH XD - TM - DV NGUYỄN HỮU', title: 'BẢNG QUYẾT TOÁN CÔNG TRÌNH', owner: 'A NHỰT', address: '205/15A Thoại Ngọc Hầu, P Phú Thạnh, HCM', scope: '', basis: 'Hợp đồng số …… ngày 25/07/2026', place: 'TP HCM', rounding: { mode: 'none', value: 0 } } });
+  await open(page, 1440, 900);
+  await page.goto(`/thu-lai/bang-quyet-toan?doc=${id}`);
+  await page.getByRole('button', { name: 'Xem tờ gửi khách' }).click();
+  const sheets = page.locator('main').getByTestId('qt-page');
+  await expect(sheets).toHaveCount(2);
+  await expect(sheets.nth(0)).toContainText('PHẦN THÔ');
+  await expect(sheets.nth(0)).not.toContainText('CHI PHÍ VẬT TƯ MUA GIÚP');
+  for (const t of ['CHI PHÍ VẬT TƯ MUA GIÚP', 'ỐP LÁT GẠCH', 'TỔNG CỘNG', 'ĐẠI DIỆN CHỦ ĐẦU TƯ']) await expect(sheets.nth(1)).toContainText(t);
+  // Nội dung nằm gọn trong tờ, viền phải không bị cắt
+  expect(await sheets.evaluateAll((els) => els.every((e) => e.scrollHeight <= e.clientHeight && Array.from(e.querySelectorAll('table')).every((t) => t.getBoundingClientRect().right < e.getBoundingClientRect().right - 20)))).toBe(true);
+  const pdf = await page.pdf({ path: `${SHOTS}/bang-qt-a-nhut.pdf`, preferCSSPageSize: true, displayHeaderFooter: true });
+  expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(2);
+  await page.emulateMedia({ media: 'print' });
+  await page.setViewportSize({ width: 794, height: 2240 });
+  await page.screenshot({ path: `${SHOTS}/bang-qt-a-nhut-in.png` });
+  await admin.from('settlement_docs').delete().eq('id', id);
+});
+
 test('2 máy cùng sửa: máy sau được báo, không ghi đè', async ({ page }) => {
   await open(page, 1440, 900);
   const [d] = await docs();

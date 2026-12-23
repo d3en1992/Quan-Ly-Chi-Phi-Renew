@@ -141,7 +141,7 @@
 .search-flash, .search-flash > td { animation: search-flash 2.6s ease-out; }
 
 /* Bảng quyết toán gửi khách (features/settlement-docs/Paper.tsx): giấy trắng chữ đen kể cả khi app đang tối */
-.qt-paper { background: #fff; color: #000; color-scheme: light; font-family: 'Times New Roman', Times, serif; font-size: 12pt; line-height: 1.25; }
+.qt-paper { color: #000; color-scheme: light; font-family: 'Times New Roman', Times, serif; font-size: 12pt; line-height: 1.25; }
 .qt-paper h1 { font-size: 18pt; font-weight: 700; text-align: center; margin: 10pt 0 6pt; }
 .qt-paper h3 { font-size: 12pt; font-weight: 700; margin: 8pt 0 3pt; break-after: avoid; }
 .qt-paper p { margin: 2pt 0; }
@@ -152,12 +152,18 @@
 .qt-paper th, .qt-paper tr.g td { background: #ededed; font-weight: 700; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .qt-paper .c { text-align: center; } .qt-paper .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qt-paper tr, .qt-paper .sign { break-inside: avoid; }
-.qt-paper .sign { margin-top: 10pt; min-height: 95pt; }
-.qt-print { display: none; }
-@page { size: A4 portrait; margin: 12mm; }
+.qt-paper .sign { padding-top: 10pt; min-height: 105pt; }
+/* Mỗi tờ A4 tự có lề; lề @page = 0 để trình duyệt không in ngày giờ, đường dẫn */
+.qt-paper { position: relative; width: 210mm; }
+.qt-page { box-sizing: border-box; width: 210mm; height: 296mm; padding: 12mm; background: #fff; }
+.qt-probe { position: absolute; top: 0; left: 0; width: 186mm; visibility: hidden; pointer-events: none; }
+.qt-print { position: fixed; top: 0; left: -300mm; visibility: hidden; pointer-events: none; }
+@page { size: A4 portrait; margin: 0; }
 @media print {
   body:has(> .qt-print) { overflow: visible; background: #fff; }
   html:has(.qt-print), body:has(> .qt-print) { height: auto; }
   body:has(> .qt-print) > :not(.qt-print) { display: none !important; }
-  .qt-print { display: block; }
+  .qt-print { position: static; visibility: visible; }
+  .qt-print .qt-probe { display: none; }
+  .qt-page:not(:last-child) { break-after: page; }
 }
