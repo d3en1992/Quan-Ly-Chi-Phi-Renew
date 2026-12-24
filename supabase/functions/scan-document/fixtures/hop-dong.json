@@ -36,6 +36,34 @@
       }
     ],
     "unit_price": 3000000,
-    "is_estimate": false
+    "is_estimate": false,
+    "contract_no": "07 - XDCB",
+    "warranty_amount": 20000000,
+    "payment_stages": [
+      {
+        "name": "Đợt 1: sau khi ký hợp đồng",
+        "amount": 200000000
+      }
+    ],
+    "estimate_lines": [
+      {
+        "group": true,
+        "name": "GIÁ TRỊ PHẦN THÔ"
+      },
+      {
+        "group": false,
+        "name": "Trệt + sân",
+        "unit": "m2",
+        "quantity": 250,
+        "unit_price": 4000000
+      },
+      {
+        "group": false,
+        "name": "Lầu 1",
+        "unit": "m2",
+        "quantity": 212.5,
+        "unit_price": 4000000
+      }
+    ]
   }
 }

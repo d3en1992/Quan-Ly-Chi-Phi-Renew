@@ -32,7 +32,7 @@ async function cleanup() {
       await admin.from('payment_allocations').delete().in('expense_id', exps.map((e) => e.id));
       await admin.from('expense_lines').delete().in('expense_id', exps.map((e) => e.id));
     }
-    for (const t of ['expenses', 'main_contracts']) await admin.from(t).delete().in('project_id', projects);
+    for (const t of ['expenses', 'main_contracts', 'estimates']) await admin.from(t).delete().in('project_id', projects);
     await admin.from('projects').delete().in('id', projects);
   }
   await admin.from('suppliers').delete().eq('name', NEW_SUPPLIER).eq('company_id', COMPANY);
@@ -171,6 +171,9 @@ test('Điện thoại 390: nút Chụp → hợp đồng (giả lập) → khác
   await expect(page.getByText(/Đã lưu hợp đồng chính/)).toBeVisible();
   const c = (await admin.from('main_contracts').select('value, customer_name').eq('project_id', projectId).single()).data!;
   expect(c.value).toBe(1_850_000_000);
+  const est = (await admin.from('estimates').select('total_amount, lines').eq('project_id', projectId).is('deleted_at', null).single()).data!;
+  expect(est.total_amount).toBe(1_850_000_000);
+  expect(est.lines).toHaveLength(3);
   expect((await admin.from('customers').select('id').eq('name', `E2E GD09 KH ${N}`)).data).toHaveLength(1);
   expect(errors).toEqual([]);
 });
