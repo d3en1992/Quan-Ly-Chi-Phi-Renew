@@ -136,6 +136,18 @@ test('Xóa kế hoạch tiến độ của người khác: báo lỗi, không m�
   }
 });
 
+test('Việc bản vẽ: người dùng không tự sửa được mã việc, trạng thái, tiền AI', async () => {
+  const { client } = await signIn('e2e.gd');
+  const { data, error } = await client.from('drawing_jobs').insert({ feature: '01', step: 'chuan-hoa', title: tag, status: 'done', external_id: '../x', gemini_usd: 9 }).select('*').single();
+  expect(error).toBeNull();
+  try {
+    expect(data).toMatchObject({ status: 'queued', external_id: null, gemini_usd: 0 });
+    await admin.from('drawing_jobs').update({ status: 'done', external_id: 'abc', gemini_usd: 1.5 }).eq('id', data!.id);
+    expect((await client.from('drawing_jobs').update({ gemini_usd: 0, external_id: 'cua-nguoi-khac', title: `${tag} 2` }).eq('id', data!.id)).error).toBeNull();
+    expect((await admin.from('drawing_jobs').select('title,external_id,gemini_usd').eq('id', data!.id).single()).data).toEqual({ title: `${tag} 2`, external_id: 'abc', gemini_usd: 1.5 });
+  } finally { await admin.from('drawing_jobs').delete().eq('id', data!.id); }
+});
+
 test('Chưa đăng nhập: không đọc được bảng nào', async () => {
   expect((await anon().from('projects').select('id').limit(1)).error).not.toBeNull();
 });

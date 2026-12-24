@@ -20,8 +20,17 @@ const CAP_USD = 40; // trần tiền Gemini cả bộ công cụ (src/lib/calc/d
 const WATER_CAP_USD = 2; // phần nước (chức năng 5): anh Đen duyệt 24/12/2026, chạm trần thì vẫn vẽ nhưng không gọi AI
 const COLS = 'id, status, progress, external_id, options, started_at, created_at';
 
+/** Việc có gọi AI đang chờ / đang chạy cùng lúc: tiền chỉ biết khi xong, nên chặn gửi dồn để khỏi lọt trần */
+const MAX_AI_RUNNING = 3;
+
 class Fail extends Error {
   constructor(public status: number, message: string) { super(message); }
+}
+
+/** Mã việc bên Google đưa vào đường dẫn: chỉ nhận chữ, số, gạch */
+function jobPath(id: string | null, tail = ''): string {
+  if (!id || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw new Fail(409, 'Việc này chưa có mã bên máy chủ bản vẽ, gửi lại việc mới');
+  return `/viec/${id}${tail}`;
 }
 
 async function server<T>(method: string, path: string, body?: unknown): Promise<T | null> {
@@ -68,7 +77,7 @@ Deno.serve(async (req) => {
     };
     /** Việc người gọi được SỬA (của mình, hoặc toàn quyền): RLS update trả dòng thì mới đúng */
     const mine = async (): Promise<JobRow> => {
-      const { data, error } = await caller.from('drawing_jobs').update({ updated_at: new Date().toISOString() }).eq('id', String(body.job_id ?? '')).select(COLS);
+      const { data, error } = await caller.from('drawing_jobs').update({ updated_at: new Date().toISOString() }).eq('id', String(body.job_id ?? '')).is('deleted_at', null).select(COLS);
       if (error || !data?.length) throw new Fail(403, 'Không tìm thấy việc này hoặc không có quyền sửa');
       return data[0] as JobRow;
     };
@@ -82,9 +91,20 @@ Deno.serve(async (req) => {
         if (!stepAllowed(feature, step)) throw new Fail(400, 'Chức năng này chưa làm');
         const options = jobOptions(step, (body.options ?? {}) as Record<string, unknown>);
         if (options.gemini) {
-          const { data: rows, error } = await caller.from('drawing_jobs').select('feature, gemini_usd').gt('gemini_usd', 0);
-          if (error) throw new Error(error.message);
-          const sum = (f?: string) => (rows ?? []).filter((r) => !f || r.feature === f).reduce((s, r) => s + Math.round(Number(r.gemini_usd) * 1e6), 0) / 1e6;
+          // Cộng tiền cả công ty bằng quyền máy chủ (người chỉ xem vài công trình vẫn tính đủ), đọc theo trang 1.000 dòng
+          const { data: company } = await caller.rpc('current_company_id');
+          const rows: { feature: string; gemini_usd: number }[] = [];
+          for (let from = 0; ; from += 1000) {
+            const { data, error } = await admin.from('drawing_jobs').select('feature, gemini_usd').eq('company_id', company).gt('gemini_usd', 0).order('id').range(from, from + 999);
+            if (error) throw new Error(error.message);
+            rows.push(...(data ?? []));
+            if ((data ?? []).length < 1000) break;
+          }
+          const { count, error: cErr } = await admin.from('drawing_jobs').select('id', { count: 'exact', head: true })
+            .eq('company_id', company).in('status', ['queued', 'running']).is('deleted_at', null).eq('options->>gemini', 'true');
+          if (cErr) throw new Error(cErr.message);
+          if ((count ?? 0) >= MAX_AI_RUNNING) throw new Fail(429, `Đang có ${count} việc dùng AI chưa xong. Chờ xong bớt rồi gửi tiếp.`);
+          const sum = (f?: string) => rows.filter((r) => !f || r.feature === f).reduce((s, r) => s + Math.round(Number(r.gemini_usd) * 1e6), 0) / 1e6;
           if (feature === '05') options.gemini = sum() < CAP_USD && sum('05') < WATER_CAP_USD;
           else if (sum() >= CAP_USD) throw new Fail(400, `Đã dùng hết trần ${CAP_USD} USD tiền Gemini của bộ bản vẽ`);
         }
@@ -95,15 +115,21 @@ Deno.serve(async (req) => {
         const { data, error } = await caller.from('drawing_jobs').insert({
           feature, step, title: String(body.title ?? '').trim().slice(0, 200), project_id: body.project_id || null, options,
           input_files: Object.entries(files).map(([role, name]) => ({ name: String(name), size: Number(sizes[role]) || 0, path: role })),
-          external_id: s.id, progress: 'Đang tải file lên',
         }).select('id').single();
-        if (error) throw new Fail(403, 'Không lưu được việc: ' + error.message);
+        const failed = error ?? (await admin.from('drawing_jobs').update({ external_id: s.id, progress: 'Đang tải file lên' }).eq('id', data.id)).error;
+        if (failed) {
+          // Không lưu được dòng thì hủy luôn việc bên Google, đừng để việc không ai quản
+          await server('POST', jobPath(s.id, '/huy')).catch(() => undefined);
+          if (data) await admin.from('drawing_jobs').update({ status: 'failed', error: 'Chưa lưu được mã việc, gửi lại' }).eq('id', data.id);
+          throw new Fail(403, 'Không lưu được việc: ' + failed.message);
+        }
         return json(200, { job_id: data.id, upload: s.gui });
       }
       case 'start': {
         const row = await mine();
+        if (row.status !== 'queued') throw new Fail(409, 'Việc này đã chạy hoặc đã xong');
         try {
-          if (!(await server('POST', `/viec/${row.external_id}/chay`))) throw new Fail(404, 'Máy chủ không còn giữ việc này');
+          if (!(await server('POST', jobPath(row.external_id, '/chay')))) throw new Fail(404, 'Máy chủ không còn giữ việc này');
         } catch (e) {
           await save(row.id, { status: 'failed', error: e instanceof Error ? e.message : String(e), progress: null, finished_at: new Date().toISOString() });
           throw e;
@@ -113,24 +139,28 @@ Deno.serve(async (req) => {
       }
       case 'cancel': {
         const row = await mine();
-        await server('POST', `/viec/${row.external_id}/huy`); // 409 = đang làm rồi → báo lỗi, không đổi dòng
+        await server('POST', jobPath(row.external_id, '/huy')); // 409 = đang làm rồi → báo lỗi, không đổi dòng
         await save(row.id, { status: 'canceled', progress: null, finished_at: new Date().toISOString() });
         return json(200, { ok: true });
       }
       case 'sync': {
-        const { data, error } = await caller.from('drawing_jobs').select(COLS).in('status', ['queued', 'running']).not('external_id', 'is', null).limit(20);
+        const { data, error } = await caller.from('drawing_jobs').select(COLS).in('status', ['queued', 'running']).not('external_id', 'is', null).is('deleted_at', null).order('created_at').limit(20);
         if (error) throw new Error(error.message);
         const rows = (data ?? []) as JobRow[];
-        await Promise.all(rows.map(async (row) => {
-          const patch = patchFromServer(row, await server<ServerJob>('GET', `/viec/${row.external_id}`), new Date());
+        // Một việc hỏng không làm mất lượt cập nhật của các việc khác
+        const done = await Promise.allSettled(rows.map(async (row) => {
+          const patch = patchFromServer(row, await server<ServerJob>('GET', jobPath(row.external_id)), new Date());
           if (patch) await save(row.id, patch);
         }));
+        const bad = done.filter((d): d is PromiseRejectedResult => d.status === 'rejected');
+        if (bad.length) console.error('sync lỗi', bad.length, bad[0]!.reason);
+        if (rows.length && bad.length === rows.length) throw bad[0]!.reason;
         return json(200, { active: rows.length });
       }
       case 'links': {
-        const { data, error } = await caller.from('drawing_jobs').select('external_id').eq('id', String(body.job_id ?? '')).eq('status', 'done').maybeSingle();
+        const { data, error } = await caller.from('drawing_jobs').select('external_id').eq('id', String(body.job_id ?? '')).eq('status', 'done').is('deleted_at', null).maybeSingle();
         if (error || !data) throw new Fail(404, 'Không tìm thấy kết quả');
-        const links = await server<Record<string, string>>('POST', `/viec/${data.external_id}/lien-ket`);
+        const links = await server<Record<string, string>>('POST', jobPath(data.external_id, '/lien-ket'));
         if (!links) throw new Fail(404, 'File đã bị xóa khỏi kho');
         return json(200, { links });
       }
