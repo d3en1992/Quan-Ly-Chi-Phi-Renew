@@ -1,6 +1,6 @@
 // Tab chính "Tối Ưu Bản Vẽ" (ngay trên Trợ lý AI): 3 tab con Chức năng · Việc đã gửi · Chi phí AI.
 // 3 khổ: máy tính lưới thẻ 5 cột / bảng · máy tính bảng lưới 3 cột · điện thoại lưới 2 cột, việc dạng thẻ.
-// Chức năng 1 (19/12/2026), 3, 4, 5 (24/12/2026) gửi việc được: chọn phần → chọn file → máy chủ Cloud Run làm → tải DWG, xem ảnh ở Việc đã gửi. Còn lại mới có bảng mô tả.
+// Chức năng 1 (19/12/2026), 2, 3, 4, 5, 6 (24/12/2026) gửi việc được: chọn phần → chọn file → máy chủ Cloud Run làm → tải DWG, xem ảnh ở Việc đã gửi. Còn lại mới có bảng mô tả.
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { pathOfSub } from '@/app/nav';
@@ -63,7 +63,7 @@ export function DrawingFeaturesPage() {
           );
         })}
       </div>
-      <Note>Gửi việc được rồi: chức năng 1 (chuẩn hóa, làm sạch bản phác, mặt tiền từ ảnh 3D), 2 (bản vẽ cửa), 3 và 4 (điện), 5 (cấp thoát nước). Các chức năng khác làm lần lượt sau.</Note>
+      <Note>Gửi việc được rồi: chức năng 1 (chuẩn hóa, làm sạch bản phác, mặt tiền từ ảnh 3D), 2 (bản vẽ cửa), 3 và 4 (điện), 5 (cấp thoát nước), 6 (trần la phông). Các chức năng khác làm lần lượt sau.</Note>
       <FeatureSheet feature={open} onClose={() => setOpen(null)} />
     </>
   );
@@ -144,10 +144,12 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
   const send = useSendJob(setPct);
   const step = steps.find((s) => s.key === stepKey)!;
   const electric = step.key.startsWith('dien-');
+  const askLift = electric || step.key === 'tran-tu-dong'; // tự tạo đèn thì ra kèm bộ điện
+  const plain = askLift || ['02', '05', '06'].includes(f.code); // chỉ cần file, không dặn thêm
   const projects = data.data?.projects ?? [];
   const picked = findByName(project, projects);
   const busy = send.isPending;
-  const missing = step.files.find((x) => !files[x.role]);
+  const missing = step.files.find((x) => !x.optional && !files[x.role]);
   const bad = step.files.some((x) => files[x.role] && fileProblem(x, files[x.role]!));
   const badProject = !!project.trim() && !picked;
   const ready = !missing && !bad && !badProject && !busy;
@@ -155,7 +157,7 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
   const submit = () => send.mutate({
     feature: f.code, step, files, projectId: picked?.id ?? null,
     title: title.trim() || (files['ban-ve']?.name.replace(/\.dwg$/i, '') ?? ''),
-    options: step.key === 'chuan-hoa' ? { gemini } : electric ? { thang_may: lift } : f.code === '05' || f.code === '02' ? {} : { nho_chi_tret: porch, ghi_chu: note },
+    options: step.key === 'chuan-hoa' ? { gemini } : askLift ? { thang_may: lift } : plain ? {} : { nho_chi_tret: porch, ghi_chu: note },
   }, {
     onSuccess: () => { toast('Đã gửi. Máy đang làm, đóng app cũng không sao.'); onClose(); nav(pathOfSub('bvviec')); },
     onError: (e) => toast(e.message, 'error'),
@@ -181,7 +183,7 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
       {step.files.map((x) => (
         <FilePick key={x.role} spec={x} file={files[x.role]} disabled={busy} onPick={(file) => setFiles((o) => ({ ...o, [x.role]: file }))} />
       ))}
-      <Field label="Tên bộ bản vẽ" hint={step.key === 'chuan-hoa' || electric || f.code === '05' || f.code === '02' ? 'Để trống thì lấy tên file' : 'Nên ghi tên chủ nhà: file có nhiều mặt bằng thì máy dựa vào tên để chọn đúng bộ'}>
+      <Field label="Tên bộ bản vẽ" hint={step.key === 'chuan-hoa' || plain ? 'Để trống thì lấy tên file' : 'Nên ghi tên chủ nhà: file có nhiều mặt bằng thì máy dựa vào tên để chọn đúng bộ'}>
         <Input value={title} disabled={busy} maxLength={200} placeholder="VD: Nhà anh Sơn, Âu Cơ" onChange={(e) => setTitle(e.target.value)} />
       </Field>
       <Field label="Công trình (không bắt buộc)">
@@ -189,15 +191,21 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
       </Field>
       {step.key === 'chuan-hoa' ? (
         <Checkbox checked={gemini} onChange={setGemini} disabled={busy} label="Dùng AI soát số tờ, xếp layer (khoảng 1.500đ)" />
-      ) : electric ? (
+      ) : askLift ? (
         <>
           <div className="grid gap-1.5">
             <span className="text-[12px] font-semibold text-muted">Nhà có thang máy không?</span>
             <Segmented value={lift} onChange={(v) => { if (!busy) setLift(v); }} options={[{ value: '', label: 'Máy tự nhận' }, { value: 'co', label: 'Có' }, { value: 'khong', label: 'Không' }]} />
             <small className="text-muted">Có thang máy: điện 3 pha, CB tổng 63A. Không có: điện 1 pha, CB tổng 50A.</small>
           </div>
-          <Note>Kết quả là bản nháp, kỹ sư điện phải duyệt trước khi thi công. Một lần gửi ra cả điện động lực và chiếu sáng. Chưa có mạng, tivi, camera. Chỗ máy không chắc thì ghi lại để người xem.</Note>
+          {electric ? (
+            <Note>Kết quả là bản nháp, kỹ sư điện phải duyệt trước khi thi công. Một lần gửi ra cả điện động lực và chiếu sáng. Chưa có mạng, tivi, camera. Chỗ máy không chắc thì ghi lại để người xem.</Note>
+          ) : (
+            <Note>Ra hai file: bộ trần và bộ điện khớp nhau. Phòng ngủ trần phẳng, khách và bếp giật một cấp có LED hắt, vệ sinh chống ẩm cao 2700, 2100 hoặc 1800, quạt hút sát hộp gen. Đo lại đáy đà trước khi đóng khung.</Note>
+          )}
         </>
+      ) : f.code === '06' ? (
+        <Note>Trần vẽ theo đúng đèn trong file: muốn đổi trần thì sửa bản đèn trước. Phòng ngủ trần phẳng, khách và bếp giật một cấp có LED hắt, vệ sinh chống ẩm cao 2700, 2100 hoặc 1800. Quạt hút đặt sát hộp gen. Không đóng trần ở sân, ban công. Đo lại đáy đà trước khi đóng khung.</Note>
       ) : f.code === '02' ? (
         <Note>Kết quả là bản nháp. Mặt bằng chỉ có bề rộng nên chiều cao, cách sàn, vật liệu là máy đặt theo chuẩn công ty: đối chiếu mặt đứng rồi mới đặt cửa. Đếm lại số cửa từng tầng, máy có thể sót cửa cuốn, cửa lùa treo ngoài tường, cổng.</Note>
       ) : f.code === '05' ? (

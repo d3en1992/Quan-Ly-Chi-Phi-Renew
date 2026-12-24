@@ -116,7 +116,7 @@ export function useSendJob(onProgress: (pct: number) => void) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: SendInput) => {
-      const files = input.step.files.map((f) => [f.role, input.files[f.role]!] as const);
+      const files = input.step.files.flatMap((f) => { const file = input.files[f.role]; return file ? [[f.role, file] as const] : []; });
       onProgress(0);
       const job = await callServer<{ job_id: string; upload: Record<string, string> }>({
         action: 'create', feature: input.feature, step: input.step.key, title: input.title, project_id: input.projectId,

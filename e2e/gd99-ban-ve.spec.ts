@@ -189,3 +189,24 @@ test('người không có quyền không gọi được máy chủ, khách lạ 
   expect((await c.auth.signInWithPassword({ email: 'e2e.cx@nguyenhuu.qlcp', password: E2E_PASSWORD })).error).toBeNull();
   expect(await call()).toBe(403);
 });
+
+// cần thêm trong BAN_VE_MAU: ket-cau.dwg (bản kết cấu cùng nhà với nuoc.dwg), kien-truc.dwg (bộ kiến trúc CHƯA có mặt bằng chiếu sáng)
+for (const [step, w, h, kc] of [['tran-theo-den', 390, 844, true], ['tran-tu-dong', 1440, 900, false]] as const) {
+  test(`trần la phông: ${step} (${w}px)`, async ({ page }) => {
+    await open(page, w, h);
+    const title = `E2E BV ${step}`;
+    await form(page, step, title, { 'ban-ve': join(DIR, kc ? 'nuoc.dwg' : 'kien-truc.dwg'), ...(kc ? { 'ket-cau': join(DIR, 'ket-cau.dwg') } : {}) }, '06');
+    await noSideScroll(page);
+    await page.screenshot({ path: `${SHOTS}/tran-gui-${w}.png` });
+    await page.getByRole('button', { name: 'Gửi cho máy làm' }).click();
+    await expect(page).toHaveURL(/ban-ve\/viec/, { timeout: 30_000 });
+    const row = page.locator(w < 640 ? '[data-mobile-card]' : 'tr', { hasText: title });
+    await expect(row).toContainText('Xong', { timeout: 390_000 });
+    await row.click();
+    await expect(page.getByTestId('download-dwg')).toHaveCount(kc ? 1 : 2, { timeout: 20_000 }); // tự tạo đèn: kèm bộ điện
+    await expect(page.getByRole('img', { name: 'Tờ TR-01' })).toBeVisible();
+    await noSideScroll(page);
+    await page.screenshot({ path: `${SHOTS}/tran-xong-${w}.png` });
+    expect(await job(title)).toMatchObject({ feature: '06', step, status: 'done', gemini_vnd: 0 });
+  });
+}

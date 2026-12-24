@@ -1,6 +1,6 @@
 // Edge Function drawing-jobs — cầu nối tab Tối Ưu Bản Vẽ với máy chủ bản vẽ (Google Cloud Run).
 // Khóa của máy chủ chỉ nằm ở đây (secret), trình duyệt không bao giờ thấy. File đi thẳng trình duyệt ↔ máy chủ bằng link tạm có chữ ký.
-//   create { feature, step, title, project_id, files: {"ban-ve": tên, "anh": tên}, sizes, options } → { job_id, upload: {vai: link PUT} }
+//   create { feature, step, title, project_id, files: {"ban-ve": tên, "anh": tên, "ket-cau": tên}, sizes, options } → { job_id, upload: {vai: link PUT} }
 //   start  { job_id }  tải file xong thì bắt đầu   ·  cancel { job_id }  hủy việc còn chờ
 //   sync   {}          hỏi máy chủ các việc đang chạy, ghi vào drawing_jobs  ·  links { job_id } → { tên file: link tải 60 phút }
 // Secret: DRAWING_API_URL (địa chỉ Cloud Run), DRAWING_API_KEY (= secret KHOA bên Google).

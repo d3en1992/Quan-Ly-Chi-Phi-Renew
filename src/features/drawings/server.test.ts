@@ -32,6 +32,7 @@ describe('stepAllowed, jobOptions', () => {
     expect(stepAllowed('01', 'nuoc-tu-dong')).toBe(false);
     expect(stepAllowed('02', 'chuan-hoa')).toBe(false);
     expect(stepAllowed('05', 'dien-tu-dong')).toBe(false);
+    expect(stepAllowed('06', 'dien-tu-dong')).toBe(false);
     expect(stepAllowed('constructor', 'x')).toBe(false);
   });
   it('mỗi phần chỉ gửi tùy chọn của mình', () => {
@@ -39,8 +40,19 @@ describe('stepAllowed, jobOptions', () => {
     expect(jobOptions('mat-tien', { nho_chi_tret: true, ghi_chu: ' x ' })).toEqual({ gemini: true, ten: '', nho_chi_tret: true, ghi_chu: 'x' });
     expect(jobOptions('dien-tu-dong', { gemini: true, thang_may: 'co', ghi_chu: 'x' })).toEqual({ gemini: false, ten: '', thang_may: 'co' });
     expect(jobOptions('cua-tu-dong', { gemini: true, ten: 'Nhà A', ghi_chu: 'x' })).toEqual({ gemini: false, ten: 'Nhà A' });
+    expect(jobOptions('tran-theo-den', { gemini: true, ten: 'Nhà A', thang_may: 'co' })).toEqual({ gemini: false, ten: 'Nhà A' });
+    expect(jobOptions('tran-tu-dong', { gemini: true, thang_may: 'khong' })).toEqual({ gemini: false, ten: '', thang_may: 'khong' });
     expect(jobOptions('dien-chi-tiet', { thang_may: 'xyz' })).toEqual({ gemini: false, ten: '', thang_may: '' });
     expect(jobOptions('nuoc-chi-tiet', { gemini: false, ten: 'Nhà A', ghi_chu: 'x' })).toEqual({ gemini: true, ten: 'Nhà A' });
+  });
+});
+
+describe('chức năng 6 trần la phông', () => {
+  it('bản kết cấu gửi kèm được nhưng không bắt buộc', () => {
+    for (const s of DRAWING_FEATURES.find((f) => f.code === '06')!.steps!) {
+      expect(s.files.filter((x) => !x.optional).map((x) => x.role)).toEqual(['ban-ve']);
+      expect(s.files.find((x) => x.optional)?.role).toBe('ket-cau');
+    }
   });
 });
 

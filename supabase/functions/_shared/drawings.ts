@@ -56,7 +56,7 @@ export function patchFromServer(row: JobRow, s: ServerJob | null, now: Date): Re
 
 /** Phần đã có bên máy chủ, theo chức năng. Khớp `steps` ở src/features/drawings/features.ts (có test). */
 const ELECTRIC = ['dien-tu-dong', 'dien-chi-tiet']; // điện động lực, chiếu sáng ra chung một bộ
-const STEPS: Record<string, string[]> = { '01': ['chuan-hoa', 'lam-sach', 'mat-tien'], '02': ['cua-tu-dong'], '03': ELECTRIC, '04': ELECTRIC, '05': ['nuoc-tu-dong', 'nuoc-chi-tiet'] };
+const STEPS: Record<string, string[]> = { '01': ['chuan-hoa', 'lam-sach', 'mat-tien'], '02': ['cua-tu-dong'], '03': ELECTRIC, '04': ELECTRIC, '05': ['nuoc-tu-dong', 'nuoc-chi-tiet'], '06': ['tran-theo-den', 'tran-tu-dong'] };
 export const stepAllowed = (feature: string, step: string) => Object.hasOwn(STEPS, feature) && STEPS[feature]!.includes(step);
 
 /** Tùy chọn gửi sang máy chủ: chỉ nhận đúng những ô có trên form của phần đó */
@@ -64,7 +64,8 @@ export function jobOptions(step: string, o: Record<string, unknown>): { gemini: 
   const ten = String(o.ten ?? '').trim().slice(0, 200);
   if (step === 'chuan-hoa') return { gemini: o.gemini === true, ten };
   if (step.startsWith('cua-')) return { gemini: false, ten }; // không gọi AI
-  if (step.startsWith('dien-')) return { gemini: false, ten, thang_may: o.thang_may === 'co' || o.thang_may === 'khong' ? o.thang_may : '' }; // không gọi AI; rỗng = máy tự nhận theo bản vẽ
+  if (step.startsWith('dien-') || step === 'tran-tu-dong') return { gemini: false, ten, thang_may: o.thang_may === 'co' || o.thang_may === 'khong' ? o.thang_may : '' }; // không gọi AI; rỗng = máy tự nhận theo bản vẽ
+  if (step.startsWith('tran-')) return { gemini: false, ten }; // không gọi AI
   if (step.startsWith('nuoc-')) return { gemini: true, ten }; // AI chỉ gọi tên khối lạ (bồn cầu, chậu rửa); hàm drawing-jobs tắt khi chạm trần
   return { gemini: true, ten, nho_chi_tret: o.nho_chi_tret === true, ghi_chu: String(o.ghi_chu ?? '').trim().slice(0, 500) };
 }

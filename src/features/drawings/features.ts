@@ -13,7 +13,8 @@ export type FeatureStep = {
 };
 
 export type StepFile = {
-  role: 'ban-ve' | 'anh'; // tên vai bên máy chủ bản vẽ
+  role: 'ban-ve' | 'anh' | 'ket-cau'; // tên vai bên máy chủ bản vẽ
+  optional?: boolean;     // không có vẫn gửi được
   label: string;
   accept: string[];       // đuôi file nhận
   hint: string;
@@ -48,6 +49,9 @@ const ELECTRIC_STEPS: FeatureStep[] = [
   { key: 'dien-tu-dong', label: 'Tự tạo bản vẽ điện', hint: 'Bản kiến trúc → máy tự đặt ổ cắm, đèn, công tắc, tủ điện theo cách làm của công ty, vẽ trọn bộ', time: '2 đến 5 phút, không tốn tiền AI', files: [{ role: 'ban-ve', label: 'Bản kiến trúc DWG', accept: ['.dwg'], hint: 'Có mặt bằng các tầng, ghi tên phòng, bố trí nội thất' }] },
   { key: 'dien-chi-tiet', label: 'Vẽ chi tiết theo điện đã bố trí', hint: 'Bản đã có tờ cấp nguồn, chiếu sáng → giữ bố trí đó, tính lại CB, dây, vẽ đủ bộ', time: '2 đến 5 phút, không tốn tiền AI', files: [{ role: 'ban-ve', label: 'Bản vẽ điện DWG', accept: ['.dwg'], hint: 'Có tờ mặt bằng cấp nguồn và chiếu sáng từng tầng' }] },
 ];
+
+/** Trần lấy cỡ đà từ bản kết cấu; chưa có thì máy tạm tính đà 350 (tới lầu 2) và 300 (từ lầu 3) */
+const structure: StepFile = { role: 'ket-cau', label: 'Bản kết cấu DWG', accept: ['.dwg'], hint: 'Không bắt buộc. Có mặt bằng dầm sàn thì trần đóng đúng đáy đà', optional: true };
 
 export const DRAWING_FEATURES: DrawingFeature[] = [
   {
@@ -96,9 +100,13 @@ export const DRAWING_FEATURES: DrawingFeature[] = [
   },
   {
     code: '06', folder: '06-tran-la-phong', name: 'Xuất bản vẽ trần la phông', short: 'Trần la phông', icon: 'roofing',
-    input: BASE_INPUT,
-    output: 'Mặt bằng trần từng tầng, cao độ trần, mặt cắt giật cấp, diện tích trần',
-    status: 'planned',
+    input: 'Bản đã có mặt bằng chiếu sáng, hoặc bộ kiến trúc DWG; gửi kèm bản kết cấu nếu có',
+    output: 'Mặt bằng trần theo đúng đèn từng tầng, cao độ trần, lỗ quạt hút, mặt cắt theo cỡ đà, chi tiết, bảng diện tích, đếm đèn; số bản vẽ tổng TR-T',
+    status: 'trial',
+    steps: [
+      { key: 'tran-theo-den', label: 'Vẽ trần theo bản đèn đã có', hint: 'Bản đã có mặt bằng chiếu sáng → giữ đúng vị trí đèn, quạt hút, chọn kiểu trần, tính cao độ, vẽ trọn bộ', time: '3 đến 6 phút, không tốn tiền AI', files: [{ role: 'ban-ve', label: 'Bản vẽ có đèn DWG', accept: ['.dwg'], hint: 'Có mặt bằng kiến trúc và mặt bằng chiếu sáng từng tầng' }, structure] },
+      { key: 'tran-tu-dong', label: 'Tự tạo đèn rồi vẽ trần', hint: 'Chưa có bản đèn → máy xếp đèn trước (ra luôn bộ điện), rồi vẽ trần theo đèn đó', time: '3 đến 6 phút, không tốn tiền AI', files: [{ role: 'ban-ve', label: 'Bản kiến trúc DWG', accept: ['.dwg'], hint: 'Có mặt bằng các tầng, ghi tên phòng, bố trí nội thất' }, structure] },
+    ],
   },
   {
     code: '07', folder: '07-op-lat-gach', name: 'Xuất bản vẽ ốp lát gạch', short: 'Ốp lát gạch', icon: 'grid_on',
