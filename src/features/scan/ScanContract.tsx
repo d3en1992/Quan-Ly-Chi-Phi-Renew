@@ -8,6 +8,7 @@ import { useAccess } from '@/app/auth';
 import { Button, Icon } from '@/components/ui/button';
 import { Combo } from '@/components/ui/combo';
 import { Checkbox, Field, Input, MoneyInput } from '@/components/ui/input';
+import { DecimalInput } from '@/components/ui/decimal-input';
 import { Card, ErrorState, LoadingState, Pill } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { hasLevel } from '@/lib/permissions';
@@ -39,7 +40,9 @@ export function ScanContract({ scan, doc, remember, lists, onDone, onRetake }: P
   const [areas, setAreas] = useState<FloorAreaScan[]>(scan.floor_areas);
   const [withContract, setWithContract] = useState(true);
   const [withAreas, setWithAreas] = useState(scan.floor_areas.length > 0 && canEditProject);
-  const [addCustomer, setAddCustomer] = useState(true);
+  // Không có quyền thêm khách hàng thì đừng tích sẵn: kho từ chối là chặn luôn việc lưu hợp đồng (H-15)
+  const canAddCustomer = hasLevel(access.permissions, 'contacts', 'add') || canEditProject;
+  const [addCustomer, setAddCustomer] = useState(canAddCustomer);
   const existing = useMemo(() => (contacts.data ? contractCustomer(c, contacts.data.customers) : undefined), [contacts.data, c]);
   const [busy, setBusy] = useState(false);
   const bad = (k: string) => (c.low_confidence.includes(k) ? UNSURE : undefined);
@@ -121,7 +124,7 @@ export function ScanContract({ scan, doc, remember, lists, onDone, onRetake }: P
           {withContract ? (
             <div className="grid gap-2.5 sm:grid-cols-2">
               <Field label="Giá trị hợp đồng (đ) *"><MoneyInput aria-label="Giá trị hợp đồng" className={bad('value')} value={c.value} onChange={(v) => setC({ ...c, value: v })} /></Field>
-              {c.unit_price ? <Field label="Đơn giá phần thô / m²"><MoneyInput aria-label="Đơn giá phần thô" value={c.unit_price} onChange={(v) => setC({ ...c, unit_price: v })} /></Field> : null}
+              {c.unit_price ? <Field label="Đơn giá phần thô / m² (AI đọc, chỉ để đối chiếu)"><MoneyInput aria-label="Đơn giá phần thô" value={c.unit_price} disabled onChange={() => undefined} /></Field> : null}
               <Field label="Nội dung" className="sm:col-span-2"><Input aria-label="Nội dung hợp đồng" value={c.description} onChange={(e) => setC({ ...c, description: e.target.value })} /></Field>
             </div>
           ) : null}
@@ -140,8 +143,8 @@ export function ScanContract({ scan, doc, remember, lists, onDone, onRetake }: P
                 {areas.map((a, i) => (
                   <tr key={i}>
                     <td className="!p-0"><input aria-label={`Phần sàn ${i + 1}`} className={cell} value={a.name} onChange={(e) => setAreas((xs) => xs.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} /></td>
-                    <td className="!p-0"><input aria-label={`Diện tích ${i + 1}`} inputMode="decimal" className={`${cell} num text-right`} value={areaText(a.area)}
-                      onChange={(e) => { const n = Number(e.target.value.replace(/[^\d.,]/g, '').replace(',', '.')); setAreas((xs) => xs.map((x, k) => (k === i ? { ...x, area: Number.isFinite(n) ? n : 0 } : x))); }} /></td>
+                    <td className="!p-0"><DecimalInput bare aria-label={`Diện tích ${i + 1}`} className={`${cell} num text-right`} value={a.area}
+                      onChange={(n) => setAreas((xs) => xs.map((x, k) => (k === i ? { ...x, area: n ?? 0 } : x)))} /></td>
                     <td className="!p-0 text-center"><button type="button" aria-label={`Xóa phần ${i + 1}`} className="grid h-[34px] w-full place-items-center text-faint hover:text-bad" onClick={() => setAreas((xs) => xs.filter((_, k) => k !== i))}><Icon name="close" className="text-[17px]" /></button></td>
                   </tr>
                 ))}

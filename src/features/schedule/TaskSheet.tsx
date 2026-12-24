@@ -12,7 +12,7 @@ import { useToast } from '@/components/ui/toast';
 import { todayIso } from '@/features/reports/shared';
 import { useAddTask, useDeleteTask, useTaskNotes, useUpdateTask, type Phase, type Task, type TaskDraft } from './api';
 import {
-  addDays, clampPct, endFromDuration, fmtDm, fmtDmy, nextStartFor, nextWorkDay, progressForStatus, STATUS_LABEL, statusForProgress, taskDays, taskView,
+  addDays, clampPct, endFromDuration, fmtDm, fmtDmy, isRealDate, nextStartFor, nextWorkDay, progressForStatus, STATUS_LABEL, statusForProgress, taskDays, taskView,
   type Calendar, type TaskStatus,
 } from './logic';
 
@@ -49,6 +49,7 @@ export function TaskSheet({ target, projectId, planStart, cal, phases, tasks, pe
     return { phase_id: phaseId, name: '', kind: 'task', status: 'todo', progress_pct: 0, start_date: start, end_date: start, assignee: null, depends_on: [], blocker: null, note: null };
   });
   const [logNote, setLogNote] = useState('');
+  const [daysText, setDaysText] = useState<string | null>(null); // chữ đang gõ ở ô Số ngày (xóa hết để gõ lại được)
   const [confirmDel, setConfirmDel] = useState(false);
   const set = (p: Partial<TaskDraft>) => setD((x) => ({ ...x, ...p }));
   const days = taskDays(d, cal);
@@ -74,13 +75,15 @@ export function TaskSheet({ target, projectId, planStart, cal, phases, tasks, pe
   const startsTooEarly = !!predEnd && !!d.start_date && d.start_date <= predEnd;
   const phaseName = useMemo(() => new Map(phases.map((p) => [p.id, p.name])), [phases]);
 
+  const busy = add.isPending || update.isPending;
   const save = () => {
+    if (busy) return;
     if (!d.name.trim()) { toast('Nhập tên việc.', 'error'); return; }
+    if ([d.start_date, d.end_date].some((x) => x && !isRealDate(x))) { toast('Ngày không đúng, xem lại năm.', 'error'); return; }
     const opts = { onSuccess: () => { toast(existing ? 'Đã lưu việc' : 'Đã thêm việc'); onClose(); }, onError: (e: Error) => toast(`Chưa lưu được: ${e.message}`, 'error') };
     if (existing) update.mutate({ task: existing, patch: d, logNote }, opts);
     else add.mutate({ ...d, projectId, position: Math.max(-1, ...tasks.filter((t) => t.phase_id === d.phase_id).map((t) => t.position)) + 1 }, opts);
   };
-  const busy = add.isPending || update.isPending;
 
   return (
     <Sheet open onOpenChange={(o) => { if (!o) onClose(); }} title={existing ? (readOnly ? 'Xem việc' : 'Chi tiết việc') : 'Thêm việc'}
@@ -94,6 +97,7 @@ export function TaskSheet({ target, projectId, planStart, cal, phases, tasks, pe
         <div className="grid grid-cols-2 gap-3">
           <Field label="Giai đoạn">
             <Select aria-label="Giai đoạn" value={d.phase_id ?? ''} onChange={(e) => set({ phase_id: e.target.value || null })}>
+              {d.phase_id ? null : <option value="">— Chưa xếp giai đoạn —</option>}
               {phases.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </Select>
           </Field>
@@ -123,8 +127,8 @@ export function TaskSheet({ target, projectId, planStart, cal, phases, tasks, pe
           <div className="grid grid-cols-3 gap-2">
             <Field label="Bắt đầu"><Input type="date" aria-label="Bắt đầu" value={d.start_date ?? ''} onChange={(e) => setStart(e.target.value)} /></Field>
             <Field label="Số ngày">
-              <Input aria-label="Số ngày" inputMode="numeric" className="num text-right" disabled={d.kind === 'milestone' || readOnly} value={d.kind === 'milestone' ? '0' : String(days ?? '')}
-                onChange={(e) => setDays(parseInt(e.target.value, 10))} />
+              <Input aria-label="Số ngày" inputMode="numeric" className="num text-right" disabled={d.kind === 'milestone' || readOnly} value={d.kind === 'milestone' ? '0' : daysText ?? String(days ?? '')}
+                onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); setDaysText(v); setDays(parseInt(v, 10)); }} onBlur={() => setDaysText(null)} />
             </Field>
             <Field label="Kết thúc"><Input type="date" aria-label="Kết thúc" disabled={d.kind === 'milestone' || readOnly} value={d.end_date ?? ''} onChange={(e) => setEnd(e.target.value)} /></Field>
           </div>

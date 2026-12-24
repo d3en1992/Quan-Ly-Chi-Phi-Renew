@@ -78,16 +78,25 @@ Deno.serve(async (req) => {
     const companySlug = (callerProfile.companies as unknown as { slug: string }).slug;
 
     const body = (await req.json()) as Body;
+    const { data: callerIsAdmin } = await asCaller.rpc('is_admin');
+    /** Còn Admin nào khác đang hoạt động không */
+    const otherAdmins = async (exceptId: string) => {
+      const { data, error } = await admin.from('profiles').select('id, roles!inner(is_admin)').eq('company_id', companyId)
+        .eq('roles.is_admin', true).eq('is_locked', false).is('deleted_at', null).neq('id', exceptId);
+      if (error) throw new Error(error.message);
+      return (data ?? []).length;
+    };
 
     // Tài khoản đích phải cùng công ty
     const loadTarget = async (userId: string) => {
       const { data } = await admin
         .from('profiles')
-        .select('id, username, company_id')
+        .select('id, username, company_id, roles(is_admin)')
         .eq('id', userId)
         .eq('company_id', companyId)
+        .is('deleted_at', null)
         .maybeSingle();
-      return data;
+      return data ? { ...data, is_admin: !!(data.roles as unknown as { is_admin: boolean } | null)?.is_admin } : null;
     };
 
     if (body.action === 'create') {
@@ -106,6 +115,13 @@ Deno.serve(async (req) => {
         .is('deleted_at', null)
         .maybeSingle();
       if (!role) return json(400, { error: 'Vai trò không hợp lệ' });
+      if (role.is_admin && !callerIsAdmin) return json(403, { error: 'Chỉ Admin tạo được tài khoản Admin' });
+      if (body.password !== undefined && (typeof body.password !== 'string' || body.password.trim().length < 8)) return json(400, { error: 'Mật khẩu tối thiểu 8 ký tự' });
+      const projectIds = body.project_scope === 'assigned' ? [...new Set(body.project_ids ?? [])] : [];
+      if (projectIds.length) {
+        const { data: ok, error } = await admin.from('projects').select('id').in('id', projectIds).eq('company_id', companyId).is('deleted_at', null);
+        if (error || (ok ?? []).length !== projectIds.length) return json(400, { error: 'Có công trình không hợp lệ' });
+      }
 
       const { data: dup } = await admin
         .from('profiles')
@@ -115,7 +131,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (dup) return json(409, { error: `Tên đăng nhập "${username}" đã có` });
 
-      const password = body.password && body.password.length >= 8 ? body.password : generateTempPassword(cryptoRandom);
+      const password = body.password ?? generateTempPassword(cryptoRandom);
       const { data: created, error: cErr } = await admin.auth.admin.createUser({
         email: toLoginEmail(username, companySlug),
         password,
@@ -139,10 +155,12 @@ Deno.serve(async (req) => {
         await admin.auth.admin.deleteUser(created.user.id);
         return json(400, { error: pErr.message });
       }
-      if (scope === 'assigned' && body.project_ids?.length) {
-        await admin.from('profile_projects').insert(
-          body.project_ids.map((pid) => ({ profile_id: created.user.id, project_id: pid, company_id: companyId })),
-        );
+      if (projectIds.length) {
+        const { error } = await admin.from('profile_projects').insert(projectIds.map((pid) => ({ profile_id: created.user.id, project_id: pid, company_id: companyId })));
+        if (error) {
+          await admin.auth.admin.deleteUser(created.user.id);
+          return json(400, { error: `Chưa giao được công trình nên chưa tạo tài khoản: ${error.message}` });
+        }
       }
       return json(200, { user_id: created.user.id, username, password });
     }
@@ -150,10 +168,12 @@ Deno.serve(async (req) => {
     if (body.action === 'reset_password') {
       const target = await loadTarget(body.user_id);
       if (!target) return json(404, { error: 'Không tìm thấy tài khoản' });
+      if (target.is_admin && !callerIsAdmin) return json(403, { error: 'Chỉ Admin đặt lại được mật khẩu tài khoản Admin' });
       const password = generateTempPassword(cryptoRandom);
+      const { error: flagErr } = await admin.from('profiles').update({ must_change_password: true }).eq('id', target.id);
+      if (flagErr) return json(500, { error: flagErr.message });
       const { error } = await admin.auth.admin.updateUserById(target.id, { password });
       if (error) return json(400, { error: error.message });
-      await admin.from('profiles').update({ must_change_password: true }).eq('id', target.id);
       return json(200, { user_id: target.id, username: target.username, password });
     }
 
@@ -161,11 +181,18 @@ Deno.serve(async (req) => {
       if (body.user_id === callerId) return json(400, { error: 'Không tự khóa được tài khoản của mình' });
       const target = await loadTarget(body.user_id);
       if (!target) return json(404, { error: 'Không tìm thấy tài khoản' });
+      if (target.is_admin && !callerIsAdmin) return json(403, { error: 'Chỉ Admin khóa / mở được tài khoản Admin' });
+      if (target.is_admin && body.locked && !(await otherAdmins(target.id))) return json(400, { error: 'Đây là Admin cuối cùng, không khóa được' });
+      // Khóa ở kho TRƯỚC: RLS chặn ngay, không phải chờ phiên cũ hết hạn (tối đa 1 giờ)
+      const { error: lockErr } = await admin.from('profiles').update({ is_locked: !!body.locked }).eq('id', target.id);
+      if (lockErr) return json(500, { error: lockErr.message });
       const { error } = await admin.auth.admin.updateUserById(target.id, {
         ban_duration: body.locked ? '876000h' : 'none',
       });
-      if (error) return json(400, { error: error.message });
-      await admin.from('profiles').update({ is_locked: body.locked }).eq('id', target.id);
+      if (error) {
+        await admin.from('profiles').update({ is_locked: !body.locked }).eq('id', target.id);
+        return json(400, { error: error.message });
+      }
       return json(200, { user_id: target.id, locked: body.locked });
     }
 

@@ -58,6 +58,7 @@ function EntryGrid({ data, calc }: { data: PayData; calc: PayCalc }) {
   }
 
   const save = () => {
+    if (create.isPending) return; // Ctrl+Enter 2 lần lúc mạng chậm → 2 phiếu
     const inputs: PaymentInput[] = [];
     let lastDate = todayIso();
     for (const [i, r] of rows.entries()) {

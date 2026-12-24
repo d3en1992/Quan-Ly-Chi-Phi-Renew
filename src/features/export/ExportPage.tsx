@@ -13,6 +13,7 @@ import { formatMoney } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { exportFileName, vnDate } from '@/lib/export/ten-file';
+import { todayIso } from '@/features/reports/shared';
 import { normVi } from '@/features/expenses/logic';
 import { GROUP_MODE_LABEL, planSheets, workbookBlob, writeWorkbook, type GroupMode } from './buildWorkbook';
 import { countAll, DEFAULT_FILTER, loadPrivate, loadStore, timeRange, type ExportFilter, type TimeFilter } from './fetchDataset';
@@ -59,7 +60,8 @@ export function ExportPage() {
 
   const chosen = st.keys.filter((k) => visible.some((d) => d.key === k) && (!DATASET[k].privateOnly || st.includePrivate));
   const effective = effectiveKeys(chosen);
-  const estRows = effective.reduce((s, k) => s + (counts[k] ?? 0), 0);
+  // Bảng con đã ghép vào khối của bảng cha: đếm khối theo bảng nhiều dòng hơn, đừng cộng cả hai
+  const estRows = effective.filter((k) => !DATASET[k].parent).reduce((s, k) => s + Math.max(counts[k] ?? 0, ...effective.filter((x) => DATASET[x].parent === k).map((x) => counts[x] ?? 0)), 0);
   const [busy, setBusy] = useState<{ done: number; total: number } | null>(null);
   const [preview, setPreview] = useState<Block[] | null>(null);
   const [histOpen, setHistOpen] = useState(false);
@@ -91,7 +93,7 @@ export function ExportPage() {
       const now = new Date();
       const wb = await writeWorkbook(plans, {
         company: access.company.name, title: 'DỮ LIỆU XUẤT TỪ APP QUẢN LÝ CHI PHÍ', filterText: st.header ? filterText : '(ẩn)',
-        exportedBy: access.profile.display_name, exportedAt: `${vnDate(now.toISOString())} ${now.toTimeString().slice(0, 5)}`, notes,
+        exportedBy: access.profile.display_name, exportedAt: `${vnDate(todayIso(now.getTime()))} ${now.toTimeString().slice(0, 5)}`, notes,
         privateWarning: withPriv,
       }, projectName, (done, total) => setBusy({ done, total }));
       const blob = await workbookBlob(wb);
@@ -222,9 +224,9 @@ function FilterColumn({ st, setFilter, set, projects, years }: { st: State; setF
         <Radio name="tm" checked={t.mode === 'all'} onChange={() => setTime({ mode: 'all' })}>Tất cả</Radio>
         <Radio name="tm" checked={t.mode === 'year'} onChange={() => setTime({ mode: 'year', year: thisYear })}>Năm</Radio>
         {t.mode === 'year' ? <Select aria-label="Năm" className="!h-8" value={t.year} onChange={(e) => setTime({ mode: 'year', year: Number(e.target.value) })}>{years.map((y) => <option key={y} value={y}>{y}</option>)}</Select> : null}
-        <Radio name="tm" checked={t.mode === 'month'} onChange={() => setTime({ mode: 'month', ym: new Date().toISOString().slice(0, 7) })}>Tháng</Radio>
+        <Radio name="tm" checked={t.mode === 'month'} onChange={() => setTime({ mode: 'month', ym: todayIso().slice(0, 7) })}>Tháng</Radio>
         {t.mode === 'month' ? <Input type="month" aria-label="Tháng" className="!h-8" value={t.ym} onChange={(e) => e.target.value && setTime({ mode: 'month', ym: e.target.value })} /> : null}
-        <Radio name="tm" checked={t.mode === 'range'} onChange={() => setTime({ mode: 'range', from: `${thisYear}-01-01`, to: new Date().toISOString().slice(0, 10) })}>Khoảng ngày</Radio>
+        <Radio name="tm" checked={t.mode === 'range'} onChange={() => setTime({ mode: 'range', from: `${thisYear}-01-01`, to: todayIso() })}>Khoảng ngày</Radio>
         {t.mode === 'range' ? (
           <div className="grid grid-cols-2 gap-1.5">
             <Input type="date" aria-label="Từ ngày" className="!h-8 !px-1.5" value={t.from} onChange={(e) => setTime({ ...t, from: e.target.value })} />

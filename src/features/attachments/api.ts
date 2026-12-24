@@ -32,7 +32,8 @@ export function docFromInput(input: PreparedInput | null): Doc | null {
 /** Tệp người dùng chọn (nút "Thêm ảnh / tệp"): ảnh thu nhỏ; PDF trên 3 MB thì nén; Excel, Word giữ nguyên */
 export async function docFromFile(file: File): Promise<Doc> {
   const lower = file.name.toLowerCase();
-  if (file.type.startsWith('image/')) return docOf((await prepareImage(file)).blob, 'jpg');
+  // Vài máy Android để trống loại tệp → xét thêm đuôi
+  if (file.type.startsWith('image/') || (!file.type && /\.(jpe?g|png|webp|gif|bmp)$/.test(lower))) return docOf((await prepareImage(file)).blob, 'jpg');
   const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf');
   const ext = isPdf ? 'pdf' : (/\.(xlsx|xls|docx|doc)$/.exec(lower)?.[1] as 'xlsx' | 'xls' | 'docx' | 'doc' | undefined);
   if (!ext) throw new Error('Chỉ lưu được ảnh, PDF, Excel hoặc Word.');

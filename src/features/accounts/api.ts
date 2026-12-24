@@ -140,15 +140,15 @@ export function useUpdateAccount() {
   });
 }
 
-/** Bấm ô quyền: lưu mức mới cho (vai trò × mục) */
+/** Bấm ô quyền: lưu mức mới cho (vai trò × mục); "cả nhóm" gửi MỘT lần để không ghi đè lẫn nhau */
 export function useSetPermission() {
   const qc = useQueryClient();
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: async (v: { roleId: string; module: string; level: Level; companyId: string }) => {
+    mutationFn: async (v: { roleId: string; modules: string[]; level: Level; companyId: string }) => {
       const { error } = await supabase
         .from('role_permissions')
-        .upsert({ role_id: v.roleId, module: v.module, level: v.level, company_id: v.companyId }, { onConflict: 'role_id,module' });
+        .upsert(v.modules.map((module) => ({ role_id: v.roleId, module, level: v.level, company_id: v.companyId })), { onConflict: 'role_id,module' });
       fail(error);
     },
     // Đổi ngay trên màn, lỗi thì trả lại
@@ -156,8 +156,8 @@ export function useSetPermission() {
       await qc.cancelQueries({ queryKey: KEYS.perms });
       const prev = qc.getQueryData<{ role_id: string; module: string; level: Level }[]>(KEYS.perms);
       if (prev) {
-        const others = prev.filter((p) => !(p.role_id === v.roleId && p.module === v.module));
-        qc.setQueryData(KEYS.perms, [...others, { role_id: v.roleId, module: v.module, level: v.level }]);
+        const others = prev.filter((p) => !(p.role_id === v.roleId && v.modules.includes(p.module)));
+        qc.setQueryData(KEYS.perms, [...others, ...v.modules.map((module) => ({ role_id: v.roleId, module, level: v.level }))]);
       }
       return { prev };
     },
@@ -205,6 +205,8 @@ export function useCreateRole() {
         const { error: pErr } = await supabase.from('role_permissions').insert(
           v.copyPerms.map((p) => ({ role_id: data.id, module: p.module, level: p.level, company_id: v.companyId })),
         );
+        // Chép quyền hỏng thì gỡ vai trò vừa tạo, đừng để lại vai trò trống quyền
+        if (pErr) await supabase.from('roles').delete().eq('id', data.id);
         fail(pErr);
       }
       return data.id as string;

@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Sheet } from '@/components/ui/sheet';
 import { Button, Icon } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
+import { DecimalInput } from '@/components/ui/decimal-input';
+import { todayIso } from '@/features/reports/shared';
 import { useToast } from '@/components/ui/toast';
 import { PROJECT_STATUS_OPTIONS } from './labels';
 import { useCreateProject, useCustomersLite, useQuickAddCustomer, useUpdateProject, type ProjectFull } from './api';
@@ -57,7 +59,7 @@ export function ProjectFormSheet({ open, onClose, project, presetCustomerId, onS
       setScope('');
       setName('');
       setAutoName(true);
-      setStart(new Date().toISOString().slice(0, 10));
+      setStart(todayIso());
       setEnd('');
       setClosed('');
       setK('1');
@@ -95,6 +97,7 @@ export function ProjectFormSheet({ open, onClose, project, presetCustomerId, onS
   const busy = create.isPending || update.isPending;
 
   const save = async () => {
+    if (busy) return;
     setError('');
     const finalName = normalizeNamePrefix(name);
     if (!customerId) return setError('Vui lòng chọn Chủ đầu tư (hoặc bấm + Thêm nhanh).');
@@ -212,7 +215,7 @@ export function ProjectFormSheet({ open, onClose, project, presetCustomerId, onS
             <div key={i} className="grid grid-cols-[minmax(0,1fr)_64px_84px] gap-1.5">
               <Input aria-label={`Hạng mục sàn ${i + 1}`} placeholder="Tên hạng mục" value={r.ten} onChange={(e) => setRow(i, { ten: e.target.value })} />
               <Input aria-label="ĐVT" value={r.dvt} onChange={(e) => setRow(i, { dvt: e.target.value })} />
-              <Input aria-label="Khối lượng" inputMode="decimal" placeholder="KL" value={r.kl ?? ''} onChange={(e) => setRow(i, { kl: e.target.value === '' ? null : parseFloat(e.target.value.replace(',', '.')) || 0 })} />
+              <DecimalInput aria-label="Khối lượng" placeholder="KL" value={r.kl === null ? null : Number(r.kl)} onChange={(kl) => setRow(i, { kl })} />
             </div>
           ))}
           <div className="flex items-center justify-between text-[12.5px]">

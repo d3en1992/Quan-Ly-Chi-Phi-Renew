@@ -57,9 +57,8 @@ export function useCatalogGroup(kind: CatalogKind) {
         const ex = await fetchAllPages<Record<string, string | null>>((c) => sb.from('expenses').select(col, c ? { count: 'exact' } : undefined).is('deleted_at', null).order('id'));
         for (const r of ex) bump(r[col]);
       } else if (kind === 'equipment_name') {
-        const { data: eq, error: e2 } = await sb.from('equipment').select('name_id').is('deleted_at', null).range(0, 4999);
-        if (e2) throw new Error(e2.message);
-        for (const r of (eq ?? []) as { name_id: string }[]) bump(r.name_id);
+        const eq = await fetchAllPages<{ name_id: string }>((c) => sb.from('equipment').select('name_id', c ? { count: 'exact' } : undefined).is('deleted_at', null).order('id'));
+        for (const r of eq) bump(r.name_id);
       } else {
         const byName = new Map(rows.map((r) => [normalizeName(r.name), r.id]));
         const ln = await fetchAllPages<{ unit: string | null }>((c) => sb.from('expense_lines').select('unit', c ? { count: 'exact' } : undefined).is('deleted_at', null).order('id'));
@@ -121,8 +120,9 @@ export function useRenameCatalogItem(kind: CatalogKind) {
     mutationFn: async ({ id, name: raw }: { id: string; name: string }) => {
       const name = normalizeCatalogName(kind, raw);
       if (!name) throw new Error('Vui lòng nhập tên.');
-      const { error } = await sb.from(kind === 'template' ? 'schedule_templates' : 'catalog_items').update({ name }).eq('id', id);
+      const { data, error } = await sb.from(kind === 'template' ? 'schedule_templates' : 'catalog_items').update({ name }).eq('id', id).select('id');
       if (error) throw friendly(error);
+      if (!data?.length) throw new Error('Chưa lưu được: dòng này do người khác nhập (cần quyền "Sửa / xóa dòng người khác nhập") hoặc đã bị xóa.');
       return name;
     },
     onSuccess: done,
@@ -134,8 +134,9 @@ export function useDeleteCatalogItem(kind: CatalogKind) {
   return useMutation({
     mutationFn: async ({ id, used }: { id: string; used: number }) => {
       if (used > 0) throw new Error(`Đang dùng trong ${used} khoản — không xóa được. Đổi tên nếu muốn sửa.`);
-      const { error } = await sb.from(kind === 'template' ? 'schedule_templates' : 'catalog_items').update({ deleted_at: new Date().toISOString() }).eq('id', id);
+      const { data, error } = await sb.from(kind === 'template' ? 'schedule_templates' : 'catalog_items').update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id');
       if (error) throw friendly(error);
+      if (!data?.length) throw new Error('Chưa lưu được: dòng này do người khác nhập (cần quyền "Sửa / xóa dòng người khác nhập") hoặc đã bị xóa.');
     },
     onSuccess: done,
   });

@@ -112,7 +112,7 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
           ))}
         </Card>
         <Card>
-          <CardHeader title="Cơ cấu chi theo loại" sub="triệu đồng" />
+          <CardHeader title="Cơ cấu chi theo loại" sub="triệu đồng, gồm cả hóa đơn mua nợ" />
           <HBarList items={calc.breakdown.map((b) => ({ key: b.label, label: b.label, value: b.amount, display: Math.round(b.amount / MILLION).toLocaleString('vi-VN') }))} />
         </Card>
       </>
@@ -141,7 +141,7 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
           <div className="p-3.5"><WeekChart weeks={weeks} /></div>
         </Card>
         <Card>
-          <CardHeader title="Cơ cấu chi theo loại" sub="triệu đồng" />
+          <CardHeader title="Cơ cấu chi theo loại" sub="triệu đồng, gồm cả hóa đơn mua nợ" />
           <HBarList items={calc.breakdown.map((b) => ({ key: b.label, label: b.label, value: b.amount, display: Math.round(b.amount / MILLION).toLocaleString('vi-VN') }))} />
         </Card>
       </div>

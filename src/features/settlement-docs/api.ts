@@ -48,6 +48,13 @@ export async function saveDoc(id: string, version: string, d: DocDraft): Promise
   return docSchema.parse(data[0]);
 }
 
+/** Đọc thẳng bản mới nhất trong kho; null = đã bị xóa */
+export async function fetchDoc(id: string): Promise<SettlementDoc | null> {
+  const { data, error } = await sb.from('settlement_docs').select(COLS).eq('id', id).is('deleted_at', null).maybeSingle();
+  if (error) throw friendly(error);
+  return data ? docSchema.parse(data) : null;
+}
+
 export function useDocCache() {
   const qc = useQueryClient();
   return (row: SettlementDoc) => qc.setQueryData<SettlementDoc[]>(DOCS_KEY, (xs) => (xs ? [...xs.filter((x) => x.id !== row.id), row] : xs));

@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils';
 import { canEditRow } from '@/features/payments/shared';
 import type { ReportData } from '@/features/reports/api';
 import type { RevData } from '@/features/revenue/api';
-import { ConflictError, saveDoc, useCreateDoc, useDeleteDoc, useDocCache } from './api';
+import { ConflictError, saveDoc, useCreateDoc, useDeleteDoc, useDocCache, fetchDoc } from './api';
 import { CostPicker, type PickTab } from './CostPicker';
 import { ProjectFilesSheet } from '@/features/project-files/ProjectFiles';
 import { DocGrid } from './DocGrid';
@@ -100,8 +100,21 @@ function useAutosave(server: SettlementDoc, onError: (m: string) => void) {
   const flushRef = useRef(flush);
   flushRef.current = flush;
   useEffect(() => { alive.current = true; return () => { alive.current = false; void flushRef.current(); }; }, []);
-  const reload = () => { version.current = server.updated_at; latest.current = draftOf(server); saved.current = JSON.stringify(latest.current); setDocState(latest.current); setState('saved'); };
-  return { doc, setDoc, state, flush, reload };
+  /** Bỏ phần đang sửa, lấy bản mới nhất TỪ KHO (bản trong bộ nhớ có thể còn cũ → xung đột lặp mãi). false = bản đã bị xóa */
+  const reload = async (): Promise<boolean> => {
+    const row = await fetchDoc(server.id);
+    if (!row) return false;
+    version.current = row.updated_at; latest.current = draftOf(row); saved.current = JSON.stringify(latest.current);
+    setDocState(latest.current); setState('saved'); put(row);
+    return true;
+  };
+  /** Coi như không còn gì để lưu (sắp xóa bảng / bỏ phần đang sửa); gọi hàm trả về để quay lại */
+  const discard = () => {
+    const old = saved.current, st = state;
+    saved.current = JSON.stringify(latest.current);
+    return () => { saved.current = old; setState(st === 'saved' ? 'saved' : 'dirty'); };
+  };
+  return { doc, setDoc, state, flush, reload, discard };
 }
 
 const SAVE_TEXT: Record<SaveState, string> = { saved: 'Đã lưu', dirty: 'Đang sửa…', saving: 'Đang lưu…', error: 'Chưa lưu được', conflict: 'Bản này đã đổi ở máy khác' };
@@ -116,7 +129,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
   const toast = useToast();
   const navigate = useNavigate();
   const create = useCreateDoc(), del = useDeleteDoc();
-  const { doc, setDoc, state, flush, reload } = useAutosave(server, (m) => toast(`Chưa lưu được: ${m}`, 'error'));
+  const { doc, setDoc, state, flush, reload, discard } = useAutosave(server, (m) => toast(`Chưa lưu được: ${m}`, 'error'));
   const [view, setView] = useState<'edit' | 'paper'>('edit');
   const seeProfit = hasLevel(access.permissions, 'profit');
   const [internalOn, setInternalOn] = useState(() => { try { return localStorage.getItem(INTERNAL_KEY) !== '0'; } catch { return true; } });
@@ -168,13 +181,14 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
     try { const { downloadDocExcel } = await import('./export-excel'); await downloadDocExcel(paper, fileName); toast(`Đã tải ${fileName}.xlsx`); }
     catch (e) { toast(`Chưa tạo được file: ${e instanceof Error ? e.message : String(e)}`, 'error'); }
   };
-  const duplicate = () => create.mutate({ ...doc, status: 'draft', doc_no: docNoFor(projectKind, doc.date) }, { onSuccess: (r) => { toast('Đã nhân bản, đang mở bản mới'); onOpen(r.id); }, onError: (e) => toast(e.message, 'error') });
+  const duplicate = async () => { if (create.isPending || !(await flush())) return; create.mutate({ ...doc, status: 'draft', doc_no: docNoFor(projectKind, doc.date) }, { onSuccess: (r) => { toast('Đã nhân bản, đang mở bản mới'); onOpen(r.id); }, onError: (e) => toast(e.message, 'error') }); };
   const toLedger = async () => {
     if (!(await flush())) return;
     const p = new URLSearchParams({ ct: doc.project_id, tong: String(totals.total), ngay: doc.date, nd: `Theo bảng quyết toán ${doc.doc_no}`.trim(), bh: doc.warranty_amount > 0 ? '1' : '0' });
     navigate(`${pathOfSub('quyettoan')}?${p.toString()}`);
   };
-  const remove = () => del.mutate(server.id, { onSuccess: () => { toast('Đã chuyển vào Thùng rác'); onClose(); }, onError: (e) => { setAsking(false); toast(e.message, 'error'); } });
+  const reloadDoc = () => void reload().then((ok) => { if (!ok) { discard(); toast('Bảng này đã bị xóa ở máy khác', 'error'); onClose(); } }).catch((e: Error) => toast(`Chưa tải được bản mới: ${e.message}`, 'error'));
+  const remove = () => { const undo = discard(); del.mutate(server.id, { onSuccess: () => { toast('Đã chuyển vào Thùng rác'); onClose(); }, onError: (e) => { undo(); setAsking(false); toast(e.message, 'error'); } }); };
 
   const field = (label: string, k: 'title' | 'owner' | 'address' | 'scope' | 'basis' | 'place', cls = '', ph = '') => (
     <Field label={label} className={cls}><Input aria-label={label} value={doc.header[k]} placeholder={ph} onChange={(e) => setHeader({ [k]: e.target.value })} /></Field>
@@ -254,7 +268,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
           <DropdownItem onSelect={() => setFilesOpen(true)}><Icon name="folder_open" />Xem hợp đồng, dự toán</DropdownItem>
           {locked ? null : <DropdownItem onSelect={openRefresh}><Icon name="sync" />Lấy lại số từ chi phí</DropdownItem>}
           {editable ? <DropdownItem onSelect={() => set('status', doc.status === 'sent' ? 'draft' : 'sent')}><Icon name={doc.status === 'sent' ? 'lock_open' : 'send'} />{doc.status === 'sent' ? 'Mở khóa để sửa' : 'Đánh dấu đã gửi (khóa)'}</DropdownItem> : null}
-          {hasLevel(access.permissions, 'settlements', 'add') ? <DropdownItem onSelect={duplicate}><Icon name="content_copy" />Nhân bản</DropdownItem> : null}
+          {hasLevel(access.permissions, 'settlements', 'add') ? <DropdownItem onSelect={() => void duplicate()}><Icon name="content_copy" />Nhân bản</DropdownItem> : null}
           {hasLevel(access.permissions, 'settlements', 'add') ? <DropdownItem onSelect={() => void toLedger()}><Icon name="fact_check" />Ghi vào sổ Quyết toán…</DropdownItem> : null}
           {editable ? <DropdownItem danger onSelect={() => setAsking(true)}><Icon name="delete" />Xóa</DropdownItem> : null}
         </DropdownContent>
@@ -266,7 +280,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
       {doc.status === 'sent' ? <Pill tone="good">Đã gửi, đang khóa</Pill> : <Pill>Nháp</Pill>}
       <span data-testid="doc-save-state" className={state === 'error' || state === 'conflict' ? 'text-bad' : ''}>{editable ? SAVE_TEXT[state] : 'Chỉ xem'}</span>
       {state === 'error' ? <Button size="sm" onClick={() => void flush()}>Thử lại</Button> : null}
-      {state === 'conflict' ? <Button size="sm" onClick={reload}>Tải bản mới (bỏ phần đang sửa)</Button> : null}
+      {state === 'conflict' ? <><Button size="sm" onClick={reloadDoc}>Tải bản mới (bỏ phần đang sửa)</Button><Button size="sm" variant="ghost" onClick={() => { discard(); onClose(); }}>Thoát, bỏ phần đang sửa</Button></> : null}
     </span>
   );
 

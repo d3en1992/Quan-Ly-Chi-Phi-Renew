@@ -1,7 +1,7 @@
 // CHI TIẾT CÔNG TRÌNH: dải số, cấu thành A / B / C, 4 tab (Tổng hợp chi phí · Hóa đơn · Thầu phụ · Thu tiền).
 // Mọi số lấy từ src/lib/calc (projectNumbers = cùng hàm với tab Lợi Nhuận).
 import { AttachmentsButton } from '@/features/attachments/Attachments';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -24,7 +24,7 @@ import { supabase } from '@/lib/supabase';
 import { EditExpenseById } from '@/features/expenses/EditExpenseSheet';
 import { buildRows, DetailSheet, PaidPill, SOURCE_LABEL, type Row } from '@/features/reports/ExpenseStatsPage';
 import { useReportData, type ReportData } from '@/features/reports/api';
-import { useReport } from '@/features/reports/shared';
+import { todayIso, useReport } from '@/features/reports/shared';
 import { useCustomersLite, useDeleteProject, useProjectsFull, useUpdateProject, type ProjectFull } from './api';
 import { STATUS_LABEL } from './labels';
 import { ProjectFormSheet } from './ProjectFormSheet';
@@ -50,7 +50,8 @@ function useReceipts(projectId: string, enabled: boolean) {
 
 /** Hộp nhập 1 ngày (Hoàn thành / Quyết toán) */
 function DateSheet({ open, title, label, onClose, onSubmit, busy }: { open: boolean; title: string; label: string; onClose: () => void; onSubmit: (date: string) => void; busy: boolean }) {
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(todayIso());
+  useEffect(() => { if (open) setDate(todayIso()); }, [open]);
   return (
     <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }} title={title}
       footer={<><Button variant="primary" className="flex-1" disabled={busy || !date} onClick={() => onSubmit(date)}>Xác nhận</Button><Button onClick={onClose}>Hủy</Button></>}>

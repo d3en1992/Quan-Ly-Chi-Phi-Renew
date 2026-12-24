@@ -82,5 +82,5 @@ export function matchFingerprint(fp: Fingerprint, stored: readonly StoredFingerp
     const near = !exact && s.target_table !== 'payments' && s.target_table !== 'receipts' && !!fp.dhash && !!s.dhash && dhashDistance(fp.dhash, s.dhash) <= 0.06;
     if ((exact || near) && !out.some((o) => o.target_id === s.target_id)) out.push({ ...s, exact });
   }
-  return out.sort((a, b) => Number(b.exact) - Number(a.exact)).slice(0, 3);
+  return out.sort((a, b) => Number(b.exact) - Number(a.exact)).slice(0, 12); // dư ra vì phiếu đã xóa sẽ bị loại sau
 }

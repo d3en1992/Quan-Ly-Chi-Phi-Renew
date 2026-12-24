@@ -14,6 +14,8 @@ import { useToast } from '@/components/ui/toast';
 import { currentDebt, inYear, ledgerRows, monthRange, workerLedger, type PayrollIndex, type YearFilter } from '@/lib/calc';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { useAccess } from '@/app/auth';
+import { canEditRow } from '@/features/payments/shared';
 import { findByName } from '@/features/expenses/logic';
 import { matchesSearch, todayIso } from '@/features/reports/shared';
 import { useDeleteAdvance, useSaveAdvance, type TimesheetData, type TsAdvance } from './api';
@@ -51,6 +53,7 @@ function AdvanceSheet({ open, draft, setDraft, data, ix, onClose }: { open: bool
   const debt = w ? currentDebt(ix, w.id) : 0;
 
   const submit = () => {
+    if (save.isPending) return;
     if (!draft.date) { toast('Chọn ngày giao dịch!', 'error'); return; }
     if (!w) { toast(draft.worker.trim() ? `"${draft.worker.trim()}" không có trong danh bạ công nhân!` : 'Chọn tên công nhân!', 'error'); return; }
     if (draft.amount <= 0) { toast('Nhập số tiền > 0!', 'error'); return; }
@@ -81,6 +84,8 @@ function AdvanceSheet({ open, draft, setDraft, data, ix, onClose }: { open: bool
         <Select aria-label="Công trình" value={draft.project} onChange={(e) => set('project', e.target.value)}>
           <option value="">— Không gắn công trình —</option>
           {data.projectOptions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {/* Sửa phiếu cũ của công trình đã quyết toán: vẫn hiện tên, không tự mất công trình */}
+          {data.projects.filter((p) => p.id === draft.project && !data.projectOptions.some((o) => o.id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.name} · QT</option>)}
         </Select>
       </Field>
       <Field label="Nội dung"><Input aria-label="Nội dung" value={draft.note} onChange={(e) => set('note', e.target.value)} placeholder="Ứng tiền chợ, trả bớt nợ…" /></Field>
@@ -94,6 +99,8 @@ function HistorySheet({ workerId, data, ix, onClose, onEdit }: { workerId: strin
   const toast = useToast();
   const phone = useLayoutMode() === 'phone';
   const del = useDeleteAdvance();
+  const access = useAccess();
+  const canEdit = (a: TsAdvance) => canEditRow(access, 'timesheets', a.created_by);
   const [confirm, setConfirm] = useState<TsAdvance | null>(null);
   const items = useMemo(() => (workerId ? workerLedger(ix, workerId).reverse() : []), [ix, workerId]);
   return (
@@ -110,7 +117,7 @@ function HistorySheet({ workerId, data, ix, onClose, onEdit }: { workerId: strin
             sub: [it.projectId ? data.projectName(it.projectId) : '', it.note].filter(Boolean).join(' · ') || undefined,
             value: `${it.amount > 0 ? '+' : '−'}${formatMoney(Math.abs(it.amount))}`,
             valueSub: <>còn nợ <DebtCell v={it.balance} /></>,
-            trail: a && !fromSheet ? (
+            trail: a && canEdit(a) ? (
               <>
                 <Button size="icon" variant="ghost" aria-label="Sửa" onClick={() => onEdit(a)}><Icon name="edit" /></Button>
                 <Button size="icon" variant="ghost-danger" aria-label="Xóa" onClick={() => setConfirm(a)}><Icon name="delete" /></Button>
@@ -135,12 +142,12 @@ function HistorySheet({ workerId, data, ix, onClose, onEdit }: { workerId: strin
                     <td className="text-right"><DebtCell v={it.balance} /></td>
                     <td className="max-w-[200px] truncate text-muted" title={it.note}>{it.note}</td>
                     <td className="whitespace-nowrap">
-                      {a && !fromSheet ? (
+                      {a && canEdit(a) ? (
                         <>
                           <Button size="icon" variant="ghost" aria-label="Sửa" onClick={() => onEdit(a)}><Icon name="edit" /></Button>
                           <Button size="icon" variant="ghost-danger" aria-label="Xóa" onClick={() => setConfirm(a)}><Icon name="delete" /></Button>
                         </>
-                      ) : fromSheet ? <small className="text-faint">sửa ở sổ CC</small> : null}
+                      ) : null}
                     </td>
                   </tr>
                 );

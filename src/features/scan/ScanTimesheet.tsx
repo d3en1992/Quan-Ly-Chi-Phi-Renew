@@ -59,6 +59,7 @@ function Sheet({ scan, image, compact = false, remember, onDone, onRetake, data 
   const [guessedNames, setGuessedNames] = useState<string[]>([]); // dòng vừa khớp lại theo công trình mới, cần xem
   const [bad, setBad] = useState<string[]>([]);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
+  const [finishing, setFinishing] = useState(false); // đã lưu chấm công, đang tải ảnh phiếu → vẫn khóa nút Lưu
   const [openRow, setOpenRow] = useState<string | null>(null); // điện thoại: thẻ đang mở ô gõ số công
   const photo = useObjectUrl(image?.blob ?? null);
 
@@ -115,7 +116,7 @@ function Sheet({ scan, image, compact = false, remember, onDone, onRetake, data 
   const setBuy = (key: string, patch: Partial<PurchaseDraft>) => setPurchases((ps) => ps.map((p) => (p.key === key ? { ...p, ...patch } : p)));
 
   const doSave = () => {
-    if (save.isPending) return;
+    if (save.isPending || finishing) return;
     if (!proj) { toast('Chọn công trình.', 'error'); return; }
     const check = checkSheet(full, data.workers);
     if (!check.ok) { setBad(check.badKeys); toast(check.message, 'error'); return; }
@@ -123,6 +124,7 @@ function Sheet({ scan, image, compact = false, remember, onDone, onRetake, data 
     if (existing && !confirmOverwrite) { setConfirmOverwrite(true); return; }
     save.mutate({ projectId: proj.id, weekStart, lines: check.lines }, {
       onSuccess: async (weekId) => {
+        setFinishing(true);
         setConfirmOverwrite(false);
         remember('timesheet_weeks', weekId);
         learn.mutate(aliasesToRemember(rows.flatMap((r) => {
@@ -330,7 +332,7 @@ function Sheet({ scan, image, compact = false, remember, onDone, onRetake, data 
 
           <div className={cn('flex flex-wrap justify-end gap-2', compact && '[&>button]:h-11 [&>button:last-child]:flex-1 [&>button]:justify-center')}>
             <Button onClick={onRetake}><Icon name="close" />Bỏ</Button>
-            <Button variant="primary" data-testid="ts-save" disabled={save.isPending} onClick={doSave}><Icon name="save" />{save.isPending ? 'Đang lưu…' : existing ? 'Lưu (thay tuần đã có)' : 'Lưu vào Sổ chấm công'}</Button>
+            <Button variant="primary" data-testid="ts-save" disabled={save.isPending || finishing} onClick={doSave}><Icon name="save" />{save.isPending || finishing ? 'Đang lưu…' : existing ? 'Lưu (thay tuần đã có)' : 'Lưu vào Sổ chấm công'}</Button>
           </div>
         </div>
       </Card>

@@ -2,7 +2,7 @@
 // THẦU PHỤ (hợp đồng thầu phụ, master–detail, trả nhanh) · NHÀ CUNG CẤP (sổ nợ theo NCC + Đối chiếu, mục 4J).
 // (Tất toán đã bỏ 18/11/2026: không ảnh hưởng số liệu; trả nốt dùng "Trả thêm", xem đã xong dùng lọc "Đã trả đủ".)
 import { AttachmentList, AttachmentsButton } from '@/features/attachments/Attachments';
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { useYears } from '@/app/year';
@@ -52,6 +52,7 @@ function ContractForm({ ctx, draft, setDraft, onDone }: { ctx: Ctx; draft: Contr
   const subs = data.subcontractors.filter((s) => !s.archived || findByName(draft.sub, [s]));
   const projects = [...data.projectOptions, ...data.projects.filter((p) => p.id === draft.project && !data.projectOptions.some((o) => o.id === p.id))];
   const submit = () => {
+    if (save.isPending) return;
     const sub = findByName(draft.sub, data.subcontractors);
     if (!sub) { toast(draft.sub.trim() ? `"${draft.sub.trim()}" chưa có trong danh bạ thầu phụ — chọn "+ Tạo mới"` : 'Chọn thầu phụ!', 'error'); return; }
     if (!draft.project) { toast('Chọn công trình!', 'error'); return; }
@@ -114,7 +115,10 @@ function ContractDetail({ ctx, h, debt, onEdit }: { ctx: Ctx; h: Subcontract; de
     });
     { const ok = await copyText(text); toast(ok ? 'Đã chép — dán vào Zalo' : 'Trình duyệt chặn chép, thử lại', ok ? 'ok' : 'error'); }
   };
+  // Trả xong (hoặc máy khác vừa trả) thì số gợi ý theo nợ mới, không để nguyên số cũ kẻo bấm trả 2 lần
+  useEffect(() => { setAmount(Math.max(0, debt)); }, [debt]);
   const submit = () => {
+    if (pay.isPending) return;
     if (amount <= 0) { toast('Nhập số tiền > 0!', 'error'); return; }
     pay.mutate([{ kind: 'advance', date, amount, note: note || 'Ứng thêm', mode: 'fifo', picks: [], supplierId: null, subcontractorId: h.subcontractor_id, projectId: h.project_id, subcontractId: h.id }], {
       onSuccess: () => { toast(`Đã ghi phiếu chi ${formatMoney(amount)} · ${data.subcontractorName(h.subcontractor_id)}`); setNote(''); },

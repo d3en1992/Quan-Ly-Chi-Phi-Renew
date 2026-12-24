@@ -1,5 +1,5 @@
 // Đăng nhập bằng tên đăng nhập + mật khẩu (nội bộ đổi thành email ẩn), và quyền của người đang dùng.
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
 import { z } from 'zod';
@@ -39,21 +39,36 @@ const AuthContext = createContext<AuthState | null>(null);
 
 export const ACCESS_QUERY_KEY = ['my-access'] as const;
 
+/** Thứ riêng của một người, máy dùng chung không được để lại cho người sau */
+const PERSONAL_KEYS = ['qlcp-search-recent'];
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
 
+  /** Người đang giữ dữ liệu trong bộ nhớ; undefined = vừa mở trang, chưa biết */
+  const owner = useRef<string | null | undefined>(undefined);
   useEffect(() => {
+    // Hết phiên, đăng xuất ở tab khác, đổi tài khoản… → xóa hết dữ liệu đã tải, người sau không thấy số của người trước (C-12)
+    const take = (id: string | null) => {
+      if (owner.current !== undefined && owner.current !== id) {
+        qc.clear();
+        for (const k of PERSONAL_KEYS) { try { localStorage.removeItem(k); } catch { /* bỏ qua */ } }
+      }
+      owner.current = id;
+    };
     supabase.auth.getSession().then(({ data }) => {
+      take(data.session?.user.id ?? null);
       setSession(data.session);
       setSessionLoading(false);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+      take(s?.user.id ?? null);
       setSession(s);
     });
     return () => sub.subscription.unsubscribe();
-  }, []);
+  }, [qc]);
 
   const userId = session?.user.id ?? null;
   const accessQuery = useQuery({
@@ -88,8 +103,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
       signOut: async () => {
-        await supabase.auth.signOut();
-        qc.clear();
+        // Lệnh đăng xuất hỏng (mất mạng) vẫn xóa dữ liệu đã tải
+        try { await supabase.auth.signOut(); } finally { qc.clear(); }
       },
       refreshAccess: async () => {
         await qc.invalidateQueries({ queryKey: ACCESS_QUERY_KEY });

@@ -76,7 +76,7 @@ export function RolesTab() {
     if (!canEdit || role.is_admin) return;
     const level = nextLevel(levelOf(role.id, module));
     setPerm.mutate(
-      { roleId: role.id, module, level, companyId: access.company.id },
+      { roleId: role.id, modules: [module], level, companyId: access.company.id },
       { onError: (e) => toast(e.message, 'error') },
     );
   };
@@ -84,8 +84,7 @@ export function RolesTab() {
   const setGroup = (role: Role, keys: string[], same: Level | null) => {
     if (!canEdit || role.is_admin) return;
     const level = same ? nextLevel(same) : 'view';
-    for (const module of keys)
-      setPerm.mutate({ roleId: role.id, module, level, companyId: access.company.id }, { onError: (e) => toast(e.message, 'error') });
+    setPerm.mutate({ roleId: role.id, modules: keys, level, companyId: access.company.id }, { onError: (e) => toast(e.message, 'error') });
   };
   // Xếp các mục quyền theo tab trên menu (nav.ts); mục nào chưa nằm trong tab nào → nhóm "Khác"
   const allModules = modules.data ?? [];

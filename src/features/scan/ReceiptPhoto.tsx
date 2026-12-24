@@ -1,6 +1,6 @@
 // Xem lại ảnh đã lưu trong kho `receipts` (ảnh hóa đơn, ảnh phiếu chấm công): ảnh nhỏ bấm để phóng to, nút mở ảnh, dấu "có ảnh" ở danh sách.
 // Link ảnh là link tạm (1 giờ) lấy qua useReceiptUrl — chỉ tải khi ảnh thật sự được hiện / được bấm.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAccess } from '@/app/auth';
 import { Button, Icon } from '@/components/ui/button';
 import { ImageViewer, ZoomableImage } from '@/components/ui/image-zoom';
@@ -31,8 +31,9 @@ export function ReceiptPhotoButton({ path, label = 'Ảnh phiếu', alt = 'Ảnh
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const url = useReceiptUrl(open ? path : null);
+  const failed = open && url.isError;
+  useEffect(() => { if (failed) { setOpen(false); toast('Không tải được ảnh (có thể đã bị xóa khỏi kho).', 'error'); } }, [failed, toast]);
   if (!path) return null;
-  if (open && url.isError) { setOpen(false); toast('Không tải được ảnh (có thể đã bị xóa khỏi kho).', 'error'); }
   return (
     <>
       <Button variant="ghost" className={className} data-testid="receipt-photo-button" disabled={open && url.isPending} onClick={() => setOpen(true)}>

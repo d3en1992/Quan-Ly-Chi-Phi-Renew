@@ -2,7 +2,8 @@ import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { docGroup, docItem } from '@/lib/calc';
 import { buildDocWorkbook } from './export-excel';
-import { docFileName, docNoFor, moveLine, toCustomerDoc, withDocDate } from './model';
+import { setDocCell } from './DocGrid';
+import { docFileName, docNoFor, moveLine, stepTarget, toCustomerDoc, withDocDate } from './model';
 import { paginate, wrapLines, type PageUnit } from './paginate';
 import type { DocDraft } from './schema';
 
@@ -122,5 +123,9 @@ describe('hàm phụ', () => {
     expect(n(moveLine(l, 4, 1))).toBe('A312B');
     expect(n(moveLine(l, 0, 5))).toBe('B3A12');
     expect(n(moveLine(l, 3, 1))).toBe('A12B3');
+    // Nút Dời lên / xuống trên điện thoại (H-13): nhóm phải nhảy qua cả nhóm bên cạnh
+    const step = (at: number, dir: -1 | 1) => n(moveLine(l, at, stepTarget(l, at, dir)));
+    expect([step(0, 1), step(3, -1), step(1, 1), step(2, -1), step(0, -1), step(3, 1)]).toEqual(['B3A12', 'B3A12', 'A21B3', 'A21B3', 'A12B3', 'A12B3']);
   });
+  it('gõ đơn vị có dấu cách', () => expect(setDocCell(docItem({ unit: 'bộ' }), 'unit', 'bộ ').type === 'item' && setDocCell(docItem(), 'unit', 'bộ cửa')).toMatchObject({ unit: 'bộ cửa' }));
 });

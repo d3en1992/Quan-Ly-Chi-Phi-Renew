@@ -31,6 +31,7 @@ function group(n: number, after: boolean): string {
 }
 
 export function moneyWords(amount: number): string {
+  if (!Number.isFinite(amount)) return 'Không đồng';
   const n = Math.round(Math.abs(amount));
   if (!n) return 'Không đồng';
   const s = `${amount < 0 ? 'âm ' : ''}${read(n)} đồng${n % 1000 === 0 ? ' chẵn' : ''}`;

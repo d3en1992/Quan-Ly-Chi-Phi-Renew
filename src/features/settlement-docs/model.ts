@@ -65,6 +65,14 @@ export function moveLine(lines: readonly DocLine[], from: number, to: number): D
   return [...rest.slice(0, at), ...block, ...rest.slice(at)];
 }
 
+/** Nút Dời lên / Dời xuống: vị trí đích cho `moveLine`. Nhóm thì nhảy qua cả nhóm bên cạnh, dòng thì nhảy 1 dòng. */
+export function stepTarget(lines: readonly DocLine[], at: number, dir: -1 | 1): number {
+  if (lines[at]?.type !== 'group') return dir < 0 ? at - 1 : at + 2;
+  const heads = [...lines.flatMap((l, i) => (l.type === 'group' ? [i] : [])), lines.length];
+  const k = heads.indexOf(at);
+  return dir < 0 ? heads[k - 1] ?? at : heads[k + 2] ?? at;
+}
+
 // ───────────── Bản gửi khách ─────────────
 export type SummaryKey = 'contract' | 'up' | 'down' | 'rounded' | 'total' | 'advance' | 'warranty' | 'remaining';
 export type SummaryRow = { key: SummaryKey; no: string; label: string; amount: number; note: string; strong: boolean };

@@ -20,6 +20,7 @@ import {
   useSetProgress, useUpdatePhase, useUpdatePlan, useUpdateTask, type Phase, type Plan, type SchedData, type SchedProject, type Task,
 } from './api';
 import {
+  isRealDate,
   addDays, barGeometry, daysBetween, buildFromTemplate, DEFAULT_TEMPLATES, fmtDm, fmtDmy, ganttScale, guessTemplate, nextStartFor, nextWorkDay, planToTemplate,
   planView, REST_DAYS, zaloReport, type Calendar, type PlanView, type RestDays, type TaskView, type Template,
 } from './logic';
@@ -49,7 +50,7 @@ export function parseHolidays(text: string, year: number): string[] {
     const m = part.trim().match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}))?$/);
     if (!m) continue;
     const iso = `${m[3] ?? year}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}`;
-    if (!Number.isNaN(Date.parse(iso))) out.add(iso);
+    if (isRealDate(iso)) out.add(iso); // 31/04, 30/02 không có thật → bỏ (kho sẽ báo lỗi)
   }
   return [...out].sort();
 }

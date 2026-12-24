@@ -109,6 +109,26 @@ describe.skipIf(!ready)('Xuất dữ liệu trên snapshot thật', () => {
     }
   });
 
+  it('phiếu trả NCC theo cục: lọc công trình vẫn đủ phần của công trình đó, phần dư có dòng riêng (H-08)', () => {
+    const [a, b] = live('projects').filter((p) => !p.is_company_overhead).map((p) => String(p.id)) as [string, string];
+    const s: Store = {
+      ...store, payments: [
+        { id: 'p1', kind: 'supplier_payment', date: '2026-12-01', amount: 100, project_id: null, supplier_id: null, allocation_mode: 'fifo', deleted_at: null },
+        { id: 'p2', kind: 'advance', date: '2026-12-02', amount: 7, project_id: a, allocation_mode: 'fifo', deleted_at: null },
+      ],
+      payment_allocations: [{ id: 'x', payment_id: 'p1', project_id: a, amount: 25 }, { id: 'y', payment_id: 'p1', project_id: b, amount: 35 }],
+    } as unknown as Store;
+    const total = (f: Partial<ExportFilter>) => {
+      const k = buildBlocks({ keys: ['payments', 'payment_allocations'], timesheetMode: 'detail', includePrivate: false }, s, { ...DEFAULT_FILTER, ...f }).find((x) => x.dataset === 'payments')!;
+      const i = k.columns.findIndex((c) => c.key === 'amount');
+      return sumAmounts(k.rows.map((r) => Number(r[i]) || 0));
+    };
+    expect(total({})).toBe(107);                                             // cả file = tổng phiếu
+    expect(total({ projectMode: 'selected', projectIds: [a] })).toBe(32);    // 25 trả NCC + 7 thầu phụ
+    expect(total({ projectMode: 'selected', projectIds: [b] })).toBe(35);
+    expect(total({ projectMode: 'none' })).toBe(40);                         // phần chưa chia
+  });
+
   it('bảng con tick một mình kéo theo bảng cha', () => {
     expect(effectiveKeys(['expense_lines'])).toEqual(['expenses', 'expense_lines']);
     const blocks = buildBlocks({ keys: ['expense_lines'], timesheetMode: 'detail', includePrivate: false }, store, both);

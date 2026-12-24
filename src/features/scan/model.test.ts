@@ -27,6 +27,9 @@ describe('_shared/scan — chuẩn hóa kết quả AI', () => {
   it('tiền, ngày', () => {
     expect(toMoney('1.250.000')).toBe(1250000);
     expect(toMoney(-5)).toBe(0);
+    // Phần lẻ không được nhân lên 100 lần; số âm bỏ (M-05)
+    expect(['1250000.00', '1.250.000,00', '1,250,000', '1250000.5', '-500000', '480.000 đ', '1.250'].map(toMoney)).toEqual([1250000, 1250000, 1250000, 1250000, 0, 480000, 1250]);
+    expect(['2026-02-31', '31/04/2026', '29/02/2028'].map(toIsoDate)).toEqual(['', '', '2028-02-29']);
     expect(toIsoDate('09/11/2026')).toBe('2026-11-09');
     expect(toIsoDate('2026-1-5')).toBe('2026-01-05');
     expect(toIsoDate('32/13/2026')).toBe('');
@@ -355,10 +358,10 @@ describe('_shared/scan — AI khớp nhầm người', () => {
 });
 
 describe('Lưu thông tin — CCCD / danh thiếp / bảng hiệu cửa hàng', () => {
-  it('nút Lưu thông tin: chỉ CCCD + cửa hàng, lọc theo quyền; AI tự nhận cũng nhận được khi có quyền', () => {
+  it('nút Lưu thông tin: chỉ CCCD + cửa hàng, lọc theo quyền; AI tự nhận không nhận CCCD', () => {
     expect(promptKinds('save_info', { id_card: true, shop: true })).toEqual(['id_card', 'shop']);
     expect(promptKinds('save_info', { id_card: false, shop: true })).toEqual(['shop']);
-    expect(promptKinds('auto', { invoice: true, id_card: true, shop: true })).toEqual(['invoice', 'id_card', 'shop']);
+    expect(promptKinds('auto', { invoice: true, id_card: true, shop: true })).toEqual(['invoice', 'shop']);
     const p = buildPrompt('save_info', 'cửa hàng này bán tôn lá', { ...ctx, subcontractors: ['TP ĐẢNG'] }, { id_card: true, shop: true });
     expect(p).toContain('"shop"');
     expect(p).toContain('subcontractor');

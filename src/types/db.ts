@@ -1100,14 +1100,14 @@ isOneToOne: false
                   ]
                 },"worker_aliases": {
                   Row: {
-                    "alias": string,"company_id": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"id": string,"updated_at": string,"worker_id": string
+                    "alias": string,"company_id": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"updated_at": string,"worker_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "alias": string,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"updated_at"?: string,"worker_id": string
+                    "alias": string,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"updated_at"?: string,"worker_id": string
                   }
                   Update: {
-                    "alias"?: string,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"id"?: string,"updated_at"?: string,"worker_id"?: string
+                    "alias"?: string,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"updated_at"?: string,"worker_id"?: string
                   }
                   Relationships: [
                     {
@@ -1197,6 +1197,9 @@ isOneToOne: false
 "delete_project":
 { Args: { "p_id": string }; Returns: undefined
                            },
+"delete_schedule":
+{ Args: { "p_id": string,"p_kind": string }; Returns: undefined
+                           },
 "delete_settlement":
 { Args: { "p_id": string }; Returns: undefined
                            },
@@ -1231,6 +1234,9 @@ isOneToOne: false
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"is_file_used":
+{ Args: { "p_bucket": string,"p_path": string }; Returns: boolean
                            },
 "level_rank":
 { Args: { "lvl": string }; Returns: number

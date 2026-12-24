@@ -8,7 +8,7 @@ import { cleanQuantity } from '@/components/ui/sheet-grid';
 import { docGroupTotals, docLineAmount, docLinesTotal, roman, type DocLine } from '@/lib/calc';
 import { formatMoney } from '@/lib/format';
 import { applyHint, qtyText, setDocCell } from './DocGrid';
-import { moveLine } from './model';
+import { moveLine, stepTarget } from './model';
 import type { PriceHint } from './price-seeds';
 
 export function PhoneLines({ lines, onChange, disabled, internal, hints, testId }: { lines: DocLine[]; onChange: (v: DocLine[]) => void; disabled?: boolean; internal: boolean; hints: readonly PriceHint[]; testId: string }) {
@@ -31,8 +31,8 @@ export function PhoneLines({ lines, onChange, disabled, internal, hints, testId 
         footer={cur && !disabled ? (
           <>
             <Button variant="ghost-danger" onClick={() => { onChange(lines.filter((l) => l.id !== cur.id)); close(); }}><Icon name="delete" />Xóa</Button>
-            <Button aria-label="Dời lên" disabled={at === 0} onClick={() => onChange(moveLine(lines, at, at - 1))}><Icon name="arrow_upward" /></Button>
-            <Button aria-label="Dời xuống" disabled={at === lines.length - 1} onClick={() => onChange(moveLine(lines, at, at + 2))}><Icon name="arrow_downward" /></Button>
+            <Button aria-label="Dời lên" disabled={at === 0} onClick={() => onChange(moveLine(lines, at, stepTarget(lines, at, -1)))}><Icon name="arrow_upward" /></Button>
+            <Button aria-label="Dời xuống" disabled={at === lines.length - 1} onClick={() => onChange(moveLine(lines, at, stepTarget(lines, at, 1)))}><Icon name="arrow_downward" /></Button>
             <Button variant="primary" className="flex-1" onClick={close}>Xong</Button>
           </>
         ) : undefined}>

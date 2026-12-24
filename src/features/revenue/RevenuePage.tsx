@@ -59,6 +59,7 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
     .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')), [data, years]);
 
   const submit = () => {
+    if (save.isPending) return;
     if (!draft.project) { toast('Chọn công trình!', 'error'); return; }
     save.mutate({ id: draft.id, projectId: draft.project, date: draft.date, value: draft.value, extra: draft.extra, variation: draft.variation, description: draft.description, customerName: data.ownerOf(draft.project), items: draft.items, contractNo: draft.no, warranty: draft.warranty || null }, {
       onSuccess: () => { toast(`${draft.id ? 'Đã cập nhật' : 'Đã lưu'} hợp đồng · ${data.projectName(draft.project)}`); reset(); },
@@ -97,7 +98,7 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
           <Button onClick={reset}>Hủy</Button>
           <Button variant="primary" data-testid="hdc-save" disabled={save.isPending} onClick={submit}><Icon name="save" />{save.isPending ? 'Đang lưu…' : 'Lưu hợp đồng'}</Button>
         </div>
-      ) : null}
+      ) : canAdd ? <div className="flex justify-end border-t border-line-soft px-4 py-3"><Button onClick={reset}><Icon name="close" />Đóng, nhập mới</Button></div> : null}
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Xóa hợp đồng chính?" danger busy={del.isPending} confirmLabel="Xóa"
         message={<>Xóa hợp đồng {formatMoney(total)} của {data.projectName(draft.project)}. Phiếu thu đã ghi vẫn giữ nguyên. Hợp đồng vào Thùng rác.</>}
         onConfirm={() => { if (!draft.id) return; del.mutate(draft.id, { onSuccess: () => { setConfirm(false); toast('Đã xóa hợp đồng'); reset(); }, onError: (e) => { setConfirm(false); toast(`Chưa xóa được: ${e.message}`, 'error'); } }); }} />
@@ -195,6 +196,7 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
   const paged = usePaged(ledger, 30, `${project}|${q}|${years.join()}`);
 
   const submit = () => {
+    if (save.isPending) return;
     if (!draft.project) { toast('Chọn công trình!', 'error'); return; }
     if (draft.amount <= 0) { toast('Nhập số tiền > 0!', 'error'); return; }
     save.mutate({ id: draft.id, projectId: draft.project, date: draft.date, amount: draft.amount, kind: draft.kind, note: draft.note, method: draft.method }, {

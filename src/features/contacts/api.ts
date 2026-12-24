@@ -4,6 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { fetchAllPages } from '@/lib/fetch-pages';
 import { supabase } from '@/lib/supabase';
 import { REPORT_DATA_KEY } from '@/features/reports/api';
 import { CUSTOMERS_KEY } from '@/features/projects/api';
@@ -57,9 +58,10 @@ export const privateOwnerId = (d: Pick<ContactsData, 'subcontractors'>, kind: Co
 const cols = (s: z.ZodObject<z.ZodRawShape>) => Object.keys(s.shape).join(',');
 
 async function list<S extends z.ZodObject<z.ZodRawShape>>(table: string, schema: S, order: string): Promise<z.infer<S>[]> {
-  const { data, error } = await sb.from(table).select(cols(schema)).is('deleted_at', null).order(order).range(0, 4999);
-  if (error) throw new Error(`Không đọc được ${table}: ${error.message}`);
-  return z.array(schema).parse(data ?? []);
+  // Kho trả tối đa 1.000 dòng / lần dù xin nhiều hơn → đọc theo trang, thêm `id` để các trang không lặp / sót (H-10)
+  const data = await fetchAllPages<unknown>((c) => sb.from(table).select(cols(schema), c ? { count: 'exact' } : undefined).is('deleted_at', null).order(order).order('id'))
+    .catch((e: Error) => { throw new Error(`Không đọc được ${table}: ${e.message}`); });
+  return z.array(schema).parse(data);
 }
 
 /** Mã để tra SĐT / CCCD: id của người (mỗi dòng contact_private chỉ gắn với đúng 1 người) */
@@ -80,9 +82,9 @@ export function useContacts(canSeeIds: boolean) {
       const masked = new Map(z.array(maskedSchema).parse(m ?? []).map((r) => [ownerOf(r), r]));
       const priv = new Map<string, PrivateFields>();
       if (canSeeIds) {
-        const { data, error } = await sb.from('contact_private').select(cols(privateSchema)).is('deleted_at', null).range(0, 4999);
-        if (error) throw new Error(`Không đọc được thông tin riêng: ${error.message}`);
-        for (const r of z.array(privateSchema).parse(data ?? [])) priv.set(ownerOf(r), r);
+        const data = await fetchAllPages<unknown>((c) => sb.from('contact_private').select(cols(privateSchema), c ? { count: 'exact' } : undefined).is('deleted_at', null).order('id'))
+          .catch((e: Error) => { throw new Error(`Không đọc được thông tin riêng: ${e.message}`); });
+        for (const r of z.array(privateSchema).parse(data)) priv.set(ownerOf(r), r);
       }
       return { customers, workers, employees, suppliers, subcontractors, masked, priv };
     },
@@ -103,6 +105,11 @@ function friendly(e: { message: string; code?: string }): Error {
   return new Error(e.message);
 }
 
+/** Kho không báo lỗi khi bị chặn quyền, chỉ trả 0 dòng → phải tự báo, đừng hiện "Đã cập nhật" giả (H-06) */
+function mustTouch(data: unknown): void {
+  if (!Array.isArray(data) || !data.length) throw new Error('Chưa lưu được: dòng này do người khác nhập (cần quyền "Sửa / xóa dòng người khác nhập") hoặc đã bị xóa.');
+}
+
 export type SaveInput = {
   kind: ContactKind;
   id: string | null;
@@ -113,6 +120,23 @@ export type SaveInput = {
   /** Chỉ cho thầu phụ: "Cũng làm công nhân" — tên trong sổ chấm công (chưa có thì tạo công nhân mới). null = bỏ nối; undefined = không đụng */
   alsoWorker?: { name: string; role: string } | null;
 };
+
+/**
+ * Nối công nhân vào thầu phụ: Danh Bạ đọc SĐT / CCCD / STK ở hồ sơ thầu phụ, nên chép những ô thầu phụ còn trống từ hồ sơ công nhân sang
+ * (không ghi đè ô đã có). Hồ sơ công nhân giữ nguyên, bỏ nối thì hiện lại như cũ (H-14).
+ */
+async function copyWorkerPrivate(workerId: string, subId: string): Promise<void> {
+  const read = (fk: string, id: string) => sb.from('contact_private').select(cols(privateSchema)).eq(fk, id).is('deleted_at', null).maybeSingle();
+  const [{ data: w, error: we }, { data: s, error: se }] = await Promise.all([read('worker_id', workerId), read('subcontractor_id', subId)]);
+  if (we || se) throw friendly((we ?? se)!);
+  if (!w) return;
+  const from = w as unknown as Record<string, unknown>, to = (s ?? {}) as Record<string, unknown>;
+  const empty = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length);
+  const patch = Object.fromEntries(Object.entries(from).filter(([k, v]) => !k.endsWith('_id') && !empty(v) && empty(to[k])));
+  if (!Object.keys(patch).length) return;
+  const { error } = s ? await sb.from('contact_private').update(patch).eq('subcontractor_id', subId) : await sb.from('contact_private').insert({ ...patch, subcontractor_id: subId } as never);
+  if (error) throw friendly(error);
+}
 
 export function useSaveContact() {
   const done = useInvalidate();
@@ -138,9 +162,18 @@ export function useSaveContact() {
         }
         fields.worker_id = linkedWorker;
       }
+      // Chỉ chép thông tin riêng lúc VỪA nối, không phải mỗi lần lưu (xóa trống SĐT rồi lưu thì đừng chép lại)
+      let newLink = !!linkedWorker;
+      if (linkedWorker && id) {
+        const { data } = await sb.from('subcontractors').select('worker_id').eq('id', id).maybeSingle();
+        newLink = (data as { worker_id: string | null } | null)?.worker_id !== linkedWorker;
+      }
       if (id) {
-        const { error } = await sb.from(table).update(fields).eq('id', id);
-        if (error) throw friendly(error);
+        if (Object.keys(fields).length) {
+          const { data, error } = await sb.from(table).update(fields).eq('id', id).select('id');
+          if (error) throw friendly(error);
+          mustTouch(data);
+        }
       } else {
         const { data, error } = await sb.from(table).insert(fields).select('id').single();
         if (error) throw friendly(error);
@@ -152,16 +185,21 @@ export function useSaveContact() {
         const { data: existing, error: ee } = await sb.from('contact_private').select('id').eq(fk, rowId).maybeSingle();
         if (ee) throw friendly(ee);
         if (existing) {
-          const { error } = await sb.from('contact_private').update(clean).eq('id', (existing as { id: string }).id);
+          const { data, error } = await sb.from('contact_private').update(clean).eq('id', (existing as { id: string }).id).select('id');
           if (error) throw friendly(error);
+          mustTouch(data);
         } else if (Object.values(clean).some((v) => v)) {
           const { error } = await sb.from('contact_private').insert({ ...clean, [fk]: rowId } as never);
           if (error) throw friendly(error);
         }
       }
-      if (linkedWorker && fields.contact_person) {
-        const { error } = await sb.from('workers').update({ full_name: fields.contact_person }).eq('id', linkedWorker);
-        if (error) throw friendly(error);
+      if (linkedWorker) {
+        if (newLink && priv && rowId) await copyWorkerPrivate(linkedWorker, rowId);
+        const patch = { ...(fields.contact_person ? { full_name: fields.contact_person } : {}), ...(alsoWorker?.role ? { role: alsoWorker.role } : {}) };
+        if (Object.keys(patch).length) {
+          const { error } = await sb.from('workers').update(patch).eq('id', linkedWorker);
+          if (error) throw friendly(error);
+        }
       }
       return rowId!;
     },
@@ -178,8 +216,9 @@ export function useDeleteContact() {
         if (error) throw friendly(error);
         if ((count ?? 0) > 0) throw new Error('Khách hàng còn công trình. Chuyển hoặc xóa công trình trước.');
       }
-      const { error } = await sb.from(TABLE_OF[kind]).update({ deleted_at: new Date().toISOString() }).eq('id', id);
+      const { data, error } = await sb.from(TABLE_OF[kind]).update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id');
       if (error) throw friendly(error);
+      mustTouch(data);
     },
     onSuccess: done,
   });
@@ -190,8 +229,9 @@ export function useToggleCredit() {
   const done = useInvalidate();
   return useMutation({
     mutationFn: async ({ id, value }: { id: string; value: boolean }) => {
-      const { error } = await sb.from('suppliers').update({ buys_on_credit: value }).eq('id', id);
+      const { data, error } = await sb.from('suppliers').update({ buys_on_credit: value }).eq('id', id).select('id');
       if (error) throw friendly(error);
+      mustTouch(data);
     },
     onSuccess: done,
   });

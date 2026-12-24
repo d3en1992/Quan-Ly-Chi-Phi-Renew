@@ -1,6 +1,6 @@
 // Màn đăng nhập: tên đăng nhập + mật khẩu (không dùng Gmail)
 import { useState, type FormEvent } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { Button, Icon } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { useAuth } from '@/app/auth';
@@ -8,13 +8,16 @@ import { supabaseConfigError } from '@/lib/supabase';
 
 export function LoginPage() {
   const { session, signIn } = useAuth();
+  const location = useLocation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (session) return <Navigate to="/" replace />;
+  // Mở link (Zalo) lúc chưa đăng nhập → đăng nhập xong vào đúng trang đó. Chỉ nhận đường dẫn trong app
+  const from = (location.state as { from?: string } | null)?.from ?? '/';
+  if (session) return <Navigate to={/^\/(?![\\/])/.test(from) ? from : '/'} replace />;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

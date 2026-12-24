@@ -3,6 +3,7 @@
 //   one-sheet   : 1 sheet "DU LIEU", mỗi loại 1 khối có cột CÔNG TRÌNH (copy sang chỗ khác / PivotTable)
 //   per-dataset : mỗi loại 1 sheet, có cột CÔNG TRÌNH
 // planSheets() là hàm thuần (có test: 3 kiểu cùng tổng số dòng). writeWorkbook() mới dùng ExcelJS (tải khi bấm Xuất).
+import { sumAmounts } from '@/lib/calc';
 import type { Workbook, Worksheet } from 'exceljs';
 import { drawDauTrang, type DauTrang } from '@/lib/export/dau-trang';
 import { colLetter, drawKhoi, FMT, setupPrint, type KhoiResult } from '@/lib/export/excel-khoi';
@@ -80,12 +81,12 @@ export function planSheets(blocks: readonly Block[], mode: GroupMode, projectOrd
 }
 
 /** Cột của sheet TONG HOP: [nhãn, loại dữ liệu, cột trong khối, kiểu] */
-const SUMMARY_COLS: { label: string; dataset: DatasetKey | 'timesheet'; key: string | 'count'; money: boolean }[] = [
+const SUMMARY_COLS: { label: string; dataset: DatasetKey | 'timesheet'; key: string | 'count'; plus?: string; money: boolean }[] = [
   { label: 'SỐ DÒNG HÓA ĐƠN', dataset: 'expenses', key: 'count', money: false },
   { label: 'TIỀN HÓA ĐƠN', dataset: 'expenses', key: 'amount', money: true },
   { label: 'SỐ CÔNG', dataset: 'timesheet', key: 'units', money: false },
   { label: 'TIỀN CÔNG', dataset: 'timesheet', key: 'wage', money: true },
-  { label: 'HĐ THẦU PHỤ', dataset: 'subcontracts', key: 'value', money: true },
+  { label: 'HĐ THẦU PHỤ', dataset: 'subcontracts', key: 'value', plus: 'legacy_variation', money: true },
   { label: 'ĐÃ CHI TP + NCC', dataset: 'payments', key: 'amount', money: true },
   { label: 'THU TIỀN', dataset: 'receipts', key: 'amount', money: true },
   { label: 'THIẾT BỊ (SL)', dataset: 'equipment', key: 'quantity', money: false },
@@ -161,6 +162,7 @@ function fillSummary(ws: Worksheet, projects: string[], refs: Map<string, Map<st
   for (let i = 3; i <= nCols; i++) ws.getColumn(i).width = Math.max(ws.getColumn(i).width ?? 0, 15);
   r++;
   const first = r;
+  const totals: number[] = [];
   projects.forEach((p, i) => {
     const row = ws.getRow(r);
     row.getCell(1).value = i + 1;
@@ -170,10 +172,14 @@ function fillSummary(ws: Worksheet, projects: string[], refs: Map<string, Map<st
       const cell = row.getCell(j + 3);
       cell.numFmt = c.money ? FMT.money : c.key === 'count' ? FMT.money : FMT.dec;
       if (!ref) return;
-      if (c.key === 'count') { cell.value = ref.res.rowCount; return; }
+      if (c.key === 'count') { cell.value = ref.res.rowCount; totals[j] = (totals[j] ?? 0) + ref.res.rowCount; return; }
       const L = ref.res.colOf(c.key);
       if (!L || !ref.res.totalRow) return;
-      cell.value = { formula: `'${ref.sheet}'!${L}${ref.res.totalRow}` };
+      const cols = [L, c.plus ? ref.res.colOf(c.plus) : null].filter((x): x is string => !!x);
+      // Ghi kèm kết quả: xem nhanh trên Zalo / điện thoại không tự tính công thức
+      const result = sumAmounts([c.key, ...(c.plus ? [c.plus] : [])].map((k) => ref.res.totals[k] ?? 0));
+      totals[j] = sumAmounts([totals[j] ?? 0, result]);
+      cell.value = { formula: cols.map((x) => `'${ref.sheet}'!${x}${ref.res.totalRow}`).join('+'), result };
     });
     r++;
   });
@@ -185,7 +191,7 @@ function fillSummary(ws: Worksheet, projects: string[], refs: Map<string, Map<st
     c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDEBF7' } };
     if (i >= 3) {
       const L = colLetter(i);
-      c.value = { formula: `SUM(${L}${first}:${L}${r - 1})` };
+      c.value = { formula: `SUM(${L}${first}:${L}${r - 1})`, result: totals[i - 3] ?? 0 };
       c.numFmt = SUMMARY_COLS[i - 3]!.money || SUMMARY_COLS[i - 3]!.key === 'count' ? FMT.money : FMT.dec;
     }
   }

@@ -20,6 +20,10 @@ const env = (...names: string[]) => names.map((n) => Deno.env.get(n)).find(Boole
 
 const DEFAULT_MODELS = 'gemini-3.5-flash-lite,gemini-3.1-flash-lite';
 const PER_MODEL_TIMEOUT_MS = 15_000;
+const MAX_VOCAB_CHARS = 20_000;
+/** Mỗi người tối đa 10 lần / phút (đếm trong bộ nhớ hàm, đủ để chặn bấm liên tục làm hết lượt AI của cả công ty) */
+const PER_MINUTE = 10;
+const calls = new Map<string, number[]>();
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -32,6 +36,14 @@ Deno.serve(async (req) => {
     const { data: userData, error: userErr } = await caller.auth.getUser(authHeader.replace(/^Bearer\s+/i, ''));
     if (userErr || !userData.user) return json(401, { error: 'Chưa đăng nhập' });
 
+    // Tài khoản bị khóa vẫn còn phiên cũ tối đa 1 giờ → hỏi kho
+    const { data: company } = await caller.rpc('current_company_id');
+    if (!company) return json(403, { error: 'Tài khoản đã bị khóa hoặc chưa được cấp quyền.' });
+    const now = Date.now();
+    const recent = (calls.get(userData.user.id) ?? []).filter((t) => now - t < 60_000);
+    if (recent.length >= PER_MINUTE) return json(429, { error: 'Tìm bằng AI nhiều quá, đợi 1 phút rồi thử lại.' });
+    calls.set(userData.user.id, [...recent, now]);
+
     const body = (await req.json().catch(() => ({}))) as { q?: string };
     const q = String(body.q ?? '').trim().slice(0, 200);
     if (!q) return json(400, { error: 'Chưa có chữ cần tìm.' });
@@ -41,7 +53,8 @@ Deno.serve(async (req) => {
       caller.rpc('search_vocab', { p_limit: 2500 }),
       caller.from('projects').select('name').is('deleted_at', null).limit(500),
     ]);
-    const vocab = ((vocabRes.data ?? []) as { name: string }[]).map((r) => r.name);
+    let size = 0; // tên hay dùng đứng trước, quá dài thì bỏ phần đuôi
+    const vocab = ((vocabRes.data ?? []) as { name: string }[]).map((r) => r.name).filter((n) => (size += n.length + 3) <= MAX_VOCAB_CHARS);
     const projects = ((projRes.data ?? []) as { name: string }[]).map((r) => r.name);
 
     const key = env('GEMINI_API_KEY', 'GEMINI_API_KEY_PAID');

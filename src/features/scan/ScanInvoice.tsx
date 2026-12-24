@@ -108,27 +108,36 @@ export function ScanInvoice({ scan, image, lists, compact = false, remember, onD
   const save = async () => {
     if (saving) return;
     let suppliers = lists.suppliers;
-    // 1) NCC mới / bổ sung thông tin NCC — làm trước để hóa đơn gắn được NCC
-    try {
-      if (plan.kind === 'new' && addNew) {
-        const s = await supplierChange.mutateAsync({ kind: 'new', name: plan.name, address: newInfo.address, phone: newInfo.phone });
-        suppliers = [...suppliers, s];
-        setDraft((d) => ({ ...d, supplier: s.name }));
-        toast(`Đã thêm nhà cung cấp “${s.name}”`);
-      } else if (plan.kind === 'existing' && fillMissing && (plan.missingAddress || plan.missingPhone)) {
-        await supplierChange.mutateAsync({ kind: 'patch', id: plan.id, address: plan.missingAddress, phone: plan.missingPhone });
-        toast(`Đã bổ sung thông tin cho “${plan.name}”`);
-      }
-    } catch (e) {
-      toast(e instanceof Error ? e.message : String(e), 'error');
-      return;
-    }
-    const d = plan.kind === 'new' && addNew ? { ...draft, supplier: plan.name } : draft;
-    const check = checkInvoice(d, { ...lists, projects: lists.projectOptions, suppliers }, 'scan');
+    const isNew = plan.kind === 'new' && addNew;
+    const d = isNew ? { ...draft, supplier: plan.name } : draft;
+    const verify = (list: typeof suppliers) => checkInvoice(d, { ...lists, projects: lists.projectOptions, suppliers: list }, 'scan');
+    // Kiểm cả phiếu TRƯỚC khi tạo NCC: phiếu còn thiếu ô thì không để lại NCC thừa (mã tạm chỉ để qua bước kiểm)
+    let check = verify(isNew ? [...suppliers, { ...suppliers[0], id: '00000000-0000-4000-8000-000000000000', name: plan.name } as (typeof suppliers)[number]] : suppliers);
     if (!check.ok) {
       setBad(check.bad);
       toast(plan.kind === 'new' && !addNew && check.bad.includes('supplier') ? 'Nhà cung cấp chưa có trong danh mục — tích "Thêm nhà cung cấp mới" hoặc chọn NCC có sẵn.' : check.message, 'error');
       return;
+    }
+    if (isNew) {
+      setSaving(true);
+      try {
+        const s = await supplierChange.mutateAsync({ kind: 'new', name: plan.name, address: newInfo.address, phone: newInfo.phone });
+        suppliers = [...suppliers, s];
+        setDraft((x) => ({ ...x, supplier: s.name }));
+        toast(`Đã thêm nhà cung cấp “${s.name}”`);
+      } catch (e) {
+        toast(e instanceof Error ? e.message : String(e), 'error');
+        return;
+      } finally { setSaving(false); }
+      check = verify(suppliers);
+      if (!check.ok) { setBad(check.bad); toast(check.message, 'error'); return; }
+    } else if (plan.kind === 'existing' && fillMissing && (plan.missingAddress || plan.missingPhone)) {
+      // Bổ sung địa chỉ / SĐT chỉ là phụ: NCC do người khác tạo thì không sửa được, vẫn phải lưu hóa đơn (H-15)
+      try {
+        await supplierChange.mutateAsync({ kind: 'patch', id: plan.id, address: plan.missingAddress, phone: plan.missingPhone });
+        toast(`Đã bổ sung thông tin cho “${plan.name}”`);
+      } catch (e) { toast(`Không bổ sung được địa chỉ / SĐT cho “${plan.name}” (${e instanceof Error ? e.message : String(e)}). Hóa đơn vẫn lưu.`, 'error'); }
+      setFillMissing(false);
     }
     setBad([]);
     const i = check.input;

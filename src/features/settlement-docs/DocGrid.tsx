@@ -20,7 +20,7 @@ export const qtyText = (n: number) => (n ? String(n).replace('.', ',') : '');
 export function setDocCell(l: DocLine, col: Col, raw: string): DocLine {
   if (col === 'name') return { ...l, name: raw };
   if (l.type === 'group') return l;
-  if (col === 'unit') return { ...l, unit: raw.trim() };
+  if (col === 'unit') return { ...l, unit: raw };
   if (col === 'note') return { ...l, note: raw };
   if (col === 'qty') return { ...l, qty: num(raw), edited: true };
   return { ...l, price: cleanMoney(raw), edited: true };
@@ -29,7 +29,7 @@ const cellText = (l: DocLine, col: Col): string =>
   col === 'name' ? l.name : l.type === 'group' ? '' : col === 'qty' ? qtyText(l.qty) : col === 'price' ? (l.price ? String(l.price) : '') : l[col];
 
 export function applyHint(l: DocLine, h: PriceHint): DocLine {
-  return { ...l, name: h.name, unit: h.unit, price: h.price, qty: l.qty || 1 };
+  return { ...l, name: h.name, unit: h.unit, price: h.price, qty: l.qty || 1, edited: true };
 }
 
 /** Ô chữ tự xuống hàng, dòng tự cao theo nội dung: bản chép ẩn giữ chiều cao, textarea phủ đúng lên trên. */
@@ -120,7 +120,7 @@ export function DocGrid({ lines, onChange, disabled, internal, hints, onSave, te
                   setLines((xs) => xs.map((x) => (x.id === l.id ? setDocCell(x, col, v) : x)));
                   if (col === 'name') grid.cellTyped(r, c, v);
                 },
-                onFocus: () => grid.cellFocus(r, c), onBlur: () => { setBuf(null); grid.cellBlur(r, c); },
+                onFocus: () => grid.cellFocus(r, c), onBlur: () => { setBuf(null); if (col === 'unit' && l.type === 'item' && l.unit !== l.unit.trim()) setLines((xs) => xs.map((x) => (x.id === l.id && x.type === 'item' ? { ...x, unit: x.unit.trim() } : x))); grid.cellBlur(r, c); },
                 onKeyDown: (e: KeyboardEvent<HTMLElement>) => { if (grid.handleKey(e, r, c)) setBuf(null); },
               };
               return (

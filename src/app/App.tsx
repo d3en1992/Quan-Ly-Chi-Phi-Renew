@@ -137,7 +137,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   const { session, sessionLoading, access, accessLoading, accessError, signOut } = useAuth();
   const location = useLocation();
   if (sessionLoading || accessLoading) return <LoadingState label="Đang mở app…" />;
-  if (!session) return <Navigate to="/dang-nhap" replace state={{ from: location.pathname }} />;
+  if (!session) return <Navigate to="/dang-nhap" replace state={{ from: location.pathname + location.search }} />;
   if (accessError || !access)
     return (
       <div className="grid min-h-dvh place-items-center p-4">

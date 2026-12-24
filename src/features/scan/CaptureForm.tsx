@@ -125,7 +125,7 @@ export function CaptureForm({ kind, setKind, allowed, note, setNote, input, onPi
         ) : (
           <div className="grid gap-1 p-4">
             <Icon name="add_photo_alternate" className="text-[30px] text-accent" />
-            <span>{lockKind ? (kind === 'shop' ? 'Chụp mặt tiền / bảng hiệu cửa hàng' : 'Chụp hoặc chọn ảnh CCCD') : 'Chụp hóa đơn, phiếu chấm công, CCCD, bảng hiệu cửa hàng, ảnh chuyển khoản, hợp đồng… hoặc chọn PDF / Excel'}</span>
+            <span>{lockKind ? (kind === 'shop' ? 'Chụp mặt tiền / bảng hiệu cửa hàng' : 'Chụp hoặc chọn ảnh CCCD') : 'Chụp hóa đơn, phiếu chấm công, bảng hiệu cửa hàng, ảnh chuyển khoản, hợp đồng… hoặc chọn PDF / Excel (CCCD thì chọn loại Lưu thông tin)'}</span>
             <span className="text-[12px] text-faint">Trên máy tính: copy ảnh (Zalo…) rồi bấm Ctrl + V, hoặc kéo tệp thả vào đây</span>
           </div>
         )}

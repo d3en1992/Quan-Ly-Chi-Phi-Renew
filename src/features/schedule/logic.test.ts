@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
-  barGeometry, buildFromTemplate, DEFAULT_TEMPLATES, endFromDuration, ganttScale, guessTemplate, isOff, nextStartFor, nextWorkDay,
+  barGeometry, buildFromTemplate, DEFAULT_TEMPLATES, endFromDuration, ganttScale, guessTemplate, isOff, isRealDate, nextStartFor, nextWorkDay,
   planToTemplate, planView, progressForStatus, statusForProgress, summaryLine, taskView, workDays, zaloReport,
   type Calendar, type TaskInput,
 } from './logic';
 
 const SUN: Calendar = { restDays: 'sun', holidays: [] };
 const WEEKEND: Calendar = { restDays: 'sat_sun', holidays: [] };
+describe('ngày gõ nhầm (M-09)', () => {
+  it('ngày không có thật, năm 5 chữ số bị loại; vòng lặp ngày không treo', () => {
+    expect(['2026-04-31', '2026-02-30', '20260-01-01', '+020260-01-01', '', null].map(isRealDate)).toEqual([false, false, false, false, false, false]);
+    expect(isRealDate('2028-02-29')).toBe(true);
+    expect(workDays('2026-01-01', '20260-01-01', SUN)).toBe(0);
+    expect(ganttScale(['20260-01-01', '2026-11-20'], '2026-11-10').weeks.length).toBeLessThan(5);
+  });
+});
 // 2026-11-15 là Chủ nhật
 const task = (o: Partial<TaskInput>): TaskInput => ({
   id: 'x', phase_id: 'p1', name: 'Việc', kind: 'task', status: 'todo', progress_pct: 0, start_date: null, end_date: null, position: 0, ...o,

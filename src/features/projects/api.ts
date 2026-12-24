@@ -121,9 +121,14 @@ export function useUpdateProject() {
         set.delete(normalizeName(patch.name));
         row.aliases = [...set];
       }
-      if (patch.start_date !== undefined) row.start_date_user_edited = true;
-      const { error } = await supabase.from('projects').update(row as never).eq('id', id);
+      // Form luôn gửi đủ ô: chỉ coi là "tự sửa ngày" khi ngày khởi công thật sự đổi
+      if (patch.start_date !== undefined) {
+        const { data } = await supabase.from('projects').select('start_date').eq('id', id).maybeSingle();
+        if (data && data.start_date !== patch.start_date) row.start_date_user_edited = true;
+      }
+      const { data, error } = await supabase.from('projects').update(row as never).eq('id', id).select('id');
       if (error) throw friendly(error);
+      if (!data?.length) throw new Error('Chưa lưu được: dòng này do người khác nhập (cần quyền "Sửa / xóa dòng người khác nhập") hoặc đã bị xóa.');
     },
     onSuccess: done,
   });

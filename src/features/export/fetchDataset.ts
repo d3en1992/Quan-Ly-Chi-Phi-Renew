@@ -4,6 +4,7 @@
 // Nhóm A (direct)  : lọc thẳng theo cột công trình.
 // Nhóm B (via)     : bảng con → công trình + ngày + còn sống theo BẢNG CHA (dòng vật tư theo hóa đơn, dòng CN theo tuần…).
 // Nhóm C (related) : danh bạ → "của công trình X" = có phát sinh ở X (theo các bảng nguồn đã lọc cùng bộ lọc).
+import { moneyDiff, sumAmounts } from '@/lib/calc';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { DATASET, TABLES, type Ctx, type DatasetKey, type Row } from './registry';
@@ -58,7 +59,9 @@ export function selectRows(key: DatasetKey, store: Store, f: ExportFilter, memo:
   const ids = new Set(f.projectIds);
   let out: Row[];
 
-  if (ds.link.kind === 'via') {
+  if (key === 'payments' || key === 'payment_allocations') {
+    out = selectPayments(key, store, f, range, ids);
+  } else if (ds.link.kind === 'via') {
     // Nhóm B: cha phải qua bộ lọc (công trình + ngày + còn sống); con chỉ cần còn sống và thuộc cha
     const parents = new Set(selectRows(ds.link.parent, store, f, memo).map((p) => p.id));
     const fk = ds.link.fk;
@@ -82,6 +85,30 @@ export function selectRows(key: DatasetKey, store: Store, f: ExportFilter, memo:
   memo.set(key, out);
   return out;
 }
+
+/**
+ * Phiếu chi + phần chia. Phiếu trả NCC "theo cục" không ghi công trình trên phiếu, công trình nằm ở PHẦN CHIA → lọc công trình
+ * phải xét phần chia, nếu không công trình mất sạch tiền đã trả NCC (H-08). "Không gán công trình" = phiếu còn tiền chưa chia.
+ */
+function selectPayments(key: 'payments' | 'payment_allocations', store: Store, f: ExportFilter, range: [string, string] | null, ids: Set<string>): Row[] {
+  const allocs = (store.payment_allocations ?? []).filter((a) => f.includeDeleted || alive(a));
+  const byPay = new Map<unknown, Row[]>();
+  for (const a of allocs) { const x = byPay.get(a.payment_id); if (x) x.push(a); else byPay.set(a.payment_id, [a]); }
+  const inIds = (a: Row) => ids.has(a.project_id as string);
+  const pays = (store.payments ?? []).filter((p) => {
+    if (!f.includeDeleted && !alive(p)) return false;
+    if (range) { const d = day(p.date); if (!d || d < range[0] || d > range[1]) return false; }
+    const as = byPay.get(p.id) ?? [];
+    if (f.projectMode === 'selected') return as.length ? as.some(inIds) : ids.has(p.project_id as string);
+    if (f.projectMode === 'none') return p.project_id == null && (!as.length || unallocated(p, as) !== 0);
+    return true;
+  });
+  if (key === 'payments') return pays;
+  const keep = new Set(pays.map((p) => p.id));
+  return allocs.filter((a) => keep.has(a.payment_id) && (f.projectMode !== 'selected' || inIds(a)) && f.projectMode !== 'none');
+}
+/** Phần của phiếu chi chưa chia vào công trình nào (trả trước / trả dư) */
+export const unallocated = (p: Row, allocs: readonly Row[]) => moneyDiff(Number(p.amount) || 0, sumAmounts(allocs.map((a) => Number(a.amount) || 0)));
 
 /** Nhóm C: chọn tất cả công trình hoặc tắt "lọc theo CT" → cả danh bạ; ngược lại chỉ người có phát sinh */
 function filterRelated(key: DatasetKey, rows: Row[], store: Store, f: ExportFilter, memo: Memo): Row[] {

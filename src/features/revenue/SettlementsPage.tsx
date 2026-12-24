@@ -29,6 +29,20 @@ const AMOUNT_LABEL: Record<SettlementKind, string> = {
 const of = <T extends { project_id: string }>(rows: T[], id: string) => rows.filter((r) => r.project_id === id);
 const autoReceiptOf = (data: RevData, settlementId: string | null) => (settlementId ? data.receipts.find((r) => r.is_auto && r.settlement_id === settlementId) : undefined);
 
+function previewOf(data: RevData | undefined, draft: Draft) {
+  if (!data || !draft.project) return null;
+  const contracts = of(data.contracts, draft.project), settlements = of(data.settlements, draft.project);
+  const orig = draft.id ? settlements.find((s) => s.id === draft.id) : undefined;
+  const fake = { id: draft.id ?? '__moi__', project_id: draft.project, date: draft.date || todayIso(), kind: draft.kind, amount: draft.amount, created_at: orig?.created_at ?? new Date().toISOString() };
+  const next = [...settlements.filter((s) => s.id !== draft.id), fake];
+  const auto = autoReceiptOf(data, draft.id);
+  // Phiếu thu tự động của chính bản này sẽ được tính lại khi Lưu → không cộng vào "đã thu" lúc xem trước (H-07)
+  const receipts = of(data.receipts, draft.project).filter((r) => r.id !== auto?.id);
+  const before = projectRevenue(contracts, receipts, settlements.filter((s) => s.id !== draft.id), []);
+  const after = projectRevenue(contracts, receipts, next, []);
+  return { before, after, auto, remaining: remainingAfterSettlement(contracts, receipts, next), hasContract: contracts.length > 0 };
+}
+
 export function SettlementsPage() {
   const phone = useLayoutMode() === 'phone';
   const access = useAccess();
@@ -43,22 +57,13 @@ export function SettlementsPage() {
   const [draft, setDraft] = useState<Draft>(blank);
   const [formOpen, setFormOpen] = useState(false);
   const [q, setQ] = useState('');
+  const [checking, setChecking] = useState(false);
   const [ask, setAsk] = useState<string[] | null>(null);
   const [confirmDel, setConfirmDel] = useState(false);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
   // Xem trước theo số đang gõ: thay bản đang sửa bằng bản giả định rồi tính bằng đúng công thức doanh thu (`_qtFin`)
-  const preview = useMemo(() => {
-    if (!data || !draft.project) return null;
-    const contracts = of(data.contracts, draft.project), settlements = of(data.settlements, draft.project), receipts = of(data.receipts, draft.project);
-    const orig = draft.id ? settlements.find((s) => s.id === draft.id) : undefined;
-    const fake = { id: draft.id ?? '__moi__', project_id: draft.project, date: draft.date || todayIso(), kind: draft.kind, amount: draft.amount, created_at: orig?.created_at ?? new Date().toISOString() };
-    const next = [...settlements.filter((s) => s.id !== draft.id), fake];
-    const auto = autoReceiptOf(data, draft.id);
-    const before = projectRevenue(contracts, receipts, settlements.filter((s) => s.id !== draft.id), []);
-    const after = projectRevenue(contracts, receipts, next, []);
-    return { before, after, auto, remaining: remainingAfterSettlement(contracts, receipts.filter((r) => r.id !== auto?.id), next), hasContract: contracts.length > 0 };
-  }, [data, draft]);
+  const preview = useMemo(() => previewOf(data, draft), [data, draft]);
 
   const rows = useMemo(() => {
     if (!data) return [];
@@ -78,7 +83,7 @@ export function SettlementsPage() {
     if (!data || !project) return;
     const cur = of(data.settlements, project).sort((a, b) => b.date.localeCompare(a.date) || (b.created_at ?? '').localeCompare(a.created_at ?? ''))[0];
     setDraft({
-      id: cur?.id ?? null, project, date: params.get('ngay') || todayIso(), kind: 'replace', amount: Number(params.get('tong')) || 0, note: params.get('nd') ?? cur?.note ?? '',
+      id: cur?.id ?? null, project, date: params.get('ngay') || todayIso(), kind: 'replace', amount: Math.round(Number(params.get('tong'))) || 0, note: params.get('nd') ?? cur?.note ?? '',
       isFinal: cur?.is_final ?? false, wantReceipt: cur ? !!autoReceiptOf(data, cur.id) : params.get('bh') !== '1',
     });
     setFormOpen(true);
@@ -103,9 +108,14 @@ export function SettlementsPage() {
   const project = data.projects.find((p) => p.id === draft.project);
   const dupes = draft.project ? of(data.settlements, draft.project).length : 0;
 
-  const doSave = () => {
-    if (!preview) return;
+  const doSave = async () => {
+    if (save.isPending || checking) return;
     setAsk(null);
+    // Phiếu thu tự động = còn phải thu LÚC NÀY: đọc lại kho trước khi lưu, phòng máy khác vừa ghi thêm phiếu thu
+    setChecking(true);
+    const fresh = await query.refetch().finally(() => setChecking(false));
+    const preview = fresh.isError ? null : previewOf(fresh.data, draft);
+    if (!preview) { toast('Chưa đọc lại được số đã thu nên chưa lưu. Thử lại.', 'error'); return; }
     save.mutate({
       id: draft.id, projectId: draft.project, date: draft.date, kind: draft.kind, amount: draft.amount, note: draft.note, isFinal: draft.isFinal,
       receiptMode: draft.wantReceipt ? 'set' : preview.auto ? 'remove' : 'keep', receiptAmount: draft.wantReceipt ? preview.remaining : 0,
@@ -119,6 +129,7 @@ export function SettlementsPage() {
     });
   };
   const submit = () => {
+    if (save.isPending || checking) return;
     if (!draft.project || !preview) { toast('Chọn công trình!', 'error'); return; }
     if (!draft.date) { toast('Chọn ngày thực hiện!', 'error'); return; }
     if (draft.kind !== 'increase' && draft.amount <= 0) { toast('Nhập số tiền lớn hơn 0!', 'error'); return; }
@@ -128,7 +139,7 @@ export function SettlementsPage() {
     if (preview.after.receivable < 0) warns.push(`Đã thu vượt doanh thu sau quyết toán ${formatMoney(-preview.after.receivable)}.`);
     if (draft.isFinal && project?.status !== 'closed') warns.push(`Chốt quyết toán cuối → chuyển "${project?.name ?? ''}" sang trạng thái "Đã quyết toán".`);
     if (!draft.wantReceipt && preview.auto) warns.push(`Bỏ tick phiếu thu còn lại → phiếu thu tự động ${formatMoney(preview.auto.amount)} (ngày ${formatDate(preview.auto.date)}) sẽ bị xóa.`);
-    if (warns.length) setAsk(warns); else doSave();
+    if (warns.length) setAsk(warns); else void doSave();
   };
 
   const receiptHint = !preview ? null : !draft.wantReceipt
@@ -166,9 +177,9 @@ export function SettlementsPage() {
           {draft.id ? <Button variant="ghost-danger" onClick={() => setConfirmDel(true)}><Icon name="delete" />Xóa</Button> : null}
           <div className="flex-1" />
           <Button onClick={reset}>Hủy</Button>
-          <Button variant="primary" data-testid="qt-save" disabled={save.isPending} onClick={submit}><Icon name="save" />{save.isPending ? 'Đang lưu…' : draft.id ? 'Cập nhật' : 'Lưu'}</Button>
+          <Button variant="primary" data-testid="qt-save" disabled={save.isPending || checking} onClick={submit}><Icon name="save" />{save.isPending ? 'Đang lưu…' : draft.id ? 'Cập nhật' : 'Lưu'}</Button>
         </div>
-      ) : null}
+      ) : canAdd ? <div className="flex justify-end border-t border-line-soft px-4 py-3"><Button onClick={reset}><Icon name="close" />Đóng, nhập mới</Button></div> : null}
     </>
   );
   const open = (s: Settlement) => { load(s); setFormOpen(true); if (!phone) window.scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -177,7 +188,7 @@ export function SettlementsPage() {
   const dialogs = (
     <>
       <ConfirmDialog open={!!ask} onOpenChange={(o) => { if (!o) setAsk(null); }} title="Lưu quyết toán?" confirmLabel="Vẫn lưu" busy={save.isPending}
-        message={<ul className="m-0 grid gap-1 pl-4">{(ask ?? []).map((w) => <li key={w}>{w}</li>)}</ul>} onConfirm={doSave} />
+        message={<ul className="m-0 grid gap-1 pl-4">{(ask ?? []).map((w) => <li key={w}>{w}</li>)}</ul>} onConfirm={() => void doSave()} />
       <ConfirmDialog open={confirmDel} onOpenChange={setConfirmDel} title="Xóa quyết toán?" danger busy={del.isPending} confirmLabel="Xóa"
         message={<>Xóa quyết toán {existing ? valueText(existing) : ''} của {data.projectName(draft.project)}.{preview?.auto ? ` Phiếu thu tự động ${formatMoney(preview.auto.amount)} đi kèm cũng bị xóa.` : ''}{existing?.is_final ? ' Công trình vẫn giữ trạng thái "Đã quyết toán"; muốn mở lại hãy sửa ở tab Công Trình.' : ''}</>}
         onConfirm={() => { if (!draft.id) return; del.mutate(draft.id, { onSuccess: () => { setConfirmDel(false); toast('Đã xóa quyết toán'); reset(); }, onError: (e) => { setConfirmDel(false); toast(`Chưa xóa được: ${e.message}`, 'error'); } }); }} />

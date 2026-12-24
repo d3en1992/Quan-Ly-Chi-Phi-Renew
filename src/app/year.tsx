@@ -29,6 +29,7 @@ async function firstDataYear(): Promise<number | null> {
     supabase.from('projects').select('created_year').is('deleted_at', null).not('created_year', 'is', null).order('created_year').limit(1),
     supabase.from('expenses').select('date').is('deleted_at', null).order('date').limit(1),
   ]);
+  if (p.error || e.error) throw new Error((p.error ?? e.error)!.message);
   const ys = [p.data?.[0]?.created_year, e.data?.[0]?.date ? Number(String(e.data[0].date).slice(0, 4)) : null].filter((y): y is number => typeof y === 'number' && y > 1990);
   return ys.length ? Math.min(...ys) : null;
 }

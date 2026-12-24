@@ -213,6 +213,7 @@ export function PaymentSheet({ draft, setDraft, data, calc, readOnly, nccOnly, o
   const pickedTotal = sumOf(openInvoices.filter((c) => draft.picks.includes(c.id)), (c) => c.remaining);
 
   const submit = () => {
+    if (busy) return;
     if (!draft.date) { toast('Chọn ngày!', 'error'); return; }
     if (!party) { toast(draft.party.trim() ? `"${draft.party.trim()}" chưa có trong danh bạ — chọn "+ Tạo mới"` : `Chọn ${ncc ? 'nhà cung cấp' : 'thầu phụ'}!`, 'error'); return; }
     if (!ncc && !draft.project) { toast('Chọn công trình!', 'error'); return; }
@@ -249,7 +250,9 @@ export function PaymentSheet({ draft, setDraft, data, calc, readOnly, nccOnly, o
           hint={party ? (ncc
             ? <span data-testid="pay-debt">Còn nợ {party.name}: <b className="num text-fg">{formatMoney(supDebt)}</b> đ{supDebt < 0 ? ' (đang trả trước)' : ''}</span>
             : draft.project ? <span data-testid="pay-debt">Còn phải trả {party.name} ở công trình này: <b className="num text-fg">{formatMoney(pairDebt)}</b> đ</span> : undefined) : undefined}>
-          <Combo aria-label={ncc ? 'Nhà cung cấp' : 'Thầu phụ'} placeholder={ncc ? 'Chọn / gõ tên NCC…' : 'Chọn / gõ tên thầu phụ…'} value={draft.party} onChange={(v) => set('party', v)} items={parties}
+          <Combo aria-label={ncc ? 'Nhà cung cấp' : 'Thầu phụ'} placeholder={ncc ? 'Chọn / gõ tên NCC…' : 'Chọn / gõ tên thầu phụ…'} value={draft.party} items={parties}
+            // Đổi người nhận thì bỏ hóa đơn đã tích và hợp đồng của người cũ
+            onChange={(v) => setDraft({ ...draft, party: v, ...(findByName(v, parties)?.id === party?.id ? {} : { picks: [], subcontractId: '' }) })}
             groupLabel={ncc ? 'Nhà cung cấp' : 'Thầu phụ'}
             onCreate={(name) => createParty.mutateAsync({ table: ncc ? 'suppliers' : 'subcontractors', name }).catch((e: Error) => { toast(e.message, 'error'); return ''; })} />
         </Field>

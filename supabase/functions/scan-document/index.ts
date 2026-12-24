@@ -47,6 +47,9 @@ const env = (...names: string[]) => {
   return '';
 };
 
+/** Chỉ kho trên máy mới được dùng dữ liệu mẫu; bản online thiếu key thì báo lỗi, không trả hóa đơn giả */
+const isLocal = () => !/\.supabase\.(co|in)\b/.test(env('SUPABASE_URL')) || env('ALLOW_MOCK_SCAN') === 'true';
+
 type InFile = { mime_type?: string; data?: string };
 /** engine: 'groq' = bỏ qua Gemini, gọi thẳng Groq (để kiểm tra Groq; app bình thường không gửi) */
 type Body = { image_base64?: string; mime_type?: string; files?: InFile[]; text?: string; note?: string; kind?: ScanRequestKind; fixture?: string; engine?: string };
@@ -92,6 +95,7 @@ Deno.serve(async (req) => {
     const { data: userData, error: userErr } = await caller.auth.getUser(authHeader.replace(/^Bearer\s+/i, ''));
     if (userErr || !userData.user) return json(401, { error: 'Chưa đăng nhập' });
 
+    if (Number(req.headers.get('content-length') ?? 0) > MAX_BASE64 + 1_000_000) return json(413, { error: 'Tệp quá lớn — gửi ảnh / PDF nhỏ hơn, hoặc ghi âm ngắn hơn.' });
     const body = (await req.json().catch(() => ({}))) as Body;
     const kind: ScanRequestKind = KINDS.includes(body.kind as ScanRequestKind) ? (body.kind as ScanRequestKind) : 'auto';
     const note = String(body.note ?? '').slice(0, 500);
@@ -121,6 +125,7 @@ Deno.serve(async (req) => {
 
     // ---------- Giả lập ----------
     if (!freeKey && !paidKey) {
+      if (!isLocal()) return json(503, { error: 'Máy chủ chưa có key AI (GEMINI_API_KEY). Nhập tay, hoặc báo Admin.' });
       const name = body.fixture && (SCAN_FIXTURES as readonly string[]).includes(body.fixture) ? body.fixture : pickFixture(kind, `${note} ${body.text ?? ''}`);
       const raw = FIXTURES[name];
       const result = applyProjectGuess(normalizeScan(raw, ctx, kind), note, ctx);
@@ -168,7 +173,9 @@ Deno.serve(async (req) => {
     const groqKey = env('GROQ_API_KEY');
     // Groq thay được khi không có PDF: chữ / ghi âm → gpt-oss, ảnh → Qwen (xem được ảnh) — lúc đó chừa thời gian cho Groq
     const hasPdf = files.some((f) => f.mime_type === 'application/pdf');
-    const groqUsable = !!groqKey && !hasPdf;
+    // Ảnh giấy tờ cá nhân (nút "Lưu thông tin" / CCCD) KHÔNG BAO GIỜ sang Groq gói miễn phí
+    const groqUsable = !!groqKey && !hasPdf && !privacy;
+    const testGroq = groqUsable && body.engine === 'groq' && (await caller.rpc('is_admin')).data === true;
     const geminiBudget = groqUsable ? TOTAL_BUDGET_MS - GROQ_RESERVE_MS : TOTAL_BUDGET_MS;
     const fails: { model: string; status: number }[] = [];
     /** Kết quả AI (JSON) → câu trả lời cho app */
@@ -184,7 +191,7 @@ Deno.serve(async (req) => {
     // Tự thử lại (anh Tình 29/11/2026): Google hay báo bận (503) — không bắt người dùng bấm lại. Mỗi vòng xoay qua các model,
     // hết vòng nghỉ 1,5 giây rồi thử tiếp, tối đa MAX_ROUNDS vòng. Model hết lượt (429) / không dùng được (400/403/404) thì bỏ hẳn.
     const dead = new Set<string>();
-    const rounds = groqUsable && body.engine === 'groq' ? 0 : MAX_ROUNDS;
+    const rounds = testGroq ? 0 : MAX_ROUNDS;
     for (let round = 0; round < rounds; round++) {
       const live = models.filter((m) => !dead.has(m));
       if (!live.length || Date.now() - started > geminiBudget) break;
@@ -208,7 +215,7 @@ Deno.serve(async (req) => {
           if (![500, 502, 503, 504].includes(res.status)) dead.add(model);
           continue;
         }
-        const out = await res.json();
+        const out = await res.json().catch(() => null); // trả lời hỏng → thử model khác, đừng dừng cả lượt
         // Tên riêng (không trùng `text` = chữ người dùng dán): trước đây trùng tên nên JSON của AI bị coi là "ghi chú" → AI đoán công trình nào cũng thành "theo ghi chú"
         const answer: string = (out?.candidates?.[0]?.content?.parts ?? [])
           .filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text ?? '').join('')
@@ -237,7 +244,7 @@ Deno.serve(async (req) => {
       console.error('Groq lỗi', groqErrors.join(' | '));
       fails.push({ model: 'groq', status: 503 });
       // Chế độ kiểm tra Groq: trả lý do lỗi (không có key trong đó) để biết sửa gì
-      if (body.engine === 'groq') return json(503, { error: 'Groq lỗi', groq_errors: groqErrors });
+      if (testGroq) return json(503, { error: 'Groq lỗi', groq_errors: groqErrors });
     }
     // Mọi model đều lỗi
     const codes = fails.map((f) => f.status);
@@ -289,7 +296,8 @@ async function askGroq(
   for (const a of input.audio) {
     const bin = Uint8Array.from(atob(a.data!), (c) => c.charCodeAt(0));
     const form = new FormData();
-    form.append('file', new Blob([bin], { type: 'audio/wav' }), 'ghi-am.wav');
+    const mime = String(a.mime_type || 'audio/wav').replace('x-wav', 'wav');
+    form.append('file', new Blob([bin], { type: mime }), `ghi-am.${mime.split('/')[1]}`);
     form.append('model', env('GROQ_WHISPER_MODEL') || DEFAULT_GROQ_WHISPER);
     form.append('language', 'vi');
     form.append('response_format', 'json');

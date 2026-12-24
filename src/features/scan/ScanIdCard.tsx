@@ -109,10 +109,13 @@ export function ScanIdCard({ scan, doc: rawDoc, note, onDone, onRetake }: Props)
     let path = '';
     try {
       if (doc && keep && kind !== 'supplier') path = await uploadDoc('id-cards', access.profile.company_id, doc);
-      const id = await save.mutateAsync({ kind, id: isNew ? null : chosen, fields, priv: Object.keys(priv).length ? (priv as never) : null });
+      // Công nhân đã nối thầu phụ: SĐT / CCCD nằm ở hồ sơ thầu phụ (Danh Bạ đọc ở đó), lưu vào công nhân thì không ai thấy
+      const linked = kind === 'worker' && !isNew ? linkedSubOf(data, chosen) : undefined;
+      const privIn = Object.keys(priv).length ? (priv as never) : null;
+      const id = await save.mutateAsync({ kind, id: isNew ? null : chosen, fields, priv: linked ? null : privIn });
+      if (linked && privIn) await save.mutateAsync({ kind: 'subcontractor', id: linked.id, fields: {}, priv: privIn });
       if (path && kind !== 'supplier') {
         // Công nhân đã nối thầu phụ: giấy tờ nằm ở hồ sơ thầu phụ. Gắn ảnh hỏng thì vẫn giữ phần chữ đã lưu.
-        const linked = kind === 'worker' ? linkedSubOf(data, id) : undefined;
         try { await attachIdImage(linked ? 'subcontractor' : kind, linked?.id ?? id, path); await qc.invalidateQueries({ queryKey: CONTACTS_KEY }); }
         catch (e) { await removeDoc('id-cards', path); toast(`Đã lưu chữ nhưng chưa lưu được ảnh: ${e instanceof Error ? e.message : String(e)}`, 'error'); }
       }

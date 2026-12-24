@@ -175,6 +175,21 @@ export function useRestoreTrash() {
   });
 }
 
+/** Tệp nằm ở kho nào, cột nào của từng bảng — xóa hẳn bản ghi thì dọn luôn tệp (gói miễn phí chỉ có 1 GB) */
+const FILES_OF: Record<string, { bucket: string; col: string }> = {
+  expenses: { bucket: 'receipts', col: 'receipt_image_path' }, timesheet_weeks: { bucket: 'receipts', col: 'sheet_image_path' },
+  payments: { bucket: 'documents', col: 'attachment_paths' }, receipts: { bucket: 'documents', col: 'attachment_paths' },
+  main_contracts: { bucket: 'documents', col: 'attachment_paths' }, subcontracts: { bucket: 'documents', col: 'attachment_paths' },
+  project_files: { bucket: 'documents', col: 'storage_path' }, shops: { bucket: 'shop-photos', col: 'photo_path' },
+};
+async function filesOf(r: Pick<TrashRow, 'table' | 'id'>): Promise<string[]> {
+  const f = FILES_OF[r.table];
+  if (!f) return [];
+  const { data } = await sb.from(r.table).select(f.col).eq('id', r.id).maybeSingle();
+  const v = (data as Record<string, unknown> | null)?.[f.col];
+  return (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === 'string' && !!x);
+}
+
 /** Xóa vĩnh viễn 1 hoặc nhiều bản ghi. Trả về số đã xóa và lỗi đầu tiên (nếu có) — bản ghi lỗi được bỏ qua, làm tiếp. */
 export function usePurgeTrash() {
   const qc = useQueryClient();
@@ -182,8 +197,12 @@ export function usePurgeTrash() {
     mutationFn: async (rows: Pick<TrashRow, 'table' | 'id'>[]): Promise<{ done: number; firstError: string | null }> => {
       let done = 0, firstError: string | null = null;
       for (const r of rows) {
+        const files = await filesOf(r);
         const { error } = await sb.rpc('trash_purge', { p_table: r.table, p_id: r.id });
-        if (error) firstError ??= error.message; else done++;
+        if (error) { firstError ??= error.message; continue; }
+        done++;
+        // Kho tự từ chối nếu tệp còn gắn phiếu khác; dọn không được thì thôi, bản ghi đã xóa xong
+        if (files.length) await sb.storage.from(FILES_OF[r.table]!.bucket).remove(files).catch(() => undefined);
       }
       await afterChange(rows.map((r) => r.table));
       if (!done && firstError) throw new Error(firstError);

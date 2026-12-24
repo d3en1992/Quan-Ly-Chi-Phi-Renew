@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { fetchAllPages } from '@/lib/fetch-pages';
 import { supabase } from '@/lib/supabase';
 import { LOOKUPS_KEY } from '@/features/expenses/api';
 import { CONTACTS_KEY } from './api';
@@ -27,9 +28,9 @@ export function useShops() {
     queryKey: SHOPS_KEY,
     staleTime: 30_000,
     queryFn: async (): Promise<Shop[]> => {
-      const { data, error } = await sb.from('shops').select(Object.keys(shopSchema.shape).join(',')).is('deleted_at', null).order('name').range(0, 4999);
-      if (error) throw new Error(`Không đọc được danh sách cửa hàng: ${error.message}`);
-      return z.array(shopSchema).parse(data ?? []);
+      const data = await fetchAllPages<unknown>((c) => sb.from('shops').select(Object.keys(shopSchema.shape).join(','), c ? { count: 'exact' } : undefined).is('deleted_at', null).order('name').order('id'))
+        .catch((e: Error) => { throw new Error(`Không đọc được danh sách cửa hàng: ${e.message}`); });
+      return z.array(shopSchema).parse(data);
     },
   });
 }
@@ -108,8 +109,9 @@ export function useSaveShop() {
         };
         if (photoPath) row.photo_path = photoPath;
         if (id) {
-          const { error } = await sb.from('shops').update(row).eq('id', id);
+          const { data, error } = await sb.from('shops').update(row).eq('id', id).select('id');
           if (error) throw new Error(error.code === '42501' ? 'Bạn không có quyền sửa cửa hàng này.' : error.message);
+          if (!data?.length) throw new Error('Chưa lưu được: dòng này do người khác nhập (cần quyền "Sửa / xóa dòng người khác nhập") hoặc đã bị xóa.');
           return { id, supplierCreated };
         }
         const { data, error } = await sb.from('shops').insert(row).select('id').single();
@@ -130,8 +132,9 @@ export function useDeleteShop() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await sb.from('shops').update({ deleted_at: new Date().toISOString() }).eq('id', id);
+      const { data, error } = await sb.from('shops').update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id');
       if (error) throw new Error(error.code === '42501' ? 'Bạn không có quyền xóa cửa hàng này.' : error.message);
+      if (!data?.length) throw new Error('Chưa lưu được: dòng này do người khác nhập (cần quyền "Sửa / xóa dòng người khác nhập") hoặc đã bị xóa.');
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: SHOPS_KEY }),
   });

@@ -74,8 +74,9 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
 
   // Nạp lại bảng khi đổi tuần / công trình hoặc sau khi lưu (updated_at đổi); tải lại dữ liệu y nguyên thì giữ bảng đang sửa.
   // Máy khác vừa lưu CÙNG tuần này trong lúc mình đang sửa dở (dữ liệu tự làm mới) → giữ bảng đang sửa, báo cho người dùng.
-  const sheetKey = `${weekStart}|${projectId}|${week?.id ?? ''}`;
-  const loadKey = `${sheetKey}|${week?.updated_at ?? ''}`;
+  // Khóa KHÔNG gồm mã tuần: tuần mới đang gõ mà máy khác lưu trước thì mã từ trống thành có, vẫn là cùng một bảng (H-11)
+  const sheetKey = `${weekStart}|${projectId}`;
+  const loadKey = `${sheetKey}|${week?.id ?? ''}|${week?.updated_at ?? ''}`;
   const lastSheet = useRef(sheetKey);
   const [otherSaved, setOtherSaved] = useState(false);
   useEffect(() => {
@@ -164,7 +165,7 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
   const doDelete = () => {
     if (!week) return;
     del.mutate(week.id, {
-      onSuccess: () => { setConfirmDelete(false); toast('Đã xóa tuần — vào Thùng rác'); },
+      onSuccess: () => { dirtyRef.current = false; setRows([]); setConfirmDelete(false); toast('Đã xóa tuần — vào Thùng rác'); },
       onError: (e) => { setConfirmDelete(false); toast(`Chưa xóa được: ${e.message}`, 'error'); },
     });
   };

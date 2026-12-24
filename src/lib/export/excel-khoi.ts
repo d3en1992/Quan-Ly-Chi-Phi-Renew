@@ -7,7 +7,7 @@ import { vnDate } from './ten-file';
 
 export type KhoiCol = { key: string; label: string; width: number; type: 'money' | 'num' | 'dec' | 'date' | 'text' | 'bool'; sum: boolean };
 export type Khoi = { title: string; caption: string; columns: KhoiCol[]; rows: (string | number | null)[][] };
-export type KhoiResult = { endRow: number; headerRow: number; totalRow: number | null; colOf: (key: string) => string | null; rowCount: number };
+export type KhoiResult = { endRow: number; headerRow: number; totalRow: number | null; /** Tổng từng cột (theo khóa cột) */ totals: Record<string, number>; colOf: (key: string) => string | null; rowCount: number };
 
 export const FMT = { money: '#,##0;[Red]-#,##0;"-"', dec: '#,##0.0;[Red]-#,##0.0;"-"' };
 const COLOR = { band: 'FFFFF2CC', head: 'FF1F4E79', headFg: 'FFFFFFFF', total: 'FFDDEBF7', caption: 'FF808080', border: 'FFB4C6E7' };
@@ -88,6 +88,7 @@ export function drawKhoi(ws: Worksheet, startRow: number, k: Khoi, opt: { index:
   const lastData = r - 1;
   // Dòng tổng: chỉ cộng cột tiền (và cột đánh dấu sum), dùng SUBTOTAL để lọc / sắp xếp / xóa dòng vẫn đúng
   let totalRow: number | null = null;
+  const totals: Record<string, number> = {};
   if (k.rows.length && k.columns.some((c) => c.sum)) {
     totalRow = r;
     const xr = ws.getRow(r);
@@ -104,6 +105,7 @@ export function drawKhoi(ws: Worksheet, startRow: number, k: Khoi, opt: { index:
       const L = colLetter(j + 2);
       const vals = k.rows.map((x) => Number(x[j]) || 0);
       const result = c.type === 'money' ? sumAmounts(vals) : Math.round(vals.reduce((s, x) => s + x, 0) * 100) / 100;
+      totals[c.key] = result;
       const cell = xr.getCell(j + 2);
       cell.value = { formula: `SUBTOTAL(9,${L}${first}:${L}${lastData})`, result };
       cell.numFmt = c.type === 'dec' ? FMT.dec : FMT.money;
@@ -113,7 +115,7 @@ export function drawKhoi(ws: Worksheet, startRow: number, k: Khoi, opt: { index:
   if (opt.autoFilter && k.rows.length) ws.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: lastData, column: nCols } };
   if (opt.freeze) ws.views = [{ state: 'frozen', ySplit: headerRow, xSplit: 0 }];
   return {
-    endRow: r, headerRow, totalRow, rowCount: k.rows.length,
+    endRow: r, headerRow, totalRow, totals, rowCount: k.rows.length,
     colOf: (key) => { const j = k.columns.findIndex((c) => c.key === key); return j < 0 ? null : colLetter(j + 2); },
   };
 }

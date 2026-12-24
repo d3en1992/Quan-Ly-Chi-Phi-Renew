@@ -72,7 +72,7 @@ export function useImageWarnings(fp: Fingerprint | null) {
           label: [`${LABEL[t]} ${formatDate(String(r[DATE_COL[t]] ?? ''))}`, money ? `${formatMoney(Number(r[money]) || 0)} đ` : '', r.project?.name ?? ''].filter(Boolean).join(' · '),
         };
       }));
-      return found.filter((x): x is ImageWarning => !!x);
+      return found.filter((x): x is ImageWarning => !!x).slice(0, 3);
     },
   });
 }

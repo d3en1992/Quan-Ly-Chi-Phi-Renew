@@ -10,7 +10,9 @@
 export type ScanKind = 'invoice' | 'advance' | 'receipt' | 'contract' | 'subcontract' | 'timesheet' | 'id_card' | 'shop';
 export type ScanRequestKind = 'auto' | 'save_info' | ScanKind;
 /** Các loại nút AI tự nhận (khi "AI tự nhận") — mỗi loại còn lọc theo quyền */
-export const AUTO_KINDS: readonly ScanKind[] = ['invoice', 'advance', 'receipt', 'contract', 'subcontract', 'timesheet', 'id_card', 'shop'];
+// Không có id_card: "AI tự nhận" chạy bằng key miễn phí / Groq, ảnh CCCD chỉ đi bằng nút "Lưu thông tin" (25/12/2026)
+export const AUTO_KINDS: readonly ScanKind[] = ['invoice', 'advance', 'receipt', 'contract', 'subcontract', 'timesheet', 'shop'];
+export const ID_CARD_HINT = 'Đây là CCCD. Bấm loại "Lưu thông tin" rồi gửi lại ảnh.';
 /** Nút "Lưu thông tin": giấy tờ / danh thiếp người, hoặc bảng hiệu cửa hàng */
 export const SAVE_INFO_KINDS: readonly ScanKind[] = ['id_card', 'shop'];
 
@@ -446,6 +448,7 @@ export function buildPrompt(kind: ScanRequestKind, note: string, ctx: ScanContex
     ctx.today ? `Hôm nay là ${ctx.today}.` : '',
     KIND_TEXT[kind],
     kind === 'auto' || kind === 'save_info' ? ['CÁCH NHẬN LOẠI:', ...kinds.map((k) => KIND_RULES[k])].join('\n') : '',
+    kind === 'auto' ? `Nếu là ảnh CCCD / giấy tờ tùy thân: KHÔNG chép số hay tên, chỉ trả "question": "${ID_CARD_HINT}".` : '',
     '',
     ...NUMBER_RULES,
     '',
@@ -491,7 +494,10 @@ const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter(Boo
 /** Tiền / số AI trả có thể là "1.250.000" hoặc 1250000 → số nguyên đồng, không âm */
 export function toMoney(v: unknown): number {
   if (typeof v === 'number') return Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
-  const digits = str(v).replace(/[^\d]/g, '');
+  // "1250000.00" / "1.250.000,00": đuôi lẻ 1–2 số sau dấu cuối là phần thập phân, không phải nghìn (trước đây nhân 100 lần)
+  const s = str(v).replace(/[^\d.,\-−]/g, '');
+  if (/^[-−]/.test(s)) return 0;
+  const digits = s.replace(/[.,]\d{1,2}$/, '').replace(/\D/g, '');
   return digits ? Number(digits) : 0;
 }
 
@@ -512,7 +518,9 @@ export function toIsoDate(v: unknown): string {
     if (!m) return '';
     d = +m[1]!; mo = +m[2]!; y = +m[3]!;
   }
-  if (y < 1900 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  if (y < 1900 || y > 2100) return '';
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  if (t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return ''; // 31/04, 30/02 không có thật
   return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 

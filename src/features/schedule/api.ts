@@ -161,11 +161,8 @@ export function useUpdatePlan() {
 export function useDeletePlan() {
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: async (plan: Pick<Plan, 'id' | 'project_id'>) => {
-      const ts = new Date().toISOString();
-      await run(sb.from('schedule_tasks').update({ deleted_at: ts }).eq('project_id', plan.project_id).is('deleted_at', null));
-      await run(sb.from('schedule_phases').update({ deleted_at: ts }).eq('project_id', plan.project_id).is('deleted_at', null));
-      await run(sb.from('schedule_plans').update({ deleted_at: ts }).eq('id', plan.id).select('id'), true);
+    mutationFn: async (plan: Pick<Plan, 'id'>) => {
+      await run(sb.rpc('delete_schedule', { p_kind: 'plan', p_id: plan.id }));
     },
     onSuccess: refresh,
   });
@@ -192,9 +189,7 @@ export function useDeletePhase() {
   const refresh = useRefresh();
   return useMutation({
     mutationFn: async (id: string) => {
-      const ts = new Date().toISOString();
-      await run(sb.from('schedule_tasks').update({ deleted_at: ts }).eq('phase_id', id).is('deleted_at', null));
-      await run(sb.from('schedule_phases').update({ deleted_at: ts }).eq('id', id).select('id'), true);
+      await run(sb.rpc('delete_schedule', { p_kind: 'phase', p_id: id }));
     },
     onSuccess: refresh,
   });

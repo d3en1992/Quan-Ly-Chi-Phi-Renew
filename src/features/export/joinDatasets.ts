@@ -6,7 +6,7 @@ import {
   type PayrollLine, type PayWeek, type WageAdvance,
 } from '@/lib/calc';
 import { DATASET, DATASETS, EXPENSE_HEAD_COLS, GROUPS, type Cell, type ColType, type Column, type Ctx, type DatasetKey, type Row } from './registry';
-import { dateOfRow, indexStore, projectOfRow, selectRows, type ExportFilter, type Memo, type Store, type StoreIndex } from './fetchDataset';
+import { dateOfRow, unallocated, indexStore, projectOfRow, selectRows, type ExportFilter, type Memo, type Store, type StoreIndex } from './fetchDataset';
 
 export type BlockCol = { key: string; label: string; width: number; type: ColType; sum: boolean };
 export type Block = {
@@ -66,7 +66,7 @@ export function buildBlocks(sel: Selection, store: Store, f: ExportFilter, priv?
       // Bảng con đã được ghép vào khối của bảng cha
       if (ds.parent) continue;
       if (k === 'expenses' && keys.has('expense_lines')) { out.push(expenseJoin(rowsOf('expenses'), rowsOf('expense_lines'), ctx, ix)); continue; }
-      if (k === 'payments' && keys.has('payment_allocations')) { out.push(paymentJoin(rowsOf('payments'), rowsOf('payment_allocations'), ctx, ix)); continue; }
+      if (k === 'payments' && keys.has('payment_allocations')) { out.push(paymentJoin(rowsOf('payments'), rowsOf('payment_allocations'), store, f, ctx, ix)); continue; }
       if (k === 'timesheet_weeks') { out.push(timesheetBlock(sel.timesheetMode, keys.has('timesheet_lines'), rowsOf('timesheet_weeks'), rowsOf('timesheet_lines'), store, ctx)); continue; }
       const cols = colsOf(k);
       const shared = ds.link.kind === 'related' || ds.link.kind === 'none' || k === 'projects';
@@ -97,9 +97,12 @@ function expenseJoin(expenses: Row[], lines: Row[], ctx: Ctx, ix: StoreIndex): B
 }
 
 /** Phiếu chi + phần chia vào hóa đơn: mỗi phần chia 1 dòng; phiếu không chia (thầu phụ) → 1 dòng với số tiền phiếu */
-function paymentJoin(payments: Row[], allocs: Row[], ctx: Ctx, ix: StoreIndex): Block {
+function paymentJoin(payments: Row[], allocs: Row[], store: Store, f: ExportFilter, ctx: Ctx, ix: StoreIndex): Block {
   const byPay = new Map<unknown, Row[]>();
   for (const a of allocs) { const x = byPay.get(a.payment_id); if (x) x.push(a); else byPay.set(a.payment_id, [a]); }
+  // Phần dư tính trên MỌI phần chia của phiếu, không chỉ phần chia lọt bộ lọc công trình
+  const every = new Map<unknown, Row[]>();
+  for (const a of store.payment_allocations ?? []) if (f.includeDeleted || !a.deleted_at) { const x = every.get(a.payment_id); if (x) x.push(a); else every.set(a.payment_id, [a]); }
   const head = DATASET.payments.columns.filter((c) => c.key !== 'amount');
   const allocCols = DATASET.payment_allocations.columns;
   const rows: Built[] = [];
@@ -107,8 +110,12 @@ function paymentJoin(payments: Row[], allocs: Row[], ctx: Ctx, ix: StoreIndex): 
     const base = head.map((c) => c.value(p, ctx));
     const date = dateOfRow('payments', p, ix);
     const as = byPay.get(p.id) ?? [];
-    if (!as.length) rows.push({ cells: [...base, null, num(p.amount)], project: (p.project_id as string | null) ?? null, date });
-    else for (const a of as) rows.push({ cells: [...base, ...allocCols.map((c) => c.value(a, ctx))], project: (a.project_id as string | null) ?? null, date });
+    const all = every.get(p.id) ?? [];
+    if (!all.length) { rows.push({ cells: [...base, null, num(p.amount)], project: (p.project_id as string | null) ?? null, date }); continue; }
+    for (const a of as) rows.push({ cells: [...base, ...allocCols.map((c) => c.value(a, ctx))], project: (a.project_id as string | null) ?? null, date });
+    // Trả nhiều hơn số đã chia: phần dư chưa thuộc công trình nào, ghi riêng 1 dòng để tổng file = tổng phiếu
+    const rest = unallocated(p, all);
+    if (rest !== 0 && f.projectMode !== 'selected') rows.push({ cells: [...base, '(chưa chia / trả trước)', rest], project: null, date });
   }
   return finish('payments', 'PHIẾU CHI + CHIA TIỀN TRẢ NCC', 'Phiếu trả NCC: mỗi phần tiền chia vào 1 hóa đơn mua nợ là 1 dòng, công trình theo hóa đơn được trả',
     [...head.map(asCol), ...allocCols.map(asCol)], rows);

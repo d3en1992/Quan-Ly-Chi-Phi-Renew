@@ -226,8 +226,9 @@ export function useSupplierChange() {
       const patch: Record<string, string> = {};
       if (c.address?.trim()) patch.address = c.address.trim();
       if (c.phone?.trim()) patch.phone = c.phone.trim();
-      const { data, error } = await sb.from('suppliers').update(patch).eq('id', c.id).select('id,name,address,phone,buys_on_credit,archived').single();
+      const { data, error } = await sb.from('suppliers').update(patch).eq('id', c.id).select('id,name,address,phone,buys_on_credit,archived').maybeSingle();
       if (error) throw new Error(error.message);
+      if (!data) throw new Error('nhà cung cấp do người khác nhập, tài khoản này không sửa được');
       return data as never;
     },
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: LOOKUPS_KEY }), qc.invalidateQueries({ queryKey: CONTACTS_KEY })]),

@@ -18,6 +18,12 @@ export const BEHIND_GAP = 20;
 const toUtc = (iso: string) => { const [y, m, d] = iso.split('-').map(Number) as [number, number, number]; return Date.UTC(y, m - 1, d); };
 const fromUtc = (t: number) => new Date(t).toISOString().slice(0, 10);
 const DAY = 86_400_000;
+/** Ngày có thật, năm 1900–2100. Gõ nhầm năm 5 chữ số thì các vòng lặp theo ngày bên dưới chạy mãi, treo trình duyệt (M-09) */
+export const isRealDate = (iso: string | null | undefined): iso is string => {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso < '1900-01-01' || iso > '2100-12-31') return false;
+  const t = toUtc(iso);
+  return !Number.isNaN(t) && fromUtc(t) === iso;
+};
 export const addDays = (iso: string, n: number) => fromUtc(toUtc(iso) + n * DAY);
 export const daysBetween = (a: string, b: string) => Math.round((toUtc(b) - toUtc(a)) / DAY);
 export const weekday = (iso: string) => new Date(toUtc(iso)).getUTCDay(); // 0 = CN
@@ -41,14 +47,16 @@ export function nextWorkDay(iso: string, cal: Calendar): string {
 }
 /** Số ngày làm việc trong khoảng [a, b] (tính cả 2 đầu); b < a → 0 */
 export function workDays(a: string, b: string, cal: Calendar): number {
+  if (!isRealDate(a) || !isRealDate(b)) return 0;
   let n = 0;
   for (let d = a; d <= b; d = addDays(d, 1)) if (!isOff(d, cal)) n++;
   return n;
 }
 /** Ngày kết thúc của việc bắt đầu `start` dài `days` ngày làm việc (≥ 1) */
 export function endFromDuration(start: string, days: number, cal: Calendar): string {
+  if (!isRealDate(start)) return start;
   let d = nextWorkDay(start, cal);
-  for (let left = Math.max(1, Math.round(days)) - 1; left > 0; left--) d = nextWorkDay(addDays(d, 1), cal);
+  for (let left = Math.min(5000, Math.max(1, Math.round(days))) - 1; left > 0; left--) d = nextWorkDay(addDays(d, 1), cal);
   return d;
 }
 
@@ -246,7 +254,8 @@ export type GanttScale = { from: string; to: string; total: number; pos: (iso: s
 
 /** Khung Gantt: từ thứ Hai của tuần đầu tới hết tuần cuối (gồm hôm nay và hạn bàn giao nếu gần) */
 export function ganttScale(dates: (string | null | undefined)[], today: string): GanttScale {
-  const lo = minIso([...dates, today])!, hi = maxIso([...dates, today])!;
+  const real = dates.filter(isRealDate);
+  const lo = minIso([...real, today])!, hi = maxIso([...real, today])!;
   const from = addDays(lo, -((weekday(lo) + 6) % 7));        // lùi về thứ Hai
   const to = addDays(hi, 6 - ((weekday(hi) + 6) % 7));       // tới Chủ nhật
   const total = daysBetween(from, to) + 1;
