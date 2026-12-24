@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase';
 import { REPORT_DATA_KEY } from '@/features/reports/api';
+import { todayIso } from '@/features/reports/shared';
 import { normalizeName, type FloorArea, type ProjectKind } from './logic';
 
 const projectFullSchema = z.object({
@@ -97,7 +98,7 @@ export function useCreateProject() {
   const done = useInvalidate();
   return useMutation({
     mutationFn: async (input: ProjectInput) => {
-      const year = Number((input.start_date ?? new Date().toISOString()).slice(0, 4));
+      const year = Number((input.start_date ?? todayIso()).slice(0, 4));
       const { data, error } = await supabase.from('projects')
         .insert({ ...input, start_date_user_edited: !!input.start_date, created_year: year, aliases: [] })
         .select('id').single();
@@ -128,24 +129,13 @@ export function useUpdateProject() {
   });
 }
 
-/** Đếm dữ liệu còn gắn với công trình (như `canDeleteProject` app cũ + thêm thu / hợp đồng để không mất số) */
-const USAGE_TABLES = ['expenses', 'timesheet_weeks', 'wage_advances', 'payments', 'equipment', 'receipts', 'main_contracts', 'subcontracts', 'settlements'] as const;
-export async function projectUsageCount(projectId: string): Promise<number> {
-  const counts = await Promise.all(USAGE_TABLES.map(async (t) => {
-    const { count, error } = await supabase.from(t).select('id', { count: 'exact', head: true }).eq('project_id', projectId).is('deleted_at', null);
-    if (error) throw new Error(`Không kiểm tra được ${t}: ${error.message}`);
-    return count ?? 0;
-  }));
-  return counts.reduce((a, b) => a + b, 0);
-}
-
+/** Xóa mềm công trình. Kho tự kiểm dữ liệu còn gắn (kể cả thứ tài khoản này không được xem) và chặn xóa CÔNG TY — migration …028 */
 export function useDeleteProject() {
   const done = useInvalidate();
   return useMutation({
     mutationFn: async (id: string) => {
-      const used = await projectUsageCount(id);
-      if (used > 0) throw new Error('Công trình còn dữ liệu (hóa đơn, chấm công, phiếu chi, thu…). Xóa dữ liệu trước!');
-      const { error } = await supabase.from('projects').update({ deleted_at: new Date().toISOString() }).eq('id', id);
+      const { error } = await supabase.rpc('delete_project', { p_id: id });
+      if (error?.code === '23503' || error?.code === '22023' || error?.code === 'P0002') throw new Error(error.message);
       if (error) throw friendly(error);
     },
     onSuccess: done,

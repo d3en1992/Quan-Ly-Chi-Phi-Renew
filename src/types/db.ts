@@ -238,14 +238,14 @@ isOneToOne: false
                   ]
                 },"equipment": {
                   Row: {
-                    "company_id": string,"condition": string,"created_at": string,"created_by": string | null,"date": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"location": string,"name_id": string,"note": string | null,"project_id": string | null,"quantity": number,"updated_at": string
+                    "company_id": string,"condition": string,"created_at": string,"created_by": string | null,"date": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"location": string,"merged_into": string | null,"name_id": string,"note": string | null,"project_id": string | null,"quantity": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "company_id"?: string,"condition"?: string,"created_at"?: string,"created_by"?: string | null,"date"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"location": string,"name_id": string,"note"?: string | null,"project_id"?: string | null,"quantity"?: number,"updated_at"?: string
+                    "company_id"?: string,"condition"?: string,"created_at"?: string,"created_by"?: string | null,"date"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"location": string,"merged_into"?: string | null,"name_id": string,"note"?: string | null,"project_id"?: string | null,"quantity"?: number,"updated_at"?: string
                   }
                   Update: {
-                    "company_id"?: string,"condition"?: string,"created_at"?: string,"created_by"?: string | null,"date"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"location"?: string,"name_id"?: string,"note"?: string | null,"project_id"?: string | null,"quantity"?: number,"updated_at"?: string
+                    "company_id"?: string,"condition"?: string,"created_at"?: string,"created_by"?: string | null,"date"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"location"?: string,"merged_into"?: string | null,"name_id"?: string,"note"?: string | null,"project_id"?: string | null,"quantity"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -1194,6 +1194,9 @@ isOneToOne: false
 "current_company_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"delete_project":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
 "delete_settlement":
 { Args: { "p_id": string }; Returns: undefined
                            },
@@ -1251,6 +1254,9 @@ isOneToOne: false
                            },
 "save_equipment":
 { Args: { "p_date": string,"p_location": string,"p_project_id": string,"p_rows": Json }; Returns: number
+                           },
+"save_expenses":
+{ Args: { "p_items": Json }; Returns: number
                            },
 "save_settlement":
 { Args: { "p_amount": number,"p_date": string,"p_id": string,"p_is_final": boolean,"p_kind": string,"p_note": string,"p_project_id": string,"p_receipt_amount": number,"p_receipt_mode": string }; Returns: string

@@ -78,7 +78,7 @@ const DEFS: Def[] = [
     describe: (r, c) => ({ content: [dm(r.date), s(r.note)].filter(Boolean).join(' · ') || 'Quyết toán', project: c.project(r.project_id), amount: n(r.amount) }) },
   { table: 'settlement_docs', tab: 'settlement', type: 'Bảng quyết toán gửi khách', modules: ['settlements'], cols: 'project_id,date,doc_no,total_amount',
     describe: (r, c) => ({ content: [dm(r.date), s(r.doc_no)].filter(Boolean).join(' · ') || 'Bảng quyết toán', project: c.project(r.project_id), amount: n(r.total_amount) }) },
-  { table: 'equipment', tab: 'other', type: 'Thiết bị', modules: ['equipment'], cols: 'project_id,name_id,location,quantity,note',
+  { table: 'equipment', tab: 'other', type: 'Thiết bị', modules: ['equipment'], cols: 'project_id,name_id,location,quantity,note', filter: (q) => q.is('merged_into', null), // dòng đã chuyển đi / gộp không phải bị xóa
     describe: (r, c) => ({ content: `${c.catalog(r.name_id)} × ${n(r.quantity).toLocaleString('vi-VN')}${r.note ? ` · ${s(r.note)}` : ''}`, project: r.location === 'project' ? c.project(r.project_id) : PLACE[s(r.location)] ?? '' }) },
   { table: 'projects', tab: 'other', type: 'Công trình', modules: ['projects'], cols: 'name', describe: (r) => ({ content: s(r.name), project: s(r.name) }) },
   { table: 'cost_allocations', tab: 'other', type: 'Định mức', modules: ['cost_allocation'], cols: 'name,kind', filter: (q) => q.eq('kind', 'benchmark'), describe: (r) => ({ content: s(r.name) || 'Định mức' }) },
@@ -89,6 +89,7 @@ const DEFS: Def[] = [
   // Tiến độ (GĐ12): xóa kế hoạch / giai đoạn kéo theo việc con cùng deleted_at → chỉ hiện bản ghi mẹ (khôi phục mẹ là về đủ)
   { table: 'schedule_plans', tab: 'other', type: 'Kế hoạch tiến độ', modules: ['schedule'], cols: 'project_id,start_date',
     describe: (r, c) => ({ content: `Cả kế hoạch tiến độ (khởi công ${dm(r.start_date)})`, project: c.project(r.project_id) }) },
+  named('schedule_templates', 'Mẫu tiến độ', ['schedule', 'catalog']),
   { table: 'schedule_phases', tab: 'other', type: 'Giai đoạn tiến độ', modules: ['schedule'], cols: 'project_id,name',
     describe: (r, c) => ({ content: s(r.name), project: c.project(r.project_id) }) },
   { table: 'schedule_tasks', tab: 'other', type: 'Việc tiến độ', modules: ['schedule'], cols: 'project_id,phase_id,name,progress_pct',

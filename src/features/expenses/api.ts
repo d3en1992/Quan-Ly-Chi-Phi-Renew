@@ -108,7 +108,7 @@ export function useLineHistory(enabled: boolean) {
 }
 
 function friendly(e: { message: string; code?: string }): Error {
-  if (e.code === '42501') return new Error('Bạn không có quyền thực hiện thao tác này.');
+  if (e.code === '42501') return new Error(e.message.startsWith('Không sửa được') ? e.message : 'Bạn không có quyền thực hiện thao tác này.');
   if (e.code === '23505') return new Error('Tên này đã có sẵn.');
   if (e.code === '23503') return new Error('Công trình / danh mục vừa chọn không còn tồn tại. Tải lại trang rồi thử lại.');
   return new Error(e.message);
@@ -172,10 +172,16 @@ const toRow = (e: ExpenseInput) => ({
   paid_at_purchase: e.paid, description: e.description, amount: e.amount, source: e.source,
   ...(e.receiptImagePath !== undefined ? { receipt_image_path: e.receiptImagePath } : {}),
 });
-const toLines = (expenseId: string, e: ExpenseInput) =>
+const toLines = (e: ExpenseInput) =>
   (e.lines ?? []).map((l, i) => ({
-    expense_id: expenseId, position: i, name: l.name, unit: l.unit || null, quantity: l.quantity, unit_price: l.unitPrice, discount: l.discount || null, amount: l.amount,
+    position: i, name: l.name, unit: l.unit || null, quantity: l.quantity, unit_price: l.unitPrice, discount: l.discount || null, amount: l.amount,
   }));
+
+/** Hóa đơn + dòng vật tư ghi trong MỘT giao dịch ở kho (migration …028): rớt mạng giữa chừng không mất dòng vật tư */
+async function saveExpenses(items: { id: string; is_new: boolean; row: ReturnType<typeof toRow>; lines: ReturnType<typeof toLines> | null }[]) {
+  const { error } = await sb.rpc('save_expenses', { p_items: items });
+  if (error) throw friendly(error);
+}
 
 /** Lưu nhiều hóa đơn MỚI một lần (lưới nhập nhanh, hóa đơn chi tiết, nhập tay trên điện thoại) */
 export function useCreateExpenses() {
@@ -183,18 +189,8 @@ export function useCreateExpenses() {
   return useMutation({
     mutationFn: async (inputs: ExpenseInput[]) => {
       const list = await resolveBuyers(z.array(expenseInputSchema).parse(inputs));
-      // Tự đặt id để ghi dòng vật tư ngay sau đó; hỏng giữa chừng thì gỡ hóa đơn vừa ghi
-      const rows = list.map((e) => ({ id: crypto.randomUUID(), ...toRow(e) }));
-      const { error } = await sb.from('expenses').insert(rows);
-      if (error) throw friendly(error);
-      const lines = list.flatMap((e, i) => toLines(rows[i]!.id, e));
-      if (lines.length) {
-        const { error: le } = await sb.from('expense_lines').insert(lines);
-        if (le) {
-          await sb.from('expenses').update({ deleted_at: new Date().toISOString() }).in('id', rows.map((r) => r.id));
-          throw friendly(le);
-        }
-      }
+      const rows = list.map((e) => ({ id: crypto.randomUUID(), is_new: true, row: toRow(e), lines: e.lines?.length ? toLines(e) : null }));
+      await saveExpenses(rows);
       if (list.some((e) => e.supplierId && !e.paid)) await resyncAllocations();
       return rows.map((r) => r.id);
     },
@@ -216,16 +212,7 @@ export function useUpdateExpense() {
         const { data } = await sb.from('expenses').select('updated_at').eq('id', id).maybeSingle();
         overwritten = !!data && (data as { updated_at: string }).updated_at !== knownUpdatedAt;
       }
-      const { data, error } = await sb.from('expenses').update(toRow(e)).eq('id', id).select('id');
-      if (error) throw friendly(error);
-      if (!data?.length) throw new Error('Không sửa được: hóa đơn do người khác nhập (cần quyền "Sửa / xóa dòng người khác nhập") hoặc đã bị xóa.');
-      if (e.lines) {
-        // Dòng cũ xóa mềm (kho chỉ cho xóa hẳn từ Thùng rác), rồi ghi bộ dòng mới
-        const { error: de } = await sb.from('expense_lines').update({ deleted_at: new Date().toISOString() }).eq('expense_id', id).is('deleted_at', null);
-        if (de) throw friendly(de);
-        const lines = toLines(id, e);
-        if (lines.length) { const { error: le } = await sb.from('expense_lines').insert(lines); if (le) throw friendly(le); }
-      }
+      await saveExpenses([{ id, is_new: false, row: toRow(e), lines: e.lines ? toLines(e) : null }]);
       await resyncAllocations();
       return { overwritten };
     },

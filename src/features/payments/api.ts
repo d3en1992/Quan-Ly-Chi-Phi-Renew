@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase';
+import { useToast } from '@/components/ui/toast';
 import { fetchAllPages } from '@/lib/fetch-pages';
 import { fetchLive, REPORT_DATA_KEY } from '@/features/reports/api';
 import { reallocateSupplierPayments, type AllocationRow, type ContractItem } from '@/lib/calc';
@@ -210,20 +211,40 @@ function toRow(v: PaymentInput) {
     allocation_mode: ncc ? v.mode : 'fifo',
   };
 }
+/**
+ * Phiếu ĐÃ LƯU rồi mới chia tiền: bước chia lỗi (rớt mạng…) thì thử lại 1 lần, vẫn lỗi thì chỉ cảnh báo.
+ * Không ném lỗi, vì màn hình sẽ báo "Chưa lưu được" và người dùng bấm lại thành 2 phiếu.
+ */
+function useSyncAfterSave() {
+  const toast = useToast();
+  return async (opts: Parameters<typeof syncSupplierAllocations>[0]) => {
+    try { await syncSupplierAllocations(opts); } catch {
+      try { await syncSupplierAllocations(opts); } catch (e) {
+        toast(`Phiếu đã lưu, đừng nhập lại. Nhưng chưa chia được tiền vào hóa đơn: ${e instanceof Error ? e.message : String(e)} Mở phiếu đó bấm Lưu để chia lại.`, 'error');
+      }
+    }
+  };
+}
+/** Lệnh ghi báo lỗi mạng: hỏi lại kho xem phiếu đã vào chưa (mã phiếu do app đặt) để khỏi ghi trùng */
+async function alreadySaved(ids: string[]): Promise<boolean> {
+  const { count, error } = await sb.from('payments').select('id', { count: 'exact', head: true }).in('id', ids);
+  return !error && count === ids.length;
+}
 const firstIssue = (e: z.ZodError) => new Error(e.issues[0]?.message ?? 'Dữ liệu chưa hợp lệ');
 
 /** Ghi nhiều phiếu chi MỚI một lần; phiếu Trả nợ NCC thì tính lại cách chia ngay sau khi ghi */
 export function useCreatePayments() {
   const done = useRefresh();
+  const sync = useSyncAfterSave();
   return useMutation({
     mutationFn: async (inputs: PaymentInput[]) => {
       const list = inputs.map((i) => { const r = paymentInputSchema.safeParse(i); if (!r.success) throw firstIssue(r.error); return i; });
       const rows = list.map((v) => ({ id: crypto.randomUUID(), ...toRow(v), attachment_paths: v.attachmentPaths ?? [] }));
       const { error } = await sb.from('payments').insert(rows);
-      if (error) throw friendly(error);
+      if (error && (error.code || !(await alreadySaved(rows.map((r) => r.id))))) throw friendly(error);
       if (list.some((v) => v.kind === 'supplier_payment')) {
         const picks = new Map(list.flatMap((v, i) => (v.kind === 'supplier_payment' && v.mode === 'manual' ? [[rows[i]!.id, v.picks] as [string, string[]]] : [])));
-        await syncSupplierAllocations({ picks });
+        await sync({ picks });
       }
       return rows.map((r) => r.id);
     },
@@ -233,6 +254,7 @@ export function useCreatePayments() {
 
 export function useUpdatePayment() {
   const done = useRefresh();
+  const sync = useSyncAfterSave();
   return useMutation({
     mutationFn: async (v: PaymentInput & { id: string }) => {
       const r = paymentInputSchema.safeParse(v);
@@ -240,7 +262,7 @@ export function useUpdatePayment() {
       const { data, error } = await sb.from('payments').update(toRow(v)).eq('id', v.id).select('id');
       if (error) throw friendly(error);
       if (!data?.length) throw new Error('Không sửa được: phiếu do người khác ghi (cần quyền "Sửa / xóa dòng người khác nhập") hoặc đã bị xóa.');
-      if (v.kind === 'supplier_payment') await syncSupplierAllocations({ picks: v.mode === 'manual' ? new Map([[v.id, v.picks]]) : undefined });
+      if (v.kind === 'supplier_payment') await sync({ picks: v.mode === 'manual' ? new Map([[v.id, v.picks]]) : undefined });
     },
     onSettled: done,
   });
@@ -249,13 +271,14 @@ export function useUpdatePayment() {
 /** Xóa mềm phiếu chi → Thùng Rác; phiếu Trả nợ NCC thì gỡ dòng chia và chia lại các phiếu còn lại */
 export function useDeletePayment() {
   const done = useRefresh();
+  const sync = useSyncAfterSave();
   return useMutation({
     mutationFn: async (p: Pick<Payment, 'id' | 'kind'>) => {
       // closure_id = null: phiếu sinh từ Tất toán cũ (tab đã bỏ) xóa đi vẫn hiện trong Thùng rác như phiếu thường
       const { data, error } = await sb.from('payments').update({ deleted_at: new Date().toISOString(), closure_id: null }).eq('id', p.id).select('id');
       if (error) throw friendly(error);
       if (!data?.length) throw new Error('Không xóa được: phiếu do người khác ghi (cần quyền "Sửa / xóa dòng người khác nhập").');
-      if (p.kind === 'supplier_payment') await syncSupplierAllocations({ clear: [p.id] });
+      if (p.kind === 'supplier_payment') await sync({ clear: [p.id] });
     },
     onSettled: done,
   });
