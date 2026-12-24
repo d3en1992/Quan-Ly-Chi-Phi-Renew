@@ -43,8 +43,8 @@ const CASES: { user: string; tabs: string[]; subs: Record<string, string[]>; blo
   },
   {
     user: 'e2e.gd',
-    tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'thulai', 'kehoach', 'thietbi', 'dashboard', 'banve', 'trolyai', 'caidat'],
-    subs: { '/thu-lai': ['HỢP ĐỒNG CHÍNH', 'THU TIỀN', 'QUYẾT TOÁN', 'BẢNG QUYẾT TOÁN', 'LỢI NHUẬN'], '/cai-dat': ['DANH BẠ', 'DANH MỤC', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'] },
+    tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'thulai', 'quyettoan_tab', 'kehoach', 'thietbi', 'dashboard', 'banve', 'trolyai', 'caidat'],
+    subs: { '/thu-lai': ['HỢP ĐỒNG CHÍNH', 'THU TIỀN', 'LỢI NHUẬN'], '/quyet-toan': ['BẢNG QUYẾT TOÁN', 'SỔ QUYẾT TOÁN'], '/cai-dat': ['DANH BẠ', 'DANH MỤC', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'] },
     blocked: ['/cai-dat/tai-khoan', '/cai-dat/phan-quyen'],
   },
 ];
@@ -74,7 +74,7 @@ test('Đường dẫn cũ chuyển sang tab con mới (giữ ?query)', async ({ 
   await login(page, 'e2e.admin');
   const pairs: [string, string][] = [
     ['/nhap-chi-phi', '/chi-phi/nhap'], ['/thong-ke-cp-hd', '/chi-phi/tra-cuu'], ['/chi-tra', '/thau-phu/phieu-chi'],
-    ['/cong-no', '/thau-phu/hop-dong'], ['/doanh-thu', '/thu-lai/hop-dong'], ['/quyet-toan', '/thu-lai/quyet-toan'],
+    ['/cong-no', '/thau-phu/hop-dong'], ['/doanh-thu', '/thu-lai/hop-dong'], ['/thu-lai/quyet-toan', '/quyet-toan/so'], ['/thu-lai/bang-quyet-toan', '/quyet-toan/bang'],
     ['/loi-nhuan', '/thu-lai/loi-nhuan'], ['/ti-trong', '/ke-hoach/ti-trong'], ['/danh-ba', '/cai-dat/danh-ba'],
     ['/danh-muc', '/cai-dat/danh-muc'], ['/tai-khoan', '/cai-dat/tai-khoan'], ['/xuat-du-lieu', '/cai-dat/xuat'], ['/thung-rac', '/cai-dat/thung-rac'],
   ];
@@ -91,12 +91,12 @@ test('Bấm tab con, nhớ tab con lần trước; Ctrl K tìm được tên cũ
   await login(page, 'e2e.admin');
   await page.locator('aside [data-nav="thulai"]').click();
   await expect(page).toHaveURL(/\/thu-lai\/hop-dong$/);
-  await page.getByTestId('tab-subs').getByRole('tab', { name: 'QUYẾT TOÁN', exact: true }).click();
-  await expect(page).toHaveURL(/\/thu-lai\/quyet-toan$/);
+  await page.getByTestId('tab-subs').getByRole('tab', { name: 'THU TIỀN', exact: true }).click();
+  await expect(page).toHaveURL(/\/thu-lai\/thu-tien$/);
   await page.screenshot({ path: `${SHOTS}/thu-lai-1440.png` });
   await page.locator('aside [data-nav="congtrinh"]').click();
   await page.locator('aside [data-nav="thulai"]').click();
-  await expect(page).toHaveURL(/\/thu-lai\/quyet-toan$/);
+  await expect(page).toHaveURL(/\/thu-lai\/thu-tien$/);
   // Tỉ trọng: nút "Luật tự gán" chuyển sang tab con Cấu hình rổ
   await page.goto('/ke-hoach/ti-trong');
   await page.screenshot({ path: `${SHOTS}/ke-hoach-1440.png` });
@@ -116,11 +116,11 @@ test('Bảng Phân quyền xếp theo tab, có nút cả nhóm', async ({ page }
   await page.screenshot({ path: `${SHOTS}/phan-quyen-1440.png`, fullPage: true });
 });
 
-test('Điện thoại: mục Thêm 7 tab, dải tab con cuộn trong khung', async ({ page }) => {
+test('Điện thoại: mục Thêm 8 tab, dải tab con cuộn trong khung', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'e2e.admin');
   await page.locator('[data-bottom="more"]').click();
-  await expect(page.getByTestId('phone-more').locator('[data-more]')).toHaveCount(7);
+  await expect(page.getByTestId('phone-more').locator('[data-more]')).toHaveCount(8);
   await page.screenshot({ path: `${SHOTS}/them-390.png` });
   await page.locator('[data-more="thulai"]').click();
   await expect(page).toHaveURL(/\/thu-lai\/thu-tien$/); // điện thoại mở Thu tiền trước

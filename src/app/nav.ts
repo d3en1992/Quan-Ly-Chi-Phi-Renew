@@ -56,9 +56,15 @@ export const NAV_TABS: NavItem[] = [
     subs: [
       { key: 'hdchinh', slug: 'hop-dong', label: 'Hợp đồng chính', short: 'HĐ chính', hint: 'Hợp đồng chính với khách hàng, mỗi công trình 1 hợp đồng', module: 'revenue', aka: 'doanh thu' },
       { key: 'thutien', slug: 'thu-tien', label: 'Thu tiền', hint: 'Phiếu thu và tiến độ thu theo công trình', module: 'revenue' },
-      { key: 'quyettoan', slug: 'quyet-toan', label: 'Quyết toán', hint: 'Điều chỉnh giá trị hợp đồng khi quyết toán', module: 'settlements' },
-      { key: 'bangqt', slug: 'bang-quyet-toan', label: 'Bảng quyết toán', short: 'Bảng QT', hint: 'Lập tờ quyết toán gửi khách từ chi phí, tải Excel / PDF', module: 'settlements', aka: 'phát sinh gửi khách báo giá' },
       { key: 'loinhuan', slug: 'loi-nhuan', label: 'Lợi nhuận', hint: 'Lãi / lỗ từng công trình', module: 'profit', aka: 'lãi lỗ' },
+    ],
+  },
+  {
+    // Tách khỏi Thu & Lãi ngày 24/12/2026 (anh yêu cầu)
+    key: 'quyettoan_tab', path: '/quyet-toan', icon: 'request_quote', label: 'Quyết Toán',
+    subs: [
+      { key: 'bangqt', slug: 'bang', label: 'Bảng quyết toán', short: 'Bảng QT', hint: 'Lập tờ quyết toán gửi khách, đối chiếu dự toán, tải Excel / PDF', module: 'settlements', aka: 'phát sinh gửi khách báo giá' },
+      { key: 'quyettoan', slug: 'so', label: 'Sổ quyết toán', short: 'Sổ QT', hint: 'Điều chỉnh giá trị hợp đồng khi quyết toán', module: 'settlements' },
     ],
   },
   {
@@ -148,7 +154,7 @@ export function firstVisiblePath(perms: PermissionMap): string {
 }
 
 /** Mục "Thêm" trên điện thoại: các tab không nằm ở thanh dưới */
-export const PHONE_MORE_KEYS = ['chiphi', 'thauphu', 'thulai', 'kehoach', 'thietbi', 'banve', 'caidat'];
+export const PHONE_MORE_KEYS = ['chiphi', 'thauphu', 'thulai', 'quyettoan_tab', 'kehoach', 'thietbi', 'banve', 'caidat'];
 
 /** Điện thoại: lối tắt đầu trang Tổng quan (việc hay xem nhất, không có ở thanh dưới) — trỏ thẳng tab con */
 export const PHONE_HOME_SHORTCUTS: { tab: string; sub: string; label: string; icon: string }[] = [
@@ -209,7 +215,8 @@ export const LEGACY_REDIRECTS: Record<string, string> = {
   '/chi-tra': pathOfSub('phieuchi'),
   '/cong-no': pathOfSub('hdtp'),
   '/doanh-thu': pathOfSub('hdchinh'),
-  '/quyet-toan': pathOfSub('quyettoan'),
+  '/thu-lai/quyet-toan': pathOfSub('quyettoan'), // tách tab 24/12/2026
+  '/thu-lai/bang-quyet-toan': pathOfSub('bangqt'),
   '/loi-nhuan': pathOfSub('loinhuan'),
   '/tien-do': pathOfSub('tiendo'),
   '/ti-trong': pathOfSub('titrong'),

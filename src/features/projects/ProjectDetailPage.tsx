@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { useAccess } from '@/app/auth';
+import { pathOfSub } from '@/app/nav';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
@@ -126,7 +127,7 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
   const canDoc = hasLevel(access.permissions, 'settlements', 'add') && !project.is_company_overhead;
   const actions = canEdit || canDoc ? (
     <>
-      {canDoc ? <Button onClick={() => navigate(`/thu-lai/bang-quyet-toan?moi=${project.id}`)}><Icon name="request_quote" />Lập quyết toán</Button> : null}
+      {canDoc ? <Button onClick={() => navigate(`${pathOfSub('bangqt')}?moi=${project.id}`)}><Icon name="request_quote" />Lập quyết toán</Button> : null}
       {canEdit ? <>
       <Button onClick={() => setEditing(true)}><Icon name="edit" />Sửa công trình</Button>
       <DropdownMenu>

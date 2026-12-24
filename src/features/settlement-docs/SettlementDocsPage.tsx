@@ -1,4 +1,4 @@
-// Thu & Lãi › BẢNG QUYẾT TOÁN: danh sách + lập tờ quyết toán gửi khách từ chi phí thật.
+// Quyết Toán › BẢNG QUYẾT TOÁN: danh sách + lập tờ quyết toán gửi khách từ chi phí thật.
 // ?doc=<id> mở 1 bảng · ?moi=<id công trình> mở ô lập mới (nút "Lập quyết toán" ở Chi tiết công trình).
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';

@@ -1,4 +1,4 @@
-// Thu & Lãi › Bảng quyết toán: lập từ chi phí → sửa → tự lưu → tải Excel → nhân bản → xóa → khôi phục; quyền; 2 máy cùng sửa; điện thoại.
+// Quyết Toán › Bảng quyết toán: lập từ chi phí → sửa → tự lưu → tải Excel → nhân bản → xóa → khôi phục; quyền; 2 máy cùng sửa; điện thoại.
 // Dữ liệu tự tạo (giống nhà anh Phượng: 53,5 công thợ, 31,5 công phụ), xong thì xóa.
 import { expect, test, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
@@ -108,7 +108,7 @@ test('máy tính: lập từ chi tiết công trình, sửa 2 xe → 79.000.000,
 
 test('lấy lại số từ chi phí: dòng sửa tay không tích sẵn; nhân bản, khóa, ghi sổ, xóa, khôi phục', async ({ page }) => {
   await open(page, 1440, 900);
-  await page.goto('/thu-lai/bang-quyet-toan');
+  await page.goto('/quyet-toan/bang');
   await page.getByTestId('doc-list').getByText(NAME).click();
   await page.getByTestId('doc-more').click();
   await page.getByRole('menuitem', { name: 'Lấy lại số từ chi phí' }).click();
@@ -129,7 +129,7 @@ test('lấy lại số từ chi phí: dòng sửa tay không tích sẵn; nhân 
 
   await page.getByTestId('doc-more').click();
   await page.getByRole('menuitem', { name: /Ghi vào sổ/ }).click();
-  await expect(page).toHaveURL(/quyet-toan$/);
+  await expect(page).toHaveURL(/quyet-toan\/so$/);
   await expect(page.getByLabel('Số tiền quyết toán')).toHaveValue('79.000.000');
   await expect(page.getByTestId('qt-after')).toHaveText('79.000.000');
   expect((await admin.from('settlements').select('id').eq('project_id', pid)).data).toEqual([]); // chưa tự ghi
@@ -154,7 +154,7 @@ test('in / PDF: chia tờ A4, ô ký đi cùng 2 nhóm cuối, không chữ đ�
   const [id] = await ins('settlement_docs', { company_id: COMPANY_ID, project_id: pid, kind: 'contract', doc_no: '12/2026-QTCT/NH', date: '2026-12-23', contract_value: 728_400_000, advance_amount: 700_000_000, warranty_amount: 10_000_000, total_amount: 771_300_000, lines: { up, down: [] },
     header: { company: 'CTY TNHH XD - TM - DV NGUYỄN HỮU', title: 'BẢNG QUYẾT TOÁN CÔNG TRÌNH', owner: 'A NHỰT', address: '205/15A Thoại Ngọc Hầu, P Phú Thạnh, HCM', scope: '', basis: 'Hợp đồng số …… ngày 25/07/2026', place: 'TP HCM', rounding: { mode: 'none', value: 0 } } });
   await open(page, 1440, 900);
-  await page.goto(`/thu-lai/bang-quyet-toan?doc=${id}`);
+  await page.goto(`/quyet-toan/bang?doc=${id}`);
   await page.getByRole('button', { name: 'Xem tờ gửi khách' }).click();
   const sheets = page.locator('main').getByTestId('qt-page');
   await expect(sheets).toHaveCount(2);
@@ -174,7 +174,7 @@ test('in / PDF: chia tờ A4, ô ký đi cùng 2 nhóm cuối, không chữ đ�
 test('2 máy cùng sửa: máy sau được báo, không ghi đè', async ({ page }) => {
   await open(page, 1440, 900);
   const [d] = await docs();
-  await page.goto(`/thu-lai/bang-quyet-toan?doc=${d.id}`);
+  await page.goto(`/quyet-toan/bang?doc=${d.id}`);
   await page.getByLabel('Địa chỉ').fill('Đang gõ dở');
   await admin.from('settlement_docs').update({ header: { ...d.header, address: 'Máy khác sửa' } }).eq('id', d.id);
   await expect(page.getByTestId('doc-save-state')).toHaveText('Bản này đã đổi ở máy khác', { timeout: 10_000 });
@@ -185,7 +185,7 @@ test('2 máy cùng sửa: máy sau được báo, không ghi đè', async ({ pag
 
 test('điện thoại 390: sửa dòng bằng thẻ, có hợp đồng + phát sinh', async ({ page }) => {
   await open(page, 390, 844);
-  await page.goto(`/thu-lai/bang-quyet-toan?moi=${pid}`);
+  await page.goto(`/quyet-toan/bang?moi=${pid}`);
   await page.getByRole('button', { name: 'Hợp đồng + phát sinh' }).click();
   await page.getByTestId('doc-create').click();
   await page.getByLabel('Giá trị hợp đồng').fill('100000000');
@@ -209,7 +209,7 @@ test('quyền: Kế toán không thấy tab, không đọc / không thêm đư�
   expect((await kt.from('settlement_docs').select('id')).data).toEqual([]);
   expect((await kt.from('settlement_docs').insert({ project_id: pid, kind: 'repair', date: '2026-12-23' })).error?.code).toBe('42501');
   await open(page, 1440, 900, 'e2e.kt');
-  await page.goto('/thu-lai/bang-quyet-toan');
+  await page.goto('/quyet-toan/bang');
   await expect(page.getByTestId('doc-new')).toHaveCount(0);
   await expect(page.getByText(/không có quyền/i).first()).toBeVisible();
 });

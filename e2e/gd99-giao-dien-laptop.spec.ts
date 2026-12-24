@@ -155,7 +155,7 @@ test('1536px: bảng Thống Kê CP/HĐ, Quyết Toán, Thùng Rác vừa khung 
   await page.setViewportSize({ width: 1536, height: 860 });
   await login(page, 'e2e.admin');
   const over: string[] = [];
-  for (const path of ['/thong-ke-cp-hd', '/quyet-toan', '/thung-rac']) {
+  for (const path of ['/thong-ke-cp-hd', '/quyet-toan/so', '/thung-rac']) {
     await page.goto(path);
     await page.locator('.tbl table').first().waitFor();
     await page.waitForLoadState('networkidle').catch(() => {});

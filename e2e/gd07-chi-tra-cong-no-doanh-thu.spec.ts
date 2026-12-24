@@ -101,7 +101,7 @@ for (const size of [{ name: '1440', width: 1440, height: 900 }, { name: '800', w
     await expect(page.getByText(phone ? 'Phiếu thu gần đây' : 'Sổ thu tiền')).toBeVisible();
     await shot('doanh-thu-thu-tien');
 
-    await page.goto('/quyet-toan');
+    await page.goto('/quyet-toan/so');
     await expect(page.getByText(phone ? /lần quyết toán/ : 'Lịch sử quyết toán')).toBeVisible();
     await shot('quyet-toan');
     expect(errors).toEqual([]);
@@ -274,7 +274,7 @@ test('HĐ chính + phiếu thu + quyết toán (chốt) → phiếu thu tự đ�
   await expect(page.getByRole('row', { name: new RegExp(NHUT) })).toContainText('30.000.000');
 
   // Quyết toán tăng 5 tr, chốt + phiếu thu còn lại → 105 tr, phiếu tự động 75 tr
-  await page.goto('/quyet-toan');
+  await page.goto('/quyet-toan/so');
   await page.getByLabel('Công trình', { exact: true }).first().selectOption(nhutId);
   await page.getByLabel('Ngày quyết toán').fill('2030-11-01');
   await page.getByLabel('Số tiền quyết toán').fill('5000000');
@@ -309,7 +309,7 @@ test('HĐ chính + phiếu thu + quyết toán (chốt) → phiếu thu tự đ�
   await expect(page.getByRole('row', { name: new RegExp(NHUT) })).toContainText('105.000.000');
 
   // Sửa quyết toán: bỏ tick phiếu thu → phiếu tự động bị gỡ
-  await page.goto('/quyet-toan');
+  await page.goto('/quyet-toan/so');
   await page.getByPlaceholder('Tìm…').fill(NHUT);
   await page.getByTestId('qt-history').getByRole('row', { name: new RegExp(NHUT) }).click();
   await page.getByText('Ghi nhận phiếu thu tiền còn lại (tự động)').click();

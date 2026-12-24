@@ -35,16 +35,16 @@ describe('menu theo vai trò', () => {
     });
   });
 
-  it('menu 11 tab, đúng thứ tự (Tối Ưu Bản Vẽ ngay trên Trợ lý AI)', () => {
+  it('menu 12 tab, đúng thứ tự (Tối Ưu Bản Vẽ ngay trên Trợ lý AI)', () => {
     expect(NAV_TABS.map((t) => t.label)).toEqual([
-      'Công Trình', 'Chi Phí', 'Chấm Công', 'Thầu Phụ & NCC', 'Thu & Lãi', 'Kế Hoạch', 'Thiết Bị', 'Dashboard', 'Tối Ưu Bản Vẽ', 'Trợ lý AI', 'Cài Đặt',
+      'Công Trình', 'Chi Phí', 'Chấm Công', 'Thầu Phụ & NCC', 'Thu & Lãi', 'Quyết Toán', 'Kế Hoạch', 'Thiết Bị', 'Dashboard', 'Tối Ưu Bản Vẽ', 'Trợ lý AI', 'Cài Đặt',
     ]);
   });
 
   it('tab có tab con mà không còn tab con nào được thấy thì ẩn; trang đầu là tab đầu tiên được thấy', () => {
     const perms: PermissionMap = { settlements: 'view' };
-    expect(visibleTabs(perms).map((t) => t.key)).toEqual(['thulai', 'caidat']);
-    expect(firstVisiblePath(perms)).toBe('/thu-lai/quyet-toan');
+    expect(visibleTabs(perms).map((t) => t.key)).toEqual(['quyettoan_tab', 'caidat']);
+    expect(firstVisiblePath(perms)).toBe('/quyet-toan/bang');
     expect(firstVisiblePath({})).toBe('/khong-co-quyen');
   });
 
@@ -54,7 +54,7 @@ describe('menu theo vai trò', () => {
     expect(defaultSub(all, thulai)?.key).toBe('hdchinh');
     expect(defaultSub(all, thulai, { phone: true })?.key).toBe('thutien');
     expect(defaultSub(all, thulai, { remembered: 'loinhuan', phone: true })?.key).toBe('loinhuan');
-    expect(defaultSub({ settlements: 'view' }, thulai, { remembered: 'loinhuan' })?.key).toBe('quyettoan');
+    expect(defaultSub({ revenue: 'view' }, thulai, { remembered: 'loinhuan' })?.key).toBe('hdchinh');
   });
 });
 
@@ -68,7 +68,7 @@ describe('đường dẫn', () => {
 
   it('tìm tab theo đường dẫn, kể cả chi tiết công trình và tab con', () => {
     expect(findByPath('/cong-trinh/abc')?.item.key).toBe('congtrinh');
-    expect(findByPath('/thu-lai/quyet-toan')?.sub?.key).toBe('quyettoan');
+    expect(findByPath('/quyet-toan/so')?.sub?.key).toBe('quyettoan');
     expect(findByPath('/thu-lai')?.item.key).toBe('thulai');
     expect(findByPath('/thu-lai/khong-co')).toBeUndefined();
     expect(findByPath('/dashboard')?.item.key).toBe('dashboard');
@@ -76,7 +76,7 @@ describe('đường dẫn', () => {
 
   it('mọi đường dẫn cũ đều chuyển tới một tab con có thật', () => {
     const paths = new Set(allEntries().map((e) => e.path));
-    expect(Object.keys(LEGACY_REDIRECTS).length).toBe(16); // + /chup → Trợ lý AI, /thau-phu/tat-toan → Thầu phụ
+    expect(Object.keys(LEGACY_REDIRECTS).length).toBe(17); // tách Quyết Toán; + /chup → Trợ lý AI, /thau-phu/tat-toan → Thầu phụ
     for (const to of Object.values(LEGACY_REDIRECTS)) expect(paths.has(to)).toBe(true);
   });
 });

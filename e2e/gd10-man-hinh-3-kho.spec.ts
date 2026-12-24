@@ -17,7 +17,7 @@ const ROUTES: [string, string][] = [
   ['cong-trinh', '/cong-trinh'], ['nhap-chi-phi', '/nhap-chi-phi'], ['thong-ke', '/thong-ke-cp-hd'],
   ['cham-cong', '/cham-cong'], ['chi-tra', '/chi-tra'], ['cong-no', '/cong-no'], ['ti-trong', '/ti-trong'],
   ['thiet-bi', '/thiet-bi'], ['tien-do', '/tien-do'], ['danh-ba', '/danh-ba'], ['doanh-thu', '/doanh-thu'],
-  ['loi-nhuan', '/loi-nhuan'], ['quyet-toan', '/quyet-toan'], ['dashboard', '/dashboard'], ['danh-muc', '/danh-muc'],
+  ['loi-nhuan', '/loi-nhuan'], ['quyet-toan', '/quyet-toan/so'], ['dashboard', '/dashboard'], ['danh-muc', '/danh-muc'],
   ['tai-khoan', '/tai-khoan'], ['thung-rac', '/thung-rac'],
 ];
 const PHONE_ONLY: [string, string][] = [['tong-quan', '/tong-quan'], ['them', '/them'], ['chup', '/chup']];

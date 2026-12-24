@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAccess } from '@/app/auth';
+import { pathOfSub } from '@/app/nav';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
@@ -169,7 +170,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
   const toLedger = async () => {
     if (!(await flush())) return;
     const p = new URLSearchParams({ ct: doc.project_id, tong: String(totals.total), ngay: doc.date, nd: `Theo bảng quyết toán ${doc.doc_no}`.trim(), bh: doc.warranty_amount > 0 ? '1' : '0' });
-    navigate(`/thu-lai/quyet-toan?${p.toString()}`);
+    navigate(`${pathOfSub('quyettoan')}?${p.toString()}`);
   };
   const remove = () => del.mutate(server.id, { onSuccess: () => { toast('Đã chuyển vào Thùng rác'); onClose(); }, onError: (e) => { setAsking(false); toast(e.message, 'error'); } });
 
