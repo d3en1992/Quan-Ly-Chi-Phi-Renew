@@ -1,5 +1,6 @@
 // Đọc / ghi bảng quyết toán gửi khách. Lưu có kiểm tra phiên bản (updated_at): người khác vừa sửa thì báo, không ghi đè.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSingleFlight } from '@/lib/single-flight';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { fetchLive } from '@/features/reports/api';
@@ -61,7 +62,7 @@ export function useDocCache() {
 }
 export function useCreateDoc() {
   const put = useDocCache();
-  return useMutation({ mutationFn: createDoc, onSuccess: put });
+  return useSingleFlight(useMutation({ mutationFn: createDoc, onSuccess: put }));
 }
 export function useDeleteDoc() {
   const qc = useQueryClient();

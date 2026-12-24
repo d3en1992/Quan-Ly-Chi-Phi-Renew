@@ -2,6 +2,7 @@
 // hóa đơn đã nhập (để hiện "trong ngày", cảnh báo trùng, gợi ý nội dung), lưu / sửa / xóa mềm hóa đơn.
 // Mỗi lần lưu chỉ ghi đúng các dòng của hóa đơn đó (KẾ HOẠCH mục 4E). RLS trong kho kiểm tra quyền lần nữa.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSingleFlight } from '@/lib/single-flight';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase';
@@ -186,7 +187,7 @@ async function saveExpenses(items: { id: string; is_new: boolean; row: ReturnTyp
 /** Lưu nhiều hóa đơn MỚI một lần (lưới nhập nhanh, hóa đơn chi tiết, nhập tay trên điện thoại) */
 export function useCreateExpenses() {
   const done = useRefresh();
-  return useMutation({
+  return useSingleFlight(useMutation({
     mutationFn: async (inputs: ExpenseInput[]) => {
       const list = await resolveBuyers(z.array(expenseInputSchema).parse(inputs));
       const rows = list.map((e) => ({ id: crypto.randomUUID(), is_new: true, row: toRow(e), lines: e.lines?.length ? toLines(e) : null }));
@@ -195,7 +196,7 @@ export function useCreateExpenses() {
       return rows.map((r) => r.id);
     },
     onSuccess: done,
-  });
+  }));
 }
 
 /**

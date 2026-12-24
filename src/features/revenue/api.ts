@@ -1,6 +1,7 @@
 // Đọc / ghi cho tab Doanh Thu (HĐ chính, thu tiền) và Quyết Toán. Công thức ở src/lib/calc/revenue.ts.
 // Lưu / xóa quyết toán đi qua hàm `save_settlement` / `delete_settlement` (1 giao dịch: quyết toán + phiếu thu tự động + đóng công trình).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSingleFlight } from '@/lib/single-flight';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase';
@@ -123,7 +124,7 @@ const contractInputSchema = z.object({
 
 export function useSaveContract() {
   const done = useRefresh();
-  return useMutation({
+  return useSingleFlight(useMutation({
     mutationFn: async (v: ContractInput): Promise<string> => {
       const r = contractInputSchema.safeParse(v);
       if (!r.success) throw firstIssue(r.error);
@@ -145,7 +146,7 @@ export function useSaveContract() {
       }
     },
     onSuccess: done,
-  });
+  }));
 }
 export function useDeleteContract() {
   const done = useRefresh();
@@ -161,7 +162,7 @@ const receiptInputSchema = z.object({
 
 export function useSaveReceipt() {
   const done = useRefresh();
-  return useMutation({
+  return useSingleFlight(useMutation({
     mutationFn: async (v: ReceiptInput): Promise<string> => {
       const r = receiptInputSchema.safeParse(v);
       if (!r.success) throw firstIssue(r.error);
@@ -182,7 +183,7 @@ export function useSaveReceipt() {
       return id;
     },
     onSuccess: done,
-  });
+  }));
 }
 export function useDeleteReceipt() {
   const done = useRefresh();
@@ -203,7 +204,7 @@ export type SettlementInput = {
 
 export function useSaveSettlement() {
   const done = useRefresh();
-  return useMutation({
+  return useSingleFlight(useMutation({
     mutationFn: async (v: SettlementInput) => {
       const { data, error } = await sb.rpc('save_settlement', {
         p_id: v.id, p_project_id: v.projectId, p_date: v.date, p_kind: v.kind, p_amount: v.amount, p_note: v.note, p_is_final: v.isFinal,
@@ -213,7 +214,7 @@ export function useSaveSettlement() {
       return data as string;
     },
     onSuccess: done,
-  });
+  }));
 }
 export function useDeleteSettlement() {
   const done = useRefresh();

@@ -1,6 +1,7 @@
 // Đọc / ghi cho tab Theo Dõi TB. Thêm / luân chuyển / sửa đi qua hàm trong kho (`save_equipment`, `transfer_equipment`,
 // `edit_equipment`) để quy tắc gộp dòng của app cũ (cùng Nơi + Tên + Tình trạng + Thông tin máy → cộng số lượng) chạy trong 1 giao dịch.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSingleFlight } from '@/lib/single-flight';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase';
@@ -93,7 +94,7 @@ export type NewEquipRow = { nameId: string; quantity: number; condition: EquipCo
 
 export function useSaveEquipment() {
   const refresh = useRefresh();
-  return useMutation({
+  return useSingleFlight(useMutation({
     mutationFn: async (v: { place: PlaceKey; date: string; rows: NewEquipRow[] }) => {
       if (!v.place) throw new Error('Chọn công trình hoặc kho.');
       if (!v.rows.length) throw new Error('Chưa có dòng thiết bị nào để lưu.');
@@ -105,12 +106,12 @@ export function useSaveEquipment() {
       if (error) throw friendly(error);
     },
     onSuccess: refresh,
-  });
+  }));
 }
 
 export function useTransferEquipment() {
   const refresh = useRefresh();
-  return useMutation({
+  return useSingleFlight(useMutation({
     mutationFn: async (v: { id: string; place: PlaceKey; quantity: number; condition: EquipCondition; date: string; note: string }) => {
       if (!v.place) throw new Error('Chọn nơi chuyển đến.');
       const { location, projectId } = placeToArgs(v.place);
@@ -120,7 +121,7 @@ export function useTransferEquipment() {
       if (error) throw friendly(error);
     },
     onSuccess: refresh,
-  });
+  }));
 }
 
 export function useEditEquipment() {

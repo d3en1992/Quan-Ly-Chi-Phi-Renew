@@ -1,6 +1,7 @@
 // Đọc / ghi cho tab Chấm Công: tuần chấm công, dòng công nhân, sổ Tạm ứng lương, danh sách công nhân + công trình.
 // Lưu tuần = 1 lời gọi hàm `save_timesheet_week` (1 giao dịch, RLS vẫn kiểm tra). Công thức ở src/lib/calc/payroll.ts.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSingleFlight } from '@/lib/single-flight';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase';
@@ -93,14 +94,14 @@ export type SaveLine = {
 
 export function useSaveWeek() {
   const done = useRefresh();
-  return useMutation({
+  return useSingleFlight(useMutation({
     mutationFn: async (v: { projectId: string; weekStart: string; lines: SaveLine[] }) => {
       const { data, error } = await sb.rpc('save_timesheet_week', { p_project_id: v.projectId, p_week_start: v.weekStart, p_lines: v.lines });
       if (error) throw friendly(error);
       return data as string;
     },
     onSuccess: done,
-  });
+  }));
 }
 
 /** Gắn ảnh phiếu chấm công (đã tải lên kho `receipts`) vào tuần vừa lưu */
@@ -161,7 +162,7 @@ const toAdvanceRow = (a: AdvanceInput) => ({
 
 export function useSaveAdvance() {
   const done = useRefresh();
-  return useMutation({
+  return useSingleFlight(useMutation({
     mutationFn: async ({ id, input }: { id: string | null; input: AdvanceInput }) => {
       const a = advanceInputSchema.parse(input);
       if (id) {
@@ -174,7 +175,7 @@ export function useSaveAdvance() {
       if (error) throw friendly(error);
     },
     onSuccess: done,
-  });
+  }));
 }
 
 /** Xóa mềm → Thùng Rác */

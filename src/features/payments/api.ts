@@ -1,6 +1,7 @@
 // Đọc / ghi cho 2 tab Chi Trả TP/NCC và Công Nợ Phải Trả: phiếu chi, dòng chia tiền trả NCC, HĐ thầu phụ,
 // hóa đơn mua nợ (chưa tích Đã TT). Công thức ở src/lib/calc/payables.ts; file này chỉ đọc / ghi.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSingleFlight } from '@/lib/single-flight';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase';
@@ -236,7 +237,7 @@ const firstIssue = (e: z.ZodError) => new Error(e.issues[0]?.message ?? 'Dữ li
 export function useCreatePayments() {
   const done = useRefresh();
   const sync = useSyncAfterSave();
-  return useMutation({
+  return useSingleFlight(useMutation({
     mutationFn: async (inputs: PaymentInput[]) => {
       const list = inputs.map((i) => { const r = paymentInputSchema.safeParse(i); if (!r.success) throw firstIssue(r.error); return i; });
       const rows = list.map((v) => ({ id: crypto.randomUUID(), ...toRow(v), attachment_paths: v.attachmentPaths ?? [] }));
@@ -249,7 +250,7 @@ export function useCreatePayments() {
       return rows.map((r) => r.id);
     },
     onSettled: done,
-  });
+  }));
 }
 
 export function useUpdatePayment() {
@@ -311,7 +312,7 @@ export const subcontractInputSchema = z.object({
 
 export function useSaveSubcontract() {
   const done = useRefresh();
-  return useMutation({
+  return useSingleFlight(useMutation({
     mutationFn: async (v: SubcontractInput): Promise<string> => {
       const r = subcontractInputSchema.safeParse(v);
       if (!r.success) throw firstIssue(r.error);
@@ -331,7 +332,7 @@ export function useSaveSubcontract() {
       return id;
     },
     onSuccess: done,
-  });
+  }));
 }
 
 export function useDeleteSubcontract() {
