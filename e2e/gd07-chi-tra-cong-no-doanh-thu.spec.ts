@@ -188,10 +188,11 @@ test('HĐ thầu phụ: thêm, trả nhanh, Chi Trả hiện "còn phải trả"
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page, 'e2e.gd');
   await page.goto('/cong-no');
+  await page.getByTestId('hdtp-add').click();
   await page.getByLabel('Ngày hợp đồng').fill('2030-10-01');
   await page.getByRole('combobox', { name: 'Thầu phụ' }).fill(TP);
   await page.keyboard.press('Enter');
-  await page.getByLabel('Công trình', { exact: true }).first().selectOption(nhutId);
+  await page.getByRole('dialog').getByLabel('Công trình', { exact: true }).selectOption(nhutId);
   await page.getByLabel('Giá trị hợp đồng').fill('10000000');
   await page.getByLabel('Nội dung hợp đồng').fill('Nhân công sơn nước');
   await page.getByTestId('hdtp-save').click();
@@ -207,6 +208,13 @@ test('HĐ thầu phụ: thêm, trả nhanh, Chi Trả hiện "còn phải trả"
   await expect(page.getByText(/Đã ghi phiếu chi 4\.000\.000/)).toBeVisible();
   await expect(page.getByTestId('hdtp-debt-total')).toHaveText('6.000.000');
   await page.screenshot({ path: `${SHOTS}/hd-thau-phu-mo-dong.png`, fullPage: true });
+
+  // Nút Trả tiền ngay trên dòng: mở phiếu chi điền sẵn thầu phụ, công trình; tiền để trống cho người dùng gõ
+  await row.getByTestId('hdtp-row-pay').click();
+  await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Thầu phụ' })).toHaveValue(TP);
+  await expect(page.getByRole('dialog').getByLabel('Công trình', { exact: true })).toHaveValue(nhutId);
+  await expect(page.getByTestId('pay-debt')).toContainText('6.000.000');
+  await page.getByRole('dialog').getByRole('button', { name: 'Hủy' }).click();
 
   // Chi Trả: chọn thầu phụ + công trình → hiện còn phải trả 6.000.000
   await page.goto('/chi-tra');

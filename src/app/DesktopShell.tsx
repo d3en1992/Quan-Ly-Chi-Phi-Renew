@@ -4,6 +4,7 @@ import { AI_GRADIENT, AiBadge } from '@/components/ui/ai-badge';
 import { Icon } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useAccess } from './auth';
+import { ConnectionBadge, OfflineBanner } from './connection';
 import { CommandPalette, useGlobalSearchState } from './CommandPalette';
 import { useSearchFocus } from './search-intent';
 import { visibleTabs, type NavItem } from './nav';
@@ -115,16 +116,12 @@ export function DesktopShell({ compact }: { compact: boolean }) {
             )}
           </button>
           <div className="flex-1" />
-          {compact ? null : (
-            <span className="inline-flex items-center gap-1.5 text-[12.5px] text-good">
-              <i className="inline-block size-[7px] rounded-full bg-good" />
-              Đã lưu
-            </span>
-          )}
+          <ConnectionBadge compact={compact} />
           <YearPicker compact={compact} />
           <AccountMenu compact={compact} />
         </div>
         <main className={cn('flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto', compact ? 'px-4 pt-[18px] pb-8' : 'px-6 pt-[22px] pb-10')}>
+          <OfflineBanner />
           <ReadOnlyBanner />
           <Outlet />
         </main>

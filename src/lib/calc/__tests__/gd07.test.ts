@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { transformSnapshot } from '../../../../scripts/legacy/transform.ts';
 import {
   contractItemsTotal, paidByInvoice, reallocateSupplierPayments, remainingAfterSettlement, settlementHistory, subcontractorPairPayables,
-  sumOf, supplierPayables, supplierStatement, type AllocationRow, type CreditInvoice, type SupplierPaymentIn,
+  ledgerCheck, sumOf, supplierPayables, supplierProjectPayables, supplierStatement, type AllocationRow, type CreditInvoice, type SupplierPaymentIn,
 } from '../index';
 
 const inv = (id: string, project_id: string, date: string, amount: number, supplier_id = 'phuong'): CreditInvoice => ({ id, supplier_id, project_id, date, amount, created_at: `${date}T08:00:00Z` });
@@ -90,6 +90,26 @@ describe('công nợ thầu phụ theo cặp, hợp đồng, quyết toán', () 
     );
     expect(rows.find((r) => r.key === 'tp|a')).toMatchObject({ value: 103, paid: 50, debt: 53, contractCount: 2 });
     expect(rows.find((r) => r.key === 'tp|b')).toMatchObject({ value: 0, paid: 20, debt: -20, contractCount: 0 });
+  });
+  it('công nợ NCC tính riêng từng công trình; cộng mọi công trình + phần chưa chia = nợ chung', () => {
+    const pays = [pay('p1', '2026-10-31', 50_000_000), pay('p2', '2026-11-01', 1_000_000, { allocation_mode: 'project', project_id: 'huynh' })];
+    const rows = reallocateSupplierPayments(PHUONG, pays);
+    const one = (p: string) => supplierProjectPayables(PHUONG, pays, rows, p).find((r) => r.supplierId === 'phuong')!;
+    expect(one('nhut').creditInvoices).toBe(50_037_000);
+    expect(one('huynh').creditInvoices).toBe(30_110_000);
+    expect(one('nhut').debt + one('huynh').debt).toBe(50_037_000 + 30_110_000 - 51_000_000);
+    expect(supplierProjectPayables(PHUONG, pays, rows, 'khac')).toEqual([]);
+    // trả dư gắn công trình → nợ âm ở đúng công trình đó
+    const over = [pay('p3', '2026-11-02', 40_000_000, { allocation_mode: 'project', project_id: 'huynh' })];
+    expect(supplierProjectPayables(PHUONG, over, reallocateSupplierPayments(PHUONG, over), 'huynh')[0]!.debt).toBe(-9_890_000);
+  });
+  it('tờ quyết toán so với sổ: chưa ghi / khớp / lệch', () => {
+    const hd = [{ project_id: 'a', date: '2026-01-01', value: 100, extra_value: 0, legacy_variation: 0 }];
+    const q = (kind: 'increase' | 'replace', amount: number) => [{ id: 'q', project_id: 'a', date: '2026-03-01', kind, amount }];
+    expect(ledgerCheck(130, hd, [])).toEqual({ status: 'none', ledger: 0, diff: 0 });
+    expect(ledgerCheck(130, hd, q('replace', 130))).toEqual({ status: 'match', ledger: 130, diff: 0 });
+    expect(ledgerCheck(130, hd, q('increase', 30)).status).toBe('match');
+    expect(ledgerCheck(130, hd, q('increase', 10))).toEqual({ status: 'diff', ledger: 110, diff: 20 });
   });
   it('hạng mục hợp đồng: Σ khối lượng × đơn giá', () => {
     expect(contractItemsTotal([{ sl: 412, donGia: 4_200_000 }, { sl: 412, donGia: 3_423_000 }])).toBe(3_140_676_000);

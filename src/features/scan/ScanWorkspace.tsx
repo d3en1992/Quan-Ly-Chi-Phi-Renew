@@ -49,7 +49,7 @@ const GUIDE: { kind: Exclude<ScanRequestKind, 'auto' | 'id_card'>; icon: string;
 function AiGuide({ allowed, onPick }: { allowed: Record<ScanRequestKind, boolean>; onPick: (k: ScanRequestKind, text: string) => void }) {
   const items = GUIDE.filter((g) => allowed[g.kind]);
   return (
-    <Card className="p-4" data-testid="ai-guide">
+    <Card className="p-4">
       <h3 className="m-0 mb-3 text-sm font-bold">AI làm được gì</h3>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         {items.map((g) => (
@@ -195,7 +195,7 @@ export function ScanWorkspace({ defaultKind = 'auto', lockKind = false, compact 
               busy={busy || preparing} busyLabel={busyLabel} onRead={() => void read()} lockKind={lockKind}
             />
           </Card>
-          {guide ? <AiGuide allowed={allowedKinds} onPick={(k, t) => { setKind(k); setNote(t); }} /> : null}
+          {guide ? <div data-testid="ai-guide" className="min-w-0 max-lg:order-first"><AiGuide allowed={allowedKinds} onPick={(k, t) => { setKind(k); setNote(t); }} /></div> : null}
         </div>
       ) : r!.kind === 'invoice' ? (
         allowedKinds.invoice ? needLists(<ScanInvoice scan={r!.invoice} image={result.image} lists={lists!} compact={compact} remember={remember} onDone={done} onRetake={reset} />) : noAccess('hóa đơn')

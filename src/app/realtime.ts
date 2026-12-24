@@ -8,6 +8,7 @@ import { useEffect } from 'react';
 import { useQueryClient, type Query } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { ACCESS_QUERY_KEY, useAuth } from './auth';
+import { setServerLink } from './connection';
 
 /** Chờ thêm chừng này sau thay đổi cuối cùng rồi mới tải lại (gom các thay đổi của một lần lưu) */
 export const REALTIME_DEBOUNCE_MS = 700;
@@ -23,6 +24,8 @@ export function useRealtimeRefresh() {
 
   useEffect(() => {
     if (!userId) return;
+    let closing = false; // tự đóng kênh (đăng xuất, đổi người) thì không báo rớt mạng
+    setServerLink('connecting');
     let timer: ReturnType<typeof setTimeout> | undefined;
     let connectedOnce = false;
     const refresh = () => void qc.invalidateQueries({ predicate: shouldRefresh });
@@ -41,11 +44,14 @@ export function useRealtimeRefresh() {
       })
       .subscribe((status) => {
         // Mất kết nối rồi nối lại: có thể đã lỡ tin trong lúc mất → tải lại một lần cho chắc (lần nối đầu thì không cần)
+        if (closing) return;
+        setServerLink(status === 'SUBSCRIBED' ? 'on' : 'off');
         if (status !== 'SUBSCRIBED') return;
         if (connectedOnce) refresh();
         connectedOnce = true;
       });
     return () => {
+      closing = true;
       clearTimeout(timer);
       clearTimeout(docTimer);
       void supabase.removeChannel(channel);

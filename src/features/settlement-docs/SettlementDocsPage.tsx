@@ -6,12 +6,12 @@ import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { useYears } from '@/app/year';
 import { Button, Icon } from '@/components/ui/button';
-import { MobileCard, MobileRow, SearchBox, Segmented } from '@/components/ui/data';
+import { MobileCard, MobileRow, SearchBox, Segmented, signedMoney } from '@/components/ui/data';
 import { Field, MoneyInput, Select } from '@/components/ui/input';
 import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
-import { buildRepairLines, docAdvance, docTotals, DOC_DEFAULTS, docItem, inYearLoose, mainContractTotal, toYearFilter, type DocKind, type DocNames } from '@/lib/calc';
+import { buildRepairLines, docAdvance, docTotals, DOC_DEFAULTS, docItem, inYearLoose, ledgerCheck, mainContractTotal, toYearFilter, type DocKind, type DocNames, type LedgerCheck } from '@/lib/calc';
 import { formatDate, formatMoney } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
 import { useCustomersLite, useProjectsFull, type CustomerLite, type ProjectFull } from '@/features/projects/api';
@@ -97,9 +97,15 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
   const submit = () => create.mutate(draft(), { onSuccess: (r) => { setAdding(false); open(r.id); }, onError: (e) => toast(`Chưa lập được: ${e.message}`, 'error') });
 
   const rows = useMemo(() => docs.filter((d) => inYearLoose(d.date, toYearFilter(years)) && matchesSearch(q, report.projectById.get(d.project_id)?.name, d.doc_no, d.header.owner))
-    .map((d) => ({ d, t: docTotals(moneyOf(d)) })).sort((a, b) => b.d.date.localeCompare(a.d.date) || b.d.updated_at.localeCompare(a.d.updated_at)), [docs, years, q, report]);
+    .map((d) => {
+      const t = docTotals(moneyOf(d)), mine = (r: { project_id: string }) => r.project_id === d.project_id;
+      return { d, t, check: ledgerCheck(t.total, rev.contracts.filter(mine), rev.settlements.filter(mine)) };
+    }).sort((a, b) => b.d.date.localeCompare(a.d.date) || b.d.updated_at.localeCompare(a.d.updated_at)), [docs, years, q, report, rev]);
   const name = (d: SettlementDoc) => report.projectById.get(d.project_id)?.name ?? '—';
   const pill = (d: SettlementDoc) => (d.status === 'sent' ? <Pill tone="good">Đã gửi</Pill> : <Pill>Nháp</Pill>);
+  /** Tờ gửi khách có khớp Sổ quyết toán (số vào Doanh thu, Còn phải thu) không */
+  const ledgerPill = (c: LedgerCheck) => (c.status === 'match' ? <Pill tone="good">Khớp sổ</Pill> : c.status === 'none' ? <Pill>Chưa ghi sổ</Pill>
+    : <span title={`Sổ quyết toán đang ghi ${formatMoney(c.ledger)}`}><Pill tone="warn">Lệch {signedMoney(c.diff)}</Pill></span>);
   const total = draftTotal(built, advance);
   return (
     <>
@@ -110,11 +116,11 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
           <SearchBox value={q} onChange={setQ} />
           {rows.length === 0 ? <Card><EmptyState icon="request_quote" title="Chưa có bảng quyết toán trong kỳ này" /></Card> : (
             <div className="grid gap-2">
-              {rows.map(({ d, t }) => (
+              {rows.map(({ d, t, check }) => (
                 <MobileCard key={d.id} onClick={() => open(d.id)}>
                   <MobileRow><b className="truncate">{name(d)}</b>{pill(d)}</MobileRow>
                   <MobileRow meta><span>{formatDate(d.date)} · {d.doc_no}</span><b className="num text-fg">{formatMoney(t.total)}</b></MobileRow>
-                  <MobileRow meta><span>{KIND_NAME[d.kind]}</span><span className="num">còn lại {formatMoney(t.remaining)}</span></MobileRow>
+                  <MobileRow meta><span className="flex items-center gap-1.5">{KIND_NAME[d.kind]} {ledgerPill(check)}</span><span className="num">còn lại {formatMoney(t.remaining)}</span></MobileRow>
                 </MobileCard>
               ))}
             </div>
@@ -126,12 +132,12 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
           {rows.length === 0 ? <EmptyState icon="request_quote" title="Chưa có bảng quyết toán trong kỳ này">Bấm “Lập quyết toán”, chọn công trình là app tự điền công, vật tư, thầu phụ và tiền ứng.</EmptyState> : (
             <div className="tbl">
               <table data-testid="doc-list">
-                <thead><tr><th>Ngày</th><th>Số</th><th>Công trình</th><th>Kiểu</th><th className="!text-right">Tổng giá trị</th><th className="!text-right">Đã ứng</th><th className="!text-right">Còn lại</th><th /></tr></thead>
+                <thead><tr><th>Ngày</th><th>Số</th><th>Công trình</th><th>Kiểu</th><th className="!text-right">Tổng giá trị</th><th className="!text-right">Đã ứng</th><th className="!text-right">Còn lại</th><th>Sổ quyết toán</th><th /></tr></thead>
                 <tbody>
-                  {rows.map(({ d, t }) => (
+                  {rows.map(({ d, t, check }) => (
                     <tr key={d.id} className="cursor-pointer" tabIndex={0} onClick={() => open(d.id)} onKeyDown={(e) => { if (e.key === 'Enter') open(d.id); }}>
                       <td className="num">{formatDate(d.date)}</td><td>{d.doc_no}</td><td className="wrap"><b>{name(d)}</b></td><td>{KIND_NAME[d.kind]}</td>
-                      <td className="num text-right"><b>{formatMoney(t.total)}</b></td><td className="num text-right">{formatMoney(d.advance_amount)}</td><td className="num text-right">{formatMoney(t.remaining)}</td><td>{pill(d)}</td>
+                      <td className="num text-right"><b>{formatMoney(t.total)}</b></td><td className="num text-right">{formatMoney(d.advance_amount)}</td><td className="num text-right">{formatMoney(t.remaining)}</td><td data-testid="doc-ledger">{ledgerPill(check)}</td><td>{pill(d)}</td>
                     </tr>
                   ))}
                 </tbody>

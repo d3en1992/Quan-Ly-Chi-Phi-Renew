@@ -11,11 +11,11 @@ import { Combo } from '@/components/ui/combo';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { FilterBar, FilterSelect, HBar, KpiStrip, MiniList, MobileCard, MobileRow, SearchBox } from '@/components/ui/data';
 import { Field, Input, MoneyInput, Select } from '@/components/ui/input';
-import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, Pill } from '@/components/ui/misc';
+import { Card, EmptyState, ErrorState, LoadingState, Note, Pill } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import {
-  allocatedByPayment, contractItemsTotal, inYearLoose, percentOf, subcontractTotal, sumOf, supplierStatement, toYearFilter,
+  allocatedByPayment, contractItemsTotal, inYearLoose, percentOf, subcontractTotal, sumOf, supplierProjectPayables, supplierStatement, toYearFilter,
   type ContractItem, type YearFilter,
 } from '@/lib/calc';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -63,7 +63,7 @@ function ContractForm({ ctx, draft, setDraft, onDone }: { ctx: Ctx; draft: Contr
   };
   return (
     <>
-      <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
         <Field label="Ngày"><Input type="date" aria-label="Ngày hợp đồng" value={draft.date} onChange={(e) => set('date', e.target.value)} /></Field>
         <Field label="Thầu phụ *">
           <Combo aria-label="Thầu phụ" placeholder="Chọn / gõ tên thầu phụ…" value={draft.sub} onChange={(v) => set('sub', v)} items={subs} groupLabel="Thầu phụ"
@@ -78,7 +78,7 @@ function ContractForm({ ctx, draft, setDraft, onDone }: { ctx: Ctx; draft: Contr
         <Field label="Giá trị hợp đồng"><MoneyInput aria-label="Giá trị hợp đồng" value={draft.value} onChange={(v) => set('value', v)} /></Field>
         <Field label="Phát sinh"><MoneyInput aria-label="Phát sinh" value={draft.variation} onChange={(v) => set('variation', v)} /></Field>
         <Field label="Nội dung" className="sm:col-span-2"><Input aria-label="Nội dung hợp đồng" value={draft.description} onChange={(e) => set('description', e.target.value)} placeholder="Nhân công sơn nước…" /></Field>
-        <div className="sm:col-span-2 lg:col-span-4">
+        <div className="sm:col-span-2">
           <ItemsEditor items={draft.items} onChange={(v) => set('items', v)} />
           {draft.items.length ? <Button size="sm" className="mt-1.5" onClick={() => set('value', contractItemsTotal(draft.items))}>Lấy tổng hạng mục làm Giá trị hợp đồng</Button> : null}
         </div>
@@ -163,7 +163,7 @@ function ContractDetail({ ctx, h, debt, onEdit }: { ctx: Ctx; h: Subcontract; de
   );
 }
 
-function ContractsTab({ ctx }: { ctx: Ctx }) {
+function ContractsTab({ ctx, onPay }: { ctx: Ctx; onPay: (h: Subcontract) => void }) {
   const { data, calc, years, phone, canAdd } = ctx;
   const [project, setProject] = useState('');
   const [status, setStatus] = useState('debt');
@@ -180,24 +180,22 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
   const edit = (h: Subcontract) => {
     setDraft({ id: h.id, date: h.date ?? todayIso(), sub: data.subcontractorName(h.subcontractor_id), project: h.project_id, value: h.value, variation: h.legacy_variation, description: h.description ?? '', items: h.items });
     setFormOpen(true);
-    if (!phone) window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  // Thêm mới: lỡ đóng bảng trượt thì chữ đang gõ vẫn còn, bấm Thêm mở lại đúng chỗ. Lưu xong mới xóa trắng.
+  const add = () => { if (draft.id) setDraft(blankContract()); setFormOpen(true); };
+  const addBtn = canAdd ? <Button variant="primary" size={phone ? 'lg' : undefined} data-testid="hdtp-add" onClick={add}><Icon name="add" />Thêm hợp đồng thầu phụ</Button> : null;
+  const payBtn = (h: Subcontract, debt: number) => (ctx.canPay && debt > 0 ? <Button size="sm" data-testid="hdtp-row-pay" onClick={(e) => { e.stopPropagation(); onPay(h); }}>Trả tiền</Button> : null);
   const done = () => { setDraft(blankContract()); setFormOpen(false); };
   const debtCell = (debt: number) => (debt > 0 ? <b className="num text-bad">{formatMoney(debt)}</b> : debt < 0 ? <Pill tone="warn">Trả dư {formatMoney(-debt)}</Pill> : <Pill tone="good">Đã trả đủ</Pill>);
 
   return (
     <>
-      {canAdd && !phone ? (
-        <Card>
-          <CardHeader title={draft.id ? 'Sửa hợp đồng thầu phụ' : 'Thêm hợp đồng thầu phụ'} />
-          <ContractForm ctx={ctx} draft={draft} setDraft={setDraft} onDone={done} />
-        </Card>
-      ) : null}
-      {canAdd && phone ? <Button variant="primary" size="lg" onClick={() => { setDraft(blankContract()); setFormOpen(true); }}><Icon name="add" />Thêm hợp đồng thầu phụ</Button> : null}
+      {phone ? addBtn : null}
       <FilterBar>
         <FilterSelect label="Công trình" value={project} onChange={setProject} options={projectFilterOptions(data, years, project)} />
         <FilterSelect label="Trạng thái" value={status} onChange={setStatus} options={[{ value: 'debt', label: 'Còn nợ' }, { value: 'done', label: 'Đã trả đủ' }]} />
         <SearchBox value={q} onChange={setQ} placeholder="Tìm thầu phụ…" />
+        {phone ? null : <><div className="flex-1" />{addBtn}</>}
       </FilterBar>
       <KpiStrip items={[
         { label: 'Tổng giá trị hợp đồng', value: formatMoney(T.total), sub: `${rows.length} hợp đồng` },
@@ -213,31 +211,32 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
                   <MobileRow><b className="truncate">{data.subcontractorName(h.subcontractor_id)}</b>{debtCell(c.debt)}</MobileRow>
                   <MobileRow meta><span className="truncate">{data.projectName(h.project_id)} · {h.description}</span></MobileRow>
                   <HBar percent={pct(c.paid, c.total)} tone={c.debt <= 0 ? 'good' : 'accent'} />
-                  <MobileRow meta><span>Đã trả {formatMoney(c.paid)} / {formatMoney(c.total)}</span><span>{open === h.id ? 'Thu gọn' : 'Trả thêm'}</span></MobileRow>
+                  <MobileRow meta><span>Đã trả {formatMoney(c.paid)} / {formatMoney(c.total)}</span>{payBtn(h, c.debt) ?? <span>{open === h.id ? 'Thu gọn' : 'Xem lịch sử'}</span>}</MobileRow>
                 </MobileCard>
                 {open === h.id ? <ContractDetail ctx={ctx} h={h} debt={c.debt} onEdit={() => edit(h)} /> : null}
               </Fragment>
             ))}
           </div>
         ) : (
-          <div className="tbl">
+          <div className="tbl tbl-tight">
             <table data-testid="hdtp-table">
-              <thead><tr><th style={{ width: 36 }} /><th>Ngày</th><th>Thầu phụ</th><th>Công trình</th><th>Nội dung</th><th className="!text-right">Giá trị hợp đồng</th><th className="!text-right">Đã trả</th><th style={{ width: 130 }}>Tỉ lệ trả</th><th className="!text-right">Còn phải trả</th></tr></thead>
+              <thead><tr><th style={{ width: 36 }} /><th className="max-lg:hidden">Ngày</th><th>Thầu phụ</th><th>Công trình</th><th className="max-[1399px]:hidden">Nội dung</th><th className="!text-right">Giá trị HĐ</th><th className="!text-right">Đã trả</th><th className="max-xl:hidden" style={{ width: 110 }}>Tỉ lệ trả</th><th className="!text-right">Còn phải trả</th>{ctx.canPay ? <th className="sticky right-0" /> : null}</tr></thead>
               <tbody>
                 {rows.map(({ h, c }) => (
                   <Fragment key={h.id}>
                     <tr className="cursor-pointer" tabIndex={0} aria-expanded={open === h.id} onClick={() => setOpen(open === h.id ? null : h.id)} onKeyDown={(e) => { if (e.key === 'Enter') setOpen(open === h.id ? null : h.id); }}>
                       <td><Icon name={open === h.id ? 'expand_more' : 'chevron_right'} className="text-faint" /></td>
-                      <td className="num whitespace-nowrap">{formatDate(h.date)}</td>
-                      <td className="whitespace-nowrap"><b className="font-semibold">{data.subcontractorName(h.subcontractor_id)}</b></td>
-                      <td className="max-w-[240px] truncate">{data.projectName(h.project_id)}</td>
-                      <td className="max-w-[220px] truncate text-muted" title={h.description ?? ''}>{h.description}</td>
+                      <td className="num whitespace-nowrap max-lg:hidden">{formatDate(h.date)}</td>
+                      <td className="whitespace-nowrap"><b className="font-semibold">{data.subcontractorName(h.subcontractor_id)}</b><small className="num block text-muted lg:hidden">{formatDate(h.date)}</small></td>
+                      <td className="max-w-[120px] truncate lg:max-w-[190px]" title={data.projectName(h.project_id)}>{data.projectName(h.project_id)}</td>
+                      <td className="max-w-[160px] truncate text-muted max-[1399px]:hidden" title={h.description ?? ''}>{h.description}</td>
                       <td className="num text-right">{formatMoney(c.total)}</td>
                       <td className="num text-right">{c.paid ? formatMoney(c.paid) : <Dash />}</td>
-                      <td><Ratio paid={c.paid} total={c.total} /></td>
+                      <td className="max-xl:hidden"><Ratio paid={c.paid} total={c.total} /></td>
                       <td className="text-right whitespace-nowrap">{debtCell(c.debt)}</td>
+                      {ctx.canPay ? <td className="sticky right-0 bg-surface text-right">{payBtn(h, c.debt)}</td> : null}
                     </tr>
-                    {open === h.id ? <tr><td colSpan={9} className="!p-0"><ContractDetail ctx={ctx} h={h} debt={c.debt} onEdit={() => edit(h)} /></td></tr> : null}
+                    {open === h.id ? <tr><td colSpan={10} className="!p-0"><ContractDetail ctx={ctx} h={h} debt={c.debt} onEdit={() => edit(h)} /></td></tr> : null}
                   </Fragment>
                 ))}
               </tbody>
@@ -245,11 +244,9 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
           </div>
         )}
       </Card>
-      {phone ? (
-        <Sheet wide open={formOpen} onOpenChange={(o) => { if (!o) done(); }} title={draft.id ? 'Sửa hợp đồng thầu phụ' : 'Thêm hợp đồng thầu phụ'}>
-          <div className="-m-4"><ContractForm ctx={ctx} draft={draft} setDraft={setDraft} onDone={done} /></div>
-        </Sheet>
-      ) : null}
+      <Sheet wide open={formOpen} onOpenChange={(o) => { if (!o) { if (draft.id) done(); else setFormOpen(false); } }} title={draft.id ? 'Sửa hợp đồng thầu phụ' : 'Thêm hợp đồng thầu phụ'}>
+        <div className="-m-4"><ContractForm ctx={ctx} draft={draft} setDraft={setDraft} onDone={done} /></div>
+      </Sheet>
     </>
   );
 }
@@ -350,10 +347,11 @@ function SuppliersTab({ ctx, onPay }: { ctx: Ctx; onPay: (supplierName: string) 
   const [status, setStatus] = useState('debt');
   const [q, setQ] = useState('');
   const [statement, setStatement] = useState<string | null>(null);
-  const rows = useMemo(() => [...calc.supplier.values()].map((s) => {
-    const inv = data.credits.filter((c) => c.supplier_id === s.supplierId);
+  // Đang lọc 1 công trình → mua nợ, đã trả, còn nợ chỉ tính phần của công trình đó (trước 25/12/2026 vẫn hiện số mọi công trình)
+  const rows = useMemo(() => (project ? supplierProjectPayables(data.credits, data.payments, data.allocations, project) : [...calc.supplier.values()]).map((s) => {
+    const inv = data.credits.filter((c) => c.supplier_id === s.supplierId && (!project || c.project_id === project));
     return { ...s, name: data.supplierName(s.supplierId), count: inv.length, projectIds: [...new Set(inv.map((c) => c.project_id))] };
-  }).filter((r) => (!project || r.projectIds.includes(project)) && (!status || (status === 'debt' ? r.debt > 0 : r.debt <= 0)) && matchesSearch(q, r.name))
+  }).filter((r) => (!status || (status === 'debt' ? r.debt > 0 : r.debt <= 0)) && matchesSearch(q, r.name))
     .sort((a, b) => b.debt - a.debt || a.name.localeCompare(b.name, 'vi')), [calc, data, project, status, q]);
   const T = { buy: sumOf(rows, (r) => r.creditInvoices), paid: sumOf(rows, (r) => r.paid), debt: sumOf(rows, (r) => r.debt), count: sumOf(rows, (r) => r.count) };
   const where = (ids: string[]) => (ids.length === 0 ? '—' : ids.length === 1 ? data.projectName(ids[0]) : `${ids.length} công trình`);
@@ -407,6 +405,7 @@ function SuppliersTab({ ctx, onPay }: { ctx: Ctx; onPay: (supplierName: string) 
           </div>
         )}
       </Card>
+      {project ? <Note icon="filter_alt"><span data-testid="ncc-project-note">Đang tính riêng <b>{data.projectName(project)}</b>: hóa đơn mua nợ của công trình này và phần tiền đã chia vào đó. Bấm Đối chiếu để xem toàn bộ nợ của NCC.</span></Note> : null}
       <Note>Chỉ tính hóa đơn <b>chưa tích “Đã TT”</b>. Số nợ là nợ cộng dồn mọi năm (như sổ của NCC), không cắt theo năm đang chọn. Nợ về 0 thì NCC tự coi là đã tất toán.</Note>
       {statement ? <StatementSheet ctx={ctx} supplierId={statement} onClose={() => setStatement(null)} onPay={() => { const n = data.supplierName(statement); setStatement(null); onPay(n); }} /> : null}
     </>
@@ -431,8 +430,8 @@ export function PayablesPage({ tab }: { tab: PayablesTab }) {
   };
   return (
     <>
-      {tab === 'contracts' ? <ContractsTab ctx={ctx} /> : <SuppliersTab ctx={ctx} onPay={(name) => setPay(blankPayDraft({ kind: 'supplier_payment', party: name }))} />}
-      {pay ? <PaymentSheet draft={pay} setDraft={setPay} data={data} calc={calc} nccOnly onClose={() => setPay(null)} /> : null}
+      {tab === 'contracts' ? <ContractsTab ctx={ctx} onPay={(h) => setPay(blankPayDraft({ kind: 'advance', party: data.subcontractorName(h.subcontractor_id), project: h.project_id, subcontractId: h.id }))} /> : <SuppliersTab ctx={ctx} onPay={(name) => setPay(blankPayDraft({ kind: 'supplier_payment', party: name }))} />}
+      {pay ? <PaymentSheet draft={pay} setDraft={setPay} data={data} calc={calc} nccOnly={pay.kind === 'supplier_payment'} onClose={() => setPay(null)} /> : null}
     </>
   );
 }

@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Icon } from '@/components/ui/button';
 import { AiBadge } from '@/components/ui/ai-badge';
 import { useAccess } from './auth';
+import { OfflineBanner } from './connection';
 import { CommandPalette, useGlobalSearchState } from './CommandPalette';
 import { useSearchFocus } from './search-intent';
 import { canSeeItem, findByPath, pathOfSub, PHONE_CAPTURE, PHONE_HOME, PHONE_MORE_PATH } from './nav';
@@ -67,6 +68,7 @@ export function PhoneShell() {
       {/* [&>*]:shrink-0 — khung là cột co giãn có cuộn: không có dòng này thì nút / khối cao cố định (h-12…) bị bóp
           còn bằng chiều cao chữ khi trang dài (nút "Lưu chi phí" từng bị dẹp vì vậy) */}
       <main className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto px-3.5 pt-3 pb-24 [&>*]:shrink-0">
+        <OfflineBanner />
         <ReadOnlyBanner />
         <Outlet />
       </main>

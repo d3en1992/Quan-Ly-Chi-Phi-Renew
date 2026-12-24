@@ -112,6 +112,18 @@ export function settlementHistory(contracts: readonly CalcMainContract[], settle
   });
 }
 
+export type LedgerCheck = { status: 'none' | 'match' | 'diff'; ledger: number; diff: number };
+/**
+ * So tờ quyết toán gửi khách với Sổ quyết toán của công trình (danh sách ĐÃ lọc theo công trình):
+ * chưa có dòng nào trong sổ → 'none'; giá trị HĐ sau quyết toán bằng tổng trên tờ → 'match'; khác → 'diff' (tờ − sổ).
+ */
+export function ledgerCheck(docTotal: number, contracts: readonly CalcMainContract[], settlements: readonly CalcSettlement[]): LedgerCheck {
+  if (!settlements.length) return { status: 'none', ledger: 0, diff: 0 };
+  const ledger = Math.round(settlementDeltas(contracts.reduce((s, c) => s + mainContractTotal(c), 0), settlements).finalValue);
+  const diff = Math.round(docTotal) - ledger;
+  return { status: diff === 0 ? 'match' : 'diff', ledger, diff };
+}
+
 /** Chênh lệch hai số tiền (a − b) — màn hình dùng hàm này, không tự trừ */
 export function moneyDiff(a: number, b: number): number {
   return (a || 0) - (b || 0);

@@ -53,6 +53,29 @@ export function supplierPayables(expenses: readonly CalcExpense[], payments: rea
   return [...m.values()];
 }
 
+/**
+ * Công nợ NCC tính RIÊNG một công trình: mua nợ = hóa đơn của công trình đó, đã trả = phần tiền đã chia vào công trình đó
+ * (kể cả phần trả dư gắn công trình). Phiếu trả theo cục mà chưa chia được thì không thuộc công trình nào nên không tính ở đây.
+ */
+export function supplierProjectPayables(
+  invoices: readonly CreditInvoice[], payments: readonly { id: string; supplier_id: string | null }[], allocations: readonly AllocationRow[], projectId: string,
+): SupplierPayable[] {
+  const m = new Map<string, SupplierPayable>();
+  const get = (id: string) => {
+    let r = m.get(id);
+    if (!r) { r = { supplierId: id, creditInvoices: 0, paid: 0, debt: 0 }; m.set(id, r); }
+    return r;
+  };
+  const supplierOf = new Map(payments.map((p) => [p.id, p.supplier_id]));
+  for (const i of invoices) if (i.project_id === projectId) get(i.supplier_id).creditInvoices += i.amount || 0;
+  for (const a of allocations) {
+    const sup = a.project_id === projectId ? supplierOf.get(a.payment_id) : null;
+    if (sup) get(sup).paid += a.amount || 0;
+  }
+  for (const r of m.values()) r.debt = r.creditInvoices - r.paid;
+  return [...m.values()];
+}
+
 /** Giá trị 1 HĐ thầu phụ = giá trị + phát sinh đời cũ (`_hdtpTong`) */
 export function subcontractTotal(h: Pick<CalcSubcontract, 'value' | 'legacy_variation'>): number {
   return (h.value || 0) + (h.legacy_variation || 0);

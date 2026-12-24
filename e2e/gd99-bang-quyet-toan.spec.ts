@@ -20,7 +20,7 @@ async function cleanup() {
     const { data: ws } = await admin.from('timesheet_weeks').select('id').in('project_id', ids);
     await admin.from('settlement_docs').delete().in('project_id', ids);
     await admin.from('timesheet_lines').delete().in('week_id', (ws ?? []).map((w) => w.id));
-    for (const t of ['timesheet_weeks', 'expenses', 'receipts']) await admin.from(t).delete().in('project_id', ids);
+    for (const t of ['timesheet_weeks', 'expenses', 'settlements', 'receipts']) await admin.from(t).delete().in('project_id', ids);
     await admin.from('projects').delete().in('id', ids);
   }
   await admin.from('workers').delete().like('name', 'E2E QT%');
@@ -143,6 +143,20 @@ test('lấy lại số từ chi phí: dòng sửa tay không tích sẵn; nhân 
   const row = page.getByRole('row', { name: new RegExp(NAME) }).filter({ hasText: 'Bảng quyết toán gửi khách' });
   await row.getByRole('button', { name: /Khôi phục/ }).click();
   await expect.poll(async () => (await docs()).length).toBe(2);
+
+  // Cột "Sổ quyết toán": chưa ghi → khớp → lệch
+  const ledger = page.getByTestId('doc-list').getByRole('row', { name: new RegExp(NAME) }).first().getByTestId('doc-ledger');
+  const total = Number((await docs())[0]!.total_amount);
+  await page.goto('/quyet-toan/bang');
+  await expect(ledger).toHaveText('Chưa ghi sổ');
+  const { data: st, error } = await admin.from('settlements').insert({ company_id: COMPANY_ID, project_id: pid, date: '2027-03-10', kind: 'replace', amount: total, note: 'E2E' }).select('id').single();
+  expect(error).toBeNull();
+  await page.reload();
+  await expect(page.getByTestId('doc-ledger').filter({ hasText: 'Khớp sổ' }).first()).toBeVisible();
+  await admin.from('settlements').update({ amount: total - 1_000_000 }).eq('id', st!.id);
+  await page.reload();
+  await expect(page.getByTestId('doc-ledger').filter({ hasText: 'Lệch +1.000.000' }).first()).toBeVisible();
+  await admin.from('settlements').delete().eq('id', st!.id);
 });
 
 test('in / PDF: chia tờ A4, ô ký đi cùng 2 nhóm cuối, không chữ đầu / chân trang của trình duyệt', async ({ page }) => {
