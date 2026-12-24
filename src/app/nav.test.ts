@@ -20,7 +20,7 @@ const EXPECT: Record<string, Record<string, string[]>> = {
   quanly: Object.fromEntries(Object.entries({ ...ALL_SUBS, caidat: ['danhba', 'danhmuc', 'xuat', 'thungrac'] }).filter(([k]) => k !== 'banve')),
   ketoan: {
     congtrinh: [], chiphi: ['nhap', 'tracuu'], chamcong: [], thauphu: ['hdtp', 'ncc', 'phieuchi'],
-    kehoach: ['tiendo'], trolyai: [], caidat: ['danhba', 'xuat', 'thungrac'],
+    quyettoan_tab: ['qtthauphu'], kehoach: ['tiendo'], trolyai: [], caidat: ['danhba', 'xuat', 'thungrac'],
   },
   chixem: { congtrinh: [], chiphi: ['tracuu'], kehoach: ['tiendo'], caidat: ['xuat'] },
 };

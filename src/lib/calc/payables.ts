@@ -67,6 +67,23 @@ export type SubcontractPayable = { subcontractId: string; total: number; paid: n
  */
 export function subcontractPayables(contracts: readonly CalcSubcontract[], payments: readonly CalcPayment[]): SubcontractPayable[] {
   const paid = new Map<string, number>(contracts.map((h) => [h.id, 0]));
+  for (const x of subcontractPaymentPieces(contracts, payments)) paid.set(x.subcontractId, (paid.get(x.subcontractId) ?? 0) + x.amount);
+  return contracts.map((h) => {
+    const total = subcontractTotal(h), p = paid.get(h.id) ?? 0;
+    return { subcontractId: h.id, total, paid: p, debt: total - p };
+  });
+}
+
+export type SubcontractPaymentPiece = { paymentId: string; subcontractId: string; date: string | null; amount: number };
+
+/** Từng mảnh tiền của phiếu chi rơi vào hợp đồng nào (cách chia ở trên). Phiếu không khớp hợp đồng nào thì không có mảnh. */
+export function subcontractPaymentPieces(contracts: readonly CalcSubcontract[], payments: readonly CalcPayment[]): SubcontractPaymentPiece[] {
+  const out: SubcontractPaymentPiece[] = [];
+  const paid = new Map<string, number>(contracts.map((h) => [h.id, 0]));
+  const put = (u: CalcPayment, id: string, amount: number) => {
+    paid.set(id, (paid.get(id) ?? 0) + amount);
+    out.push({ paymentId: u.id, subcontractId: id, date: u.date, amount });
+  };
   const pairKey = (subId: string | null | undefined, projectId: string | null | undefined) => `${subId ?? ''}|${projectId ?? ''}`;
   const byPair = new Map<string, CalcSubcontract[]>();
   const pairOf = new Map<string, string>();
@@ -81,7 +98,7 @@ export function subcontractPayables(contracts: readonly CalcSubcontract[], payme
     if (u.kind !== 'advance' && u.kind !== 'progress') continue;
     const k = pairKey(u.subcontractor_id, u.project_id);
     if (u.subcontract_id && paid.has(u.subcontract_id) && pairOf.get(u.subcontract_id) === k) {
-      paid.set(u.subcontract_id, (paid.get(u.subcontract_id) ?? 0) + (u.amount || 0));
+      put(u, u.subcontract_id, u.amount || 0);
       continue;
     }
     if (!u.subcontractor_id || !byPair.has(k)) continue;
@@ -94,20 +111,17 @@ export function subcontractPayables(contracts: readonly CalcSubcontract[], payme
     let i = 0;
     for (const u of sortByDateThenCreated(list)) {
       let left = u.amount || 0;
-      if (left <= 0) { const h = hs[i]!; paid.set(h.id, (paid.get(h.id) ?? 0) + left); continue; }
+      if (left <= 0) { put(u, hs[i]!.id, left); continue; }
       while (left > 0) {
         while (i < hs.length - 1 && room(hs[i]!) <= 0) i++;
         const h = hs[i]!;
         const amt = i === hs.length - 1 ? left : Math.min(left, room(h));
-        paid.set(h.id, (paid.get(h.id) ?? 0) + amt);
+        put(u, h.id, amt);
         left -= amt;
       }
     }
   }
-  return contracts.map((h) => {
-    const total = subcontractTotal(h), p = paid.get(h.id) ?? 0;
-    return { subcontractId: h.id, total, paid: p, debt: total - p };
-  });
+  return out;
 }
 
 // ───────────────────────── GĐ7 ─────────────────────────

@@ -19,6 +19,7 @@ Menu 9 tab (gộp 13/11/2026, `tai-lieu/KE-HOACH-GOP-TAB.md`). Quyền gắn v�
 | Thu & Lãi › Hợp đồng chính / Thu tiền (trước: Doanh Thu) | `/thu-lai/hop-dong`, `/thu-lai/thu-tien` | `revenue` | `revenue` |
 | Thu & Lãi › Quyết toán | `/thu-lai/quyet-toan` | `settlements` | `revenue` |
 | Thu & Lãi › Bảng quyết toán (tờ gửi khách: `settlement_docs`; khác sổ Quyết toán `settlements`) | `/thu-lai/bang-quyet-toan` | `settlements` | `settlement-docs` |
+| Quyết Toán › Thầu phụ (tờ quyết toán cuối năm cho thợ; chỉ đọc `subcontracts` + `payments`) | `/quyet-toan/thau-phu` | `payables` | `subcontractor-docs` |
 | Thu & Lãi › Lợi nhuận | `/thu-lai/loi-nhuan` | `profit` | `reports` |
 | Kế Hoạch › Tiến độ | `/ke-hoach/tien-do` | `schedule` | `schedule` |
 | Kế Hoạch › Tỉ trọng / Định mức / Cấu hình nhóm | `/ke-hoach/ti-trong`, `/ke-hoach/dinh-muc`, `/ke-hoach/cau-hinh` | `cost_allocation` | `cost-allocation` |

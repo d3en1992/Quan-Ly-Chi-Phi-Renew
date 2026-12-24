@@ -11,7 +11,10 @@ const qtyText = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits
 /** Phần dùng được của tờ A4 (297 − lề 2 × 12) trừ 3 mm dự phòng sai số */
 const PAGE_MM = 270;
 
-type Unit = { kind: PageUnit['kind']; node: ReactNode; title?: string };
+/** Cột của 1 bảng: tên + bề rộng (bỏ trống = phần còn lại) */
+export type PaperCols = readonly { head: string; width?: string }[];
+export type Unit = { kind: PageUnit['kind']; node: ReactNode; title?: string; /** Bảng của dòng này (mặc định: 7 cột công việc) */ cols?: PaperCols };
+const WORK_COLS: PaperCols = [{ head: 'STT', width: '6.5%' }, { head: 'Nội dung công việc' }, { head: 'ĐVT', width: '7.5%' }, { head: 'KL', width: '8%' }, { head: 'Đơn giá', width: '13%' }, { head: 'Thành tiền', width: '14%' }, { head: 'Ghi chú', width: '15%' }];
 
 function unitsOf(doc: CustomerDoc): Unit[] {
   const out: Unit[] = [{
@@ -63,13 +66,14 @@ function Flow({ units, from, to }: { units: Unit[]; from: number; to: number }) 
     const start = i;
     if (u.kind === 'title') i++;
     const rows: ReactNode[] = [];
+    const cols = units[start]!.cols ?? WORK_COLS;
     while (i < to && ['group', 'item', 'total'].includes(units[i]!.kind)) { rows.push(<tr key={i} data-u={i} className={units[i]!.kind === 'item' ? undefined : 'g'}>{units[i]!.node}</tr>); i++; }
     out.push(
       <section key={start} data-u={u.kind === 'title' ? start : undefined}>
         {u.kind === 'title' ? <h3>{u.title}</h3> : null}
         <table>
-          <colgroup><col style={{ width: '6.5%' }} /><col /><col style={{ width: '7.5%' }} /><col style={{ width: '8%' }} /><col style={{ width: '13%' }} /><col style={{ width: '14%' }} /><col style={{ width: '15%' }} /></colgroup>
-          <thead data-head=""><tr><th>STT</th><th>Nội dung công việc</th><th>ĐVT</th><th>KL</th><th>Đơn giá</th><th>Thành tiền</th><th>Ghi chú</th></tr></thead>
+          <colgroup>{cols.map((c) => <col key={c.head} style={c.width ? { width: c.width } : undefined} />)}</colgroup>
+          <thead data-head=""><tr>{cols.map((c) => <th key={c.head}>{c.head}</th>)}</tr></thead>
           <tbody>{rows}</tbody>
         </table>
       </section>,
@@ -80,6 +84,11 @@ function Flow({ units, from, to }: { units: Unit[]; from: number; to: number }) 
 
 export function Paper({ doc }: { doc: CustomerDoc }) {
   const units = useMemo(() => unitsOf(doc), [doc]);
+  return <PagedPaper units={units} />;
+}
+
+/** Chia các mục thành từng tờ A4 (dùng chung với bảng quyết toán thầu phụ). `units` phải giữ nguyên tham chiếu giữa các lần vẽ (useMemo). */
+export function PagedPaper({ units }: { units: Unit[] }) {
   const probe = useRef<HTMLDivElement>(null);
   const [starts, setStarts] = useState<number[]>([0]);
   useLayoutEffect(() => {
@@ -102,7 +111,8 @@ export function Paper({ doc }: { doc: CustomerDoc }) {
 }
 
 /** Bản in nằm ngoài khung app: lúc in chỉ còn tờ giấy (CSS .qt-print ở index.css) */
-export const PrintCopy = ({ doc }: { doc: CustomerDoc }) => createPortal(<div className="qt-print" aria-hidden><Paper doc={doc} /></div>, document.body);
+export const PrintArea = ({ children }: { children: ReactNode }) => createPortal(<div className="qt-print" aria-hidden>{children}</div>, document.body);
+export const PrintCopy = ({ doc }: { doc: CustomerDoc }) => <PrintArea><Paper doc={doc} /></PrintArea>;
 
 export function printDoc(fileName: string) {
   const old = document.title;

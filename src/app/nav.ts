@@ -66,6 +66,7 @@ export const NAV_TABS: NavItem[] = [
     subs: [
       { key: 'bangqt', slug: 'bang', label: 'Bảng quyết toán', short: 'Bảng QT', hint: 'Lập tờ quyết toán gửi khách, đối chiếu dự toán, tải Excel / PDF', module: 'settlements', aka: 'phát sinh gửi khách báo giá' },
       { key: 'quyettoan', slug: 'so', label: 'Sổ quyết toán', short: 'Sổ QT', hint: 'Điều chỉnh giá trị hợp đồng khi quyết toán', module: 'settlements' },
+      { key: 'qtthauphu', slug: 'thau-phu', label: 'Thầu phụ', hint: 'Bảng quyết toán cuối năm cho từng thầu phụ: tiền công, tiền ứng, còn lại; tải Excel / PDF', module: 'payables', aka: 'quyết toán thợ phụ cuối năm tiền ứng' },
     ],
   },
   {
@@ -233,11 +234,13 @@ export const LEGACY_REDIRECTS: Record<string, string> = {
 /** Bảng Phân quyền: nhóm các mục quyền theo tab (thứ tự như menu). Mục chưa nằm trong tab nào → nhóm "Khác". */
 export function moduleGroups(): { title: string; modules: ModuleKey[] }[] {
   const out: { title: string; modules: ModuleKey[] }[] = [];
+  const seen = new Set<ModuleKey>(); // 1 mục quyền dùng ở 2 tab (vd payables) thì chỉ ghi ở tab đầu
   for (const item of NAV_TABS) {
     const mods = (item.subs ? item.subs.map((s) => s.module) : [item.module]).filter(
       (m): m is ModuleKey => !!m && m !== 'trash' && m !== 'export' && m !== 'ai',
     );
-    const uniq = [...new Set(mods)];
+    const uniq = [...new Set(mods)].filter((m) => !seen.has(m));
+    uniq.forEach((m) => seen.add(m));
     if (uniq.length) out.push({ title: item.label, modules: uniq });
   }
   return out;

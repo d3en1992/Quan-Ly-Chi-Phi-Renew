@@ -165,5 +165,5 @@
   body:has(> .qt-print) > :not(.qt-print) { display: none !important; }
   .qt-print { position: static; visibility: visible; }
   .qt-print .qt-probe { display: none; }
-  .qt-page:not(:last-child) { break-after: page; }
+  .qt-page:not(:last-child), .qt-paper:not(:last-child) .qt-page:last-child { break-after: page; }
 }
