@@ -13,3 +13,4 @@ export * from './expense';
 export * from './cost-allocation';
 export * from './drawing-cost';
 export * from './settlement-doc';
+export * from './estimate';

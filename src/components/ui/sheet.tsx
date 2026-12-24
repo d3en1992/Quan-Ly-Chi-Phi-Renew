@@ -9,8 +9,8 @@ type Props = {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
-  /** Bảng rộng hơn (form có bảng dòng vật tư) */
-  wide?: boolean;
+  /** Bảng rộng hơn (form có bảng dòng vật tư); 'xl' = bảng nhiều cột (dự toán) */
+  wide?: boolean | 'xl';
 };
 
 export function Sheet({ open, onOpenChange, title, children, footer, wide }: Props) {
@@ -18,7 +18,7 @@ export function Sheet({ open, onOpenChange, title, children, footer, wide }: Pro
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/20" />
-        <Dialog.Content className={`fixed inset-y-0 right-0 z-50 flex h-dvh max-h-dvh w-full flex-col border-l border-line bg-surface shadow-[-12px_0_32px_rgba(0,0,0,.12)] ${wide ? 'sm:w-[min(680px,100vw)]' : 'sm:w-[400px]'}`}>
+        <Dialog.Content className={`fixed inset-y-0 right-0 z-50 flex h-dvh max-h-dvh w-full flex-col border-l border-line bg-surface shadow-[-12px_0_32px_rgba(0,0,0,.12)] ${wide === 'xl' ? 'sm:w-[min(1080px,100vw)]' : wide ? 'sm:w-[min(680px,100vw)]' : 'sm:w-[400px]'}`}>
           <header className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-3.5">
             <Dialog.Title className="m-0 flex-1 text-[15px] font-bold">{title}</Dialog.Title>
             <Dialog.Close asChild>

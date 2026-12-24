@@ -1,6 +1,7 @@
 // Hàm thuần của bảng quyết toán: bản nháp mới, bản gửi khách (đã bỏ số nội bộ), số chứng từ, gợi ý đơn giá.
 import type { ReportData } from '@/features/reports/api';
 import { customerTable, docTotals, projectOverheadLifetime, type CustomerTable, type DocLine, type DocMoney, type DocKind } from '@/lib/calc';
+import { formatDate } from '@/lib/format';
 import { moneyWords } from '@/lib/money-words';
 import { PRICE_SEEDS, type PriceHint } from './price-seeds';
 import type { DocDraft, SettlementDoc } from './schema';
@@ -25,6 +26,8 @@ export function docNoFor(projectKind: string | null | undefined, date: string): 
 export function withDocDate<T extends Pick<SettlementDoc, 'doc_no' | 'date'>>(d: T, projectKind: string | null | undefined, date: string): T {
   return { ...d, date, doc_no: d.doc_no === docNoFor(projectKind, d.date) ? docNoFor(projectKind, date) : d.doc_no };
 }
+/** "Hợp đồng số 03 - XDHT ngày 08/03/2025"; chưa có số thì để chấm cho người dùng điền */
+export const contractBasis = (c: { contract_no: string | null; date: string | null }): string => `Hợp đồng số ${c.contract_no?.trim() || '……'} ngày ${formatDate(c.date)}`;
 /** Chi phí chung đưa vào phí quản lý: chỉ công trình SC / SN; CT → null (phí theo quy mô) */
 export const docOverhead = (data: ReportData, projectId: string): number | null =>
   data.projectById.get(projectId)?.kind === 'new_build' ? null : projectOverheadLifetime(data, projectId, data.loadedAt);

@@ -70,6 +70,8 @@ const DEFS: Def[] = [
     describe: (r, c) => ({ content: [dm(r.date), s(r.note)].filter(Boolean).join(' · ') || 'Phiếu thu', project: c.project(r.project_id), amount: n(r.amount) }) },
   { table: 'main_contracts', tab: 'main_contract', type: 'HĐ chính', modules: ['revenue'], cols: 'project_id,date,value,extra_value,legacy_variation,description',
     describe: (r, c) => ({ content: [dm(r.date), s(r.description)].filter(Boolean).join(' · ') || 'Hợp đồng chính', project: c.project(r.project_id), amount: n(r.value) + n(r.extra_value) + n(r.legacy_variation) }) },
+  { table: 'estimates', tab: 'main_contract', type: 'Dự toán', modules: ['revenue'], cols: 'project_id,date,total_amount,source_file',
+    describe: (r, c) => ({ content: s(r.source_file) || 'Dự toán', project: c.project(r.project_id), amount: n(r.total_amount) }) },
   { table: 'subcontracts', tab: 'subcontract', type: 'HĐ thầu phụ', modules: ['payables'], cols: 'project_id,subcontractor_id,date,value,legacy_variation,description',
     describe: (r, c) => ({ content: [dm(r.date), c.subcontractor(r.subcontractor_id), s(r.description)].filter(Boolean).join(' · '), project: c.project(r.project_id), amount: n(r.value) + n(r.legacy_variation) }) },
   { table: 'settlements', tab: 'settlement', type: (r) => `Quyết toán · ${SETTLE_KIND[s(r.kind)] ?? ''}`, modules: ['settlements'], cols: 'project_id,date,kind,amount,note',

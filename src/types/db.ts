@@ -268,6 +268,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"estimates": {
+                  Row: {
+                    "company_id": string,"created_at": string,"created_by": string | null,"date": string | null,"deleted_at": string | null,"deleted_by": string | null,"id": string,"lines": NonNullable<Json>,"note": string | null,"project_id": string,"source_file": string | null,"total_amount": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company_id"?: string,"created_at"?: string,"created_by"?: string | null,"date"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"lines"?: NonNullable<Json>,"note"?: string | null,"project_id": string,"source_file"?: string | null,"total_amount"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "company_id"?: string,"created_at"?: string,"created_by"?: string | null,"date"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"id"?: string,"lines"?: NonNullable<Json>,"note"?: string | null,"project_id"?: string,"source_file"?: string | null,"total_amount"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "estimates_company_id_fkey"
+      columns: ["company_id"]
+isOneToOne: false
+      referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "estimates_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"expense_lines": {
                   Row: {
                     "amount": number,"company_id": string,"created_at": string,"created_by": string | null,"deleted_at": string | null,"deleted_by": string | null,"discount": string | null,"expense_id": string,"id": string,"name": string,"note": string | null,"position": number,"quantity": number,"unit": string | null,"unit_price": number,"updated_at": string
@@ -360,14 +386,14 @@ isOneToOne: false
                   ]
                 },"main_contracts": {
                   Row: {
-                    "attachment_paths": (string)[] | null,"company_id": string,"created_at": string,"created_by": string | null,"customer_name": string | null,"date": string | null,"deleted_at": string | null,"deleted_by": string | null,"description": string | null,"extra_value": number,"id": string,"items": NonNullable<Json>,"legacy_variation": number,"project_id": string,"quantity": number | null,"unit_price": number | null,"updated_at": string,"value": number
+                    "attachment_paths": (string)[] | null,"company_id": string,"contract_no": string | null,"created_at": string,"created_by": string | null,"customer_name": string | null,"date": string | null,"deleted_at": string | null,"deleted_by": string | null,"description": string | null,"extra_value": number,"id": string,"items": NonNullable<Json>,"legacy_variation": number,"payment_stages": Json | null,"project_id": string,"quantity": number | null,"unit_price": number | null,"updated_at": string,"value": number,"warranty_amount": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "attachment_paths"?: (string)[] | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"customer_name"?: string | null,"date"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"description"?: string | null,"extra_value"?: number,"id"?: string,"items"?: NonNullable<Json>,"legacy_variation"?: number,"project_id": string,"quantity"?: number | null,"unit_price"?: number | null,"updated_at"?: string,"value"?: number
+                    "attachment_paths"?: (string)[] | null,"company_id"?: string,"contract_no"?: string | null,"created_at"?: string,"created_by"?: string | null,"customer_name"?: string | null,"date"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"description"?: string | null,"extra_value"?: number,"id"?: string,"items"?: NonNullable<Json>,"legacy_variation"?: number,"payment_stages"?: Json | null,"project_id": string,"quantity"?: number | null,"unit_price"?: number | null,"updated_at"?: string,"value"?: number,"warranty_amount"?: number | null
                   }
                   Update: {
-                    "attachment_paths"?: (string)[] | null,"company_id"?: string,"created_at"?: string,"created_by"?: string | null,"customer_name"?: string | null,"date"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"description"?: string | null,"extra_value"?: number,"id"?: string,"items"?: NonNullable<Json>,"legacy_variation"?: number,"project_id"?: string,"quantity"?: number | null,"unit_price"?: number | null,"updated_at"?: string,"value"?: number
+                    "attachment_paths"?: (string)[] | null,"company_id"?: string,"contract_no"?: string | null,"created_at"?: string,"created_by"?: string | null,"customer_name"?: string | null,"date"?: string | null,"deleted_at"?: string | null,"deleted_by"?: string | null,"description"?: string | null,"extra_value"?: number,"id"?: string,"items"?: NonNullable<Json>,"legacy_variation"?: number,"payment_stages"?: Json | null,"project_id"?: string,"quantity"?: number | null,"unit_price"?: number | null,"updated_at"?: string,"value"?: number,"warranty_amount"?: number | null
                   }
                   Relationships: [
                     {
@@ -822,14 +848,14 @@ isOneToOne: false
                   ]
                 },"settlement_docs": {
                   Row: {
-                    "advance_amount": number,"company_id": string,"contract_value": number,"created_at": string,"created_by": string | null,"date": string,"deleted_at": string | null,"deleted_by": string | null,"doc_no": string,"header": NonNullable<Json>,"id": string,"kind": string,"lines": NonNullable<Json>,"project_id": string,"status": string,"total_amount": number,"updated_at": string,"warranty_amount": number
+                    "advance_amount": number,"company_id": string,"contract_value": number,"created_at": string,"created_by": string | null,"date": string,"deleted_at": string | null,"deleted_by": string | null,"doc_no": string,"estimate": Json | null,"header": NonNullable<Json>,"id": string,"kind": string,"lines": NonNullable<Json>,"project_id": string,"status": string,"total_amount": number,"updated_at": string,"warranty_amount": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "advance_amount"?: number,"company_id"?: string,"contract_value"?: number,"created_at"?: string,"created_by"?: string | null,"date": string,"deleted_at"?: string | null,"deleted_by"?: string | null,"doc_no"?: string,"header"?: NonNullable<Json>,"id"?: string,"kind": string,"lines"?: NonNullable<Json>,"project_id": string,"status"?: string,"total_amount"?: number,"updated_at"?: string,"warranty_amount"?: number
+                    "advance_amount"?: number,"company_id"?: string,"contract_value"?: number,"created_at"?: string,"created_by"?: string | null,"date": string,"deleted_at"?: string | null,"deleted_by"?: string | null,"doc_no"?: string,"estimate"?: Json | null,"header"?: NonNullable<Json>,"id"?: string,"kind": string,"lines"?: NonNullable<Json>,"project_id": string,"status"?: string,"total_amount"?: number,"updated_at"?: string,"warranty_amount"?: number
                   }
                   Update: {
-                    "advance_amount"?: number,"company_id"?: string,"contract_value"?: number,"created_at"?: string,"created_by"?: string | null,"date"?: string,"deleted_at"?: string | null,"deleted_by"?: string | null,"doc_no"?: string,"header"?: NonNullable<Json>,"id"?: string,"kind"?: string,"lines"?: NonNullable<Json>,"project_id"?: string,"status"?: string,"total_amount"?: number,"updated_at"?: string,"warranty_amount"?: number
+                    "advance_amount"?: number,"company_id"?: string,"contract_value"?: number,"created_at"?: string,"created_by"?: string | null,"date"?: string,"deleted_at"?: string | null,"deleted_by"?: string | null,"doc_no"?: string,"estimate"?: Json | null,"header"?: NonNullable<Json>,"id"?: string,"kind"?: string,"lines"?: NonNullable<Json>,"project_id"?: string,"status"?: string,"total_amount"?: number,"updated_at"?: string,"warranty_amount"?: number
                   }
                   Relationships: [
                     {
