@@ -18,9 +18,10 @@ import { matchesSearch, todayIso } from '@/features/reports/shared';
 import { printDoc } from '@/features/settlement-docs/Paper';
 import { defaultDone, useDoneMarks } from './done-marks';
 import { periodTitle, subDocFileName, toSubDoc, type SubDoc } from './model';
+import { mergeSamePerson } from './same-person';
 import { SubPaper, SubPrintCopies } from './SubPaper';
 
-type Row = { id: string; name: string; s: SubSettlement; doc: SubDoc };
+type Row = { id: string; name: string; merged: string[]; s: SubSettlement; doc: SubDoc };
 
 const remainCell = (n: number) => (n < 0 ? <Pill tone="warn">Ứng dư {formatMoney(-n)}</Pill> : n > 0 ? <b className="num">{formatMoney(n)}</b> : <span className="num">0</span>);
 
@@ -37,6 +38,7 @@ function Detail({ row, data, mark }: { row: Row; data: PayData; mark: (id: strin
   const warnings = warningsOf(row.s, data);
   return (
     <>
+      {row.merged.length ? <Note><span data-testid="tp-merged">Đã tính gộp với tên <b>{row.merged.join(', ')}</b> (cùng một người). Danh bạ vẫn để hai tên.</span></Note> : null}
       {warnings.length ? <Note icon="warning"><b>Xem lại trước khi đưa cho thợ:</b><ul className="list-disc pl-5" data-testid="tp-warnings">{warnings.map((w) => <li key={w}>{w}</li>)}</ul></Note> : null}
       {row.s.contracts.length ? (
         <Card>
@@ -71,9 +73,12 @@ export function SubcontractorDocsPage() {
   const rows = useMemo<Row[]>(() => {
     if (!data) return [];
     const status = new Map(data.projects.map((p) => [p.id, p.status]));
-    return data.subcontractors.flatMap((t) => {
-      const s = subcontractorSettlement(t.id, data.subcontracts, data.payments, period, (h) => marks[h.id] ?? defaultDone(status.get(h.project_id)));
-      return s ? [{ id: t.id, name: t.name, s, doc: toSubDoc(s, { name: t.name, projectName: data.projectName, period, today: todayIso() }) }] : [];
+    const { people, personId } = mergeSamePerson(data.subcontractors);
+    const contracts = data.subcontracts.map((h) => ({ ...h, subcontractor_id: personId(h.subcontractor_id)! }));
+    const payments = data.payments.map((p) => ({ ...p, subcontractor_id: personId(p.subcontractor_id) }));
+    return people.flatMap((t) => {
+      const s = subcontractorSettlement(t.id, contracts, payments, period, (h) => marks[h.id] ?? defaultDone(status.get(h.project_id)));
+      return s ? [{ id: t.id, name: t.name, merged: t.merged, s, doc: toSubDoc(s, { name: t.name, projectName: data.projectName, period, today: todayIso() }) }] : [];
     });
   }, [data, period, marks]);
 
@@ -82,7 +87,7 @@ export function SubcontractorDocsPage() {
   if (query.isError || !data) return <Card><ErrorState error={query.error} onRetry={() => void query.refetch()} /></Card>;
 
   const open = rows.find((r) => r.id === params.get('tp'));
-  const shown = rows.filter((r) => matchesSearch(q, r.name));
+  const shown = rows.filter((r) => matchesSearch(q, r.name, ...r.merged));
   const picked = open ? [open] : shown.filter((r) => !off.has(r.id));
   const fileName = subDocFileName(picked.map((r) => r.name), period);
   const toggle = (id: string, on: boolean) => setOff((old) => { const next = new Set(old); if (on) next.delete(id); else next.add(id); return next; });

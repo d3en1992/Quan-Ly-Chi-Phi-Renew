@@ -3,6 +3,7 @@ import { periodOf, subcontractorSettlement, type CalcPayment, type SettlementCon
 import { buildSubDocWorkbook } from './export-excel';
 import { defaultDone } from './done-marks';
 import { subDocFileName, toSubDoc } from './model';
+import { mergeSamePerson } from './same-person';
 
 const c = (id: string, project_id: string, value: number, o: Partial<SettlementContract> = {}): SettlementContract => ({ id, project_id, subcontractor_id: 's', date: '2026-04-10', value, legacy_variation: 0, description: 'Nhân công sơn nước', ...o });
 const p = (id: string, project_id: string, amount: number, date = '2026-06-20'): CalcPayment => ({ id, kind: 'advance', project_id, subcontractor_id: 's', date, amount, note: `Ứng ${id}` });
@@ -10,6 +11,24 @@ const contracts = [c('1', 'Nhà Tình', 11_520_000, { items: [{ name: 'Trệt', 
 const payments = [p('a', 'Nhà Tình', 10e6), p('b', 'A Nhựt', 25e6), p('c', 'Đang làm', 5e6), p('d', 'Long An', 3e6)];
 const make = (done: (h: SettlementContract) => boolean = (h) => h.id !== '3') =>
   toSubDoc(subcontractorSettlement('s', contracts, payments, periodOf([2026]), done)!, { name: 'TPSN ĐỎ', projectName: (x) => x, period: periodOf([2026]), today: '2026-12-25' });
+
+describe('một người hai tên', () => {
+  const names = [{ id: 'd', name: 'TP THẠCH CAO ĐẲNG' }, { id: 'a', name: 'TP THẠCH CAO A ĐẲNG' }, { id: 's', name: 'TPSN ĐỎ' }];
+  it('Đẳng và A Đẳng tính gộp, người khác giữ nguyên; năm 2026: chuyển sang 45.530.000 + công 39.460.000 − ứng 39.460.000', () => {
+    const { people, personId } = mergeSamePerson(names);
+    expect(people.map((p) => [p.id, p.merged])).toEqual([['d', ['TP THẠCH CAO A ĐẲNG']], ['s', []]]);
+    expect([personId('a'), personId('d'), personId('s'), personId(null)]).toEqual(['d', 'd', 's', null]);
+    const h = (id: string, sub: string, project_id: string, date: string, value: number) => c(id, project_id, value, { subcontractor_id: personId(sub)!, date });
+    const u = (id: string, sub: string, project_id: string, date: string, amount: number) => ({ ...p(id, project_id, amount, date), subcontractor_id: personId(sub) });
+    const s = subcontractorSettlement('d', [h('1', 'a', 'Quân Tuyền', '2026-05-04', 12_580_000), h('2', 'd', 'A Diện', '2025-12-27', 45_530_000), h('3', 'd', 'Chú Thỉ', '2026-05-29', 26_880_000)],
+      [u('1', 'a', 'Quân Tuyền', '2026-05-16', 12_580_000), u('2', 'd', 'Chú Thỉ', '2026-07-18', 26_880_000)], periodOf([2026]), () => true)!;
+    expect(s.done).toMatchObject({ work: 84_990_000, paid: 39_460_000, remaining: 45_530_000 });
+  });
+  it('chỉ còn 1 tên (đã gộp trong kho) thì không đổi gì', () => {
+    expect(mergeSamePerson(names.slice(0, 1)).people).toEqual([{ id: 'd', name: 'TP THẠCH CAO ĐẲNG', merged: [] }]);
+    expect(mergeSamePerson(names.slice(1, 2)).personId('a')).toBe('a');
+  });
+});
 
 describe('tờ quyết toán thầu phụ', () => {
   it('tổng hợp: ứng dư, phần đang làm và chưa có hợp đồng để riêng', () => {
