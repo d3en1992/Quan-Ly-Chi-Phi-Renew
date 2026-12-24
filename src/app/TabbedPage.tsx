@@ -1,4 +1,4 @@
-// Khung tab có tab con (Chi Phí, Thầu Phụ & NCC, Thu & Lãi, Kế Hoạch, Cài Đặt).
+// Khung tab có tab con (Chi Phí, Thầu Phụ & NCC, Thu & Lãi, Định Mức, Cài Đặt).
 // Đường dẫn /<tab>/<tab con>; chặn quyền theo TỪNG tab con; còn 1 tab con thì không hiện dải tab con.
 // Mở /<tab> → tab con mở lần trước (nếu còn quyền) hoặc tab con đầu tiên được thấy.
 import { useEffect, type ReactNode } from 'react';

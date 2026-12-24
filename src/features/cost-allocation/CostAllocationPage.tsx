@@ -129,7 +129,7 @@ function FloorSheet({ project, onClose }: { project: ProjectFull; onClose: () =>
   );
 }
 
-/** Tab con do khung Kế Hoạch chọn (Tỉ trọng / Định mức / Cấu hình nhóm); onTabChange = chuyển sang tab con khác */
+/** Tab con do khung Định Mức chọn (Tỉ trọng / Định mức / Cấu hình nhóm); onTabChange = chuyển sang tab con khác */
 export function CostAllocationPage({ tab, onTabChange: setTab }: { tab: AllocTab; onTabChange: (t: AllocTab) => void }) {
   const phone = useLayoutMode() === 'phone';
   const access = useAccess();

@@ -21,8 +21,8 @@ export const MOCK_HIDE: Record<string, string[]> = {
   admin: [],
   giamdoc: [],
   quanly: [],
-  ketoan: ['thulai', 'thietbi', 'dashboard'],
-  chixem: ['chamcong', 'thauphu', 'thulai', 'thietbi', 'dashboard'],
+  ketoan: ['thulai', 'kehoach', 'dashboard'],
+  chixem: ['chamcong', 'thauphu', 'thulai', 'kehoach', 'dashboard'],
 };
 
-export const ALL_NAV_KEYS = ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'thulai', 'kehoach', 'thietbi', 'dashboard', 'caidat'];
+export const ALL_NAV_KEYS = ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'thulai', 'kehoach', 'dashboard', 'caidat'];

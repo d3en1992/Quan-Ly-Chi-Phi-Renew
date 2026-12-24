@@ -31,20 +31,20 @@ async function subTabs(page: Page) {
 const CASES: { user: string; tabs: string[]; subs: Record<string, string[]>; blocked: string[] }[] = [
   {
     user: 'e2e.kt',
-    tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'quyettoan_tab', 'kehoach', 'trolyai', 'caidat'],
-    subs: { '/quyet-toan': [], '/ke-hoach': [], '/cai-dat': ['DANH BẠ', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'], '/chi-phi': ['NHẬP', 'TRA CỨU'] },
+    tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'quyettoan_tab', 'trolyai', 'caidat'],
+    subs: { '/quyet-toan': [], '/cai-dat': ['DANH BẠ', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'], '/chi-phi': ['NHẬP', 'TRA CỨU'] },
     blocked: ['/ke-hoach/dinh-muc', '/thu-lai/loi-nhuan', '/cai-dat/phan-quyen', '/dashboard'],
   },
   {
     user: 'e2e.cx',
-    tabs: ['congtrinh', 'chiphi', 'kehoach', 'caidat'],
-    subs: { '/chi-phi': [], '/ke-hoach': [], '/cai-dat': [] },
+    tabs: ['congtrinh', 'chiphi', 'caidat'],
+    subs: { '/chi-phi': [], '/cai-dat': [] },
     blocked: ['/chi-phi/nhap', '/thau-phu/phieu-chi', '/cai-dat/thung-rac'],
   },
   {
     user: 'e2e.gd',
-    tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'thulai', 'quyettoan_tab', 'kehoach', 'thietbi', 'dashboard', 'banve', 'trolyai', 'caidat'],
-    subs: { '/thu-lai': ['HỢP ĐỒNG CHÍNH', 'THU TIỀN', 'HỒ SƠ', 'LỢI NHUẬN'], '/quyet-toan': ['BẢNG QUYẾT TOÁN', 'SỔ QUYẾT TOÁN', 'THẦU PHỤ'], '/cai-dat': ['DANH BẠ', 'DANH MỤC', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'] },
+    tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'thulai', 'quyettoan_tab', 'kehoach', 'dashboard', 'banve', 'trolyai', 'caidat'],
+    subs: { '/thu-lai': ['HỢP ĐỒNG CHÍNH', 'THU TIỀN', 'HỒ SƠ', 'LỢI NHUẬN'], '/quyet-toan': ['BẢNG QUYẾT TOÁN', 'SỔ QUYẾT TOÁN', 'THẦU PHỤ'], '/cai-dat': ['DANH BẠ', 'DANH MỤC', 'THIẾT BỊ', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'] },
     blocked: ['/cai-dat/tai-khoan', '/cai-dat/phan-quyen'],
   },
 ];
@@ -76,7 +76,7 @@ test('Đường dẫn cũ chuyển sang tab con mới (giữ ?query)', async ({ 
     ['/nhap-chi-phi', '/chi-phi/nhap'], ['/thong-ke-cp-hd', '/chi-phi/tra-cuu'], ['/chi-tra', '/thau-phu/phieu-chi'],
     ['/cong-no', '/thau-phu/hop-dong'], ['/doanh-thu', '/thu-lai/hop-dong'], ['/thu-lai/quyet-toan', '/quyet-toan/so'], ['/thu-lai/bang-quyet-toan', '/quyet-toan/bang'],
     ['/loi-nhuan', '/thu-lai/loi-nhuan'], ['/ti-trong', '/ke-hoach/ti-trong'], ['/danh-ba', '/cai-dat/danh-ba'],
-    ['/danh-muc', '/cai-dat/danh-muc'], ['/tai-khoan', '/cai-dat/tai-khoan'], ['/xuat-du-lieu', '/cai-dat/xuat'], ['/thung-rac', '/cai-dat/thung-rac'],
+    ['/danh-muc', '/cai-dat/danh-muc'], ['/thiet-bi', '/cai-dat/thiet-bi'], ['/tai-khoan', '/cai-dat/tai-khoan'], ['/xuat-du-lieu', '/cai-dat/xuat'], ['/thung-rac', '/cai-dat/thung-rac'],
   ];
   for (const [from, to] of pairs) {
     await page.goto(from);
@@ -112,15 +112,15 @@ test('Bảng Phân quyền xếp theo tab, có nút cả nhóm', async ({ page }
   await login(page, 'e2e.admin');
   await page.goto('/cai-dat/phan-quyen');
   await expect(page.locator('[data-group="Thu & Lãi"]')).toBeVisible();
-  await expect(page.locator('[data-group-cell="Quản lý|Kế Hoạch"]')).toBeVisible();
+  await expect(page.locator('[data-group-cell="Quản lý|Định Mức"]')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/phan-quyen-1440.png`, fullPage: true });
 });
 
-test('Điện thoại: mục Thêm 8 tab, dải tab con cuộn trong khung', async ({ page }) => {
+test('Điện thoại: mục Thêm 7 tab, dải tab con cuộn trong khung', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'e2e.admin');
   await page.locator('[data-bottom="more"]').click();
-  await expect(page.getByTestId('phone-more').locator('[data-more]')).toHaveCount(8);
+  await expect(page.getByTestId('phone-more').locator('[data-more]')).toHaveCount(7);
   await page.screenshot({ path: `${SHOTS}/them-390.png` });
   await page.locator('[data-more="thulai"]').click();
   await expect(page).toHaveURL(/\/thu-lai\/thu-tien$/); // điện thoại mở Thu tiền trước

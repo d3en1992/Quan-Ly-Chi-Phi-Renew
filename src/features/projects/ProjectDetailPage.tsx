@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { useAccess } from '@/app/auth';
-import { pathOfSub } from '@/app/nav';
+import { findSub, pathOfSub } from '@/app/nav';
 import { ProjectFilesSheet } from '@/features/project-files/ProjectFiles';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
@@ -185,7 +185,8 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
       )}
       {mode !== 'phone' ? crumb : null}
       <KpiBoard items={kpis} />
-      <Note icon="view_timeline"><ScheduleLine projectId={project.id} /> · {yearLabel}</Note>
+      {/* Tiến độ đang ẩn khỏi menu thì ở đây cũng không hiện (nav.ts) */}
+      {findSub('tiendo')?.sub.hidden ? <Note icon="event">{yearLabel}</Note> : <Note icon="view_timeline"><ScheduleLine projectId={project.id} /> · {yearLabel}</Note>}
       <SubTabs tabs={tabs} value={tab} onChange={setTab} />
 
       {tab === 'summary' ? (

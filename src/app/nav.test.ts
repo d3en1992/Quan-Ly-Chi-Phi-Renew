@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MODULES, type Level, type ModuleKey, type PermissionMap } from '@/lib/permissions';
 import {
-  allEntries, defaultSub, findByPath, firstVisiblePath, LEGACY_REDIRECTS, moduleGroups, NAV_TABS, visibleSubs, visibleTabs,
+  allEntries, canSeeEntry, defaultSub, findByPath, firstVisiblePath, LEGACY_REDIRECTS, moduleGroups, NAV_TABS, visibleSubs, visibleTabs,
 } from './nav';
 import { DEFAULT_ROLE_GRID } from './defaultRoles';
 
@@ -13,16 +13,16 @@ function permsFor(col: number): PermissionMap {
 }
 
 /** Ai thấy gì theo bảng quyền mặc định (tai-lieu/KE-HOACH-GOP-TAB.md mục 1). Tab không có tab con ghi []. */
-const ALL_SUBS = Object.fromEntries(NAV_TABS.map((t) => [t.key, (t.subs ?? []).map((s) => s.key)]));
+const ALL_SUBS = Object.fromEntries(NAV_TABS.map((t) => [t.key, (t.subs ?? []).filter((s) => !s.hidden).map((s) => s.key)]));
 const EXPECT: Record<string, Record<string, string[]>> = {
   admin: ALL_SUBS,
-  giamdoc: { ...ALL_SUBS, caidat: ['danhba', 'danhmuc', 'xuat', 'thungrac'] },
-  quanly: Object.fromEntries(Object.entries({ ...ALL_SUBS, caidat: ['danhba', 'danhmuc', 'xuat', 'thungrac'] }).filter(([k]) => k !== 'banve')),
+  giamdoc: { ...ALL_SUBS, caidat: ['danhba', 'danhmuc', 'thietbi', 'xuat', 'thungrac'] },
+  quanly: Object.fromEntries(Object.entries({ ...ALL_SUBS, caidat: ['danhba', 'danhmuc', 'thietbi', 'xuat', 'thungrac'] }).filter(([k]) => k !== 'banve')),
   ketoan: {
     congtrinh: [], chiphi: ['nhap', 'tracuu'], chamcong: [], thauphu: ['hdtp', 'ncc', 'phieuchi'],
-    quyettoan_tab: ['qtthauphu'], kehoach: ['tiendo'], trolyai: [], caidat: ['danhba', 'xuat', 'thungrac'],
+    quyettoan_tab: ['qtthauphu'], trolyai: [], caidat: ['danhba', 'xuat', 'thungrac'],
   },
-  chixem: { congtrinh: [], chiphi: ['tracuu'], kehoach: ['tiendo'], caidat: ['xuat'] },
+  chixem: { congtrinh: [], chiphi: ['tracuu'], caidat: ['xuat'] },
 };
 const COLS = ['admin', 'giamdoc', 'quanly', 'ketoan', 'chixem'];
 
@@ -35,9 +35,9 @@ describe('menu theo vai trò', () => {
     });
   });
 
-  it('menu 12 tab, đúng thứ tự (Tối Ưu Bản Vẽ ngay trên Trợ lý AI)', () => {
+  it('menu 11 tab, đúng thứ tự (Tối Ưu Bản Vẽ ngay trên Trợ lý AI)', () => {
     expect(NAV_TABS.map((t) => t.label)).toEqual([
-      'Công Trình', 'Chi Phí', 'Chấm Công', 'Thầu Phụ & NCC', 'Thu & Lãi', 'Quyết Toán', 'Kế Hoạch', 'Thiết Bị', 'Dashboard', 'Tối Ưu Bản Vẽ', 'Trợ lý AI', 'Cài Đặt',
+      'Công Trình', 'Chi Phí', 'Chấm Công', 'Thầu Phụ & NCC', 'Thu & Lãi', 'Quyết Toán', 'Định Mức', 'Dashboard', 'Tối Ưu Bản Vẽ', 'Trợ lý AI', 'Cài Đặt',
     ]);
   });
 
@@ -76,8 +76,19 @@ describe('đường dẫn', () => {
 
   it('mọi đường dẫn cũ đều chuyển tới một tab con có thật', () => {
     const paths = new Set(allEntries().map((e) => e.path));
-    expect(Object.keys(LEGACY_REDIRECTS).length).toBe(17); // tách Quyết Toán; + /chup → Trợ lý AI, /thau-phu/tat-toan → Thầu phụ
+    expect(Object.keys(LEGACY_REDIRECTS).length).toBe(18); // + /thiet-bi → Cài Đặt; tách Quyết Toán; + /chup → Trợ lý AI, /thau-phu/tat-toan → Thầu phụ
     for (const to of Object.values(LEGACY_REDIRECTS)) expect(paths.has(to)).toBe(true);
+  });
+});
+
+describe('tab con đang ẩn (Tiến độ)', () => {
+  it('không có trong menu, Ctrl K; đường dẫn và mục quyền vẫn còn', () => {
+    const all = permsFor(0);
+    expect(visibleSubs(all, NAV_TABS.find((t) => t.key === 'kehoach')!).map((s) => s.key)).toEqual(['titrong', 'dinhmuc', 'cauhinh']);
+    expect(allEntries().filter((e) => canSeeEntry(all, e)).map((e) => e.path)).not.toContain('/ke-hoach/tien-do');
+    expect(findByPath('/ke-hoach/tien-do')?.sub?.key).toBe('tiendo');
+    expect(LEGACY_REDIRECTS['/tien-do']).toBe('/ke-hoach/tien-do');
+    expect(LEGACY_REDIRECTS['/thiet-bi']).toBe('/cai-dat/thiet-bi');
   });
 });
 

@@ -63,7 +63,6 @@ const queryClient = new QueryClient({
 const PAGES: Record<string, () => ReactNode> = {
   congtrinh: () => <ProjectsRoute />,
   chamcong: () => <TimesheetPage />,
-  thietbi: () => <EquipmentPage />,
   dashboard: () => <DashboardPage />,
   trolyai: () => <AssistantPage />,
 };
@@ -90,6 +89,7 @@ const SUB_PAGES: Record<string, (go: (subKey: string) => void) => ReactNode> = {
   cauhinh: (go) => <CostAllocationPage tab="config" onTabChange={(t) => go(ALLOC_SUB[t])} />,
   danhba: () => <ContactsPage />,
   danhmuc: () => <CatalogPage />,
+  thietbi: () => <EquipmentPage />,
   taikhoan: () => <><div className="hidden sm:block"><PageHeader title="Tài Khoản" sub="Tài khoản đăng nhập của mọi người" /></div><AccountsTab /></>,
   phanquyen: () => <><div className="hidden sm:block"><PageHeader title="Phân Quyền" sub="Quyền xem / nhập từng mục, xếp theo tab trên menu" /></div><RolesTab /></>,
   xuat: () => <ExportPage />,

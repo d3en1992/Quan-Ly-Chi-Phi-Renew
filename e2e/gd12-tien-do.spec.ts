@@ -138,7 +138,7 @@ test('Lập tiến độ từ mẫu Xây mới, sửa %, Gantt + số tổng c�
 
   // Chi tiết công trình: 1 dòng "Tiến độ x% · trễ n việc"
   await page.goto(`/cong-trinh/${projectId}`);
-  await expect(page.getByTestId('ct-schedule-line')).toContainText(/Tiến độ \d+% · trễ \d+ việc/);
+  await expect(page.getByTestId('ct-schedule-line')).toHaveCount(0); // Tiến độ đang ẩn khỏi app (25/12/2026)
   await page.screenshot({ path: `${SHOTS}/chi-tiet-ct-1440.png` });
   expect(errors).toEqual([]);
 });

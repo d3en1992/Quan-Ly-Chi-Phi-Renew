@@ -13,14 +13,14 @@ export const KIND_META: Record<SearchKind, KindMeta> = {
   subcontract: { label: 'Hợp đồng thầu phụ', icon: 'handshake', sub: 'hdtp', module: 'payables' },
   payment: { label: 'Phiếu chi', icon: 'account_balance_wallet', sub: 'phieuchi', module: 'payments' },
   timesheet: { label: 'Sổ chấm công', icon: 'calendar_month', sub: null, module: 'timesheets' },
-  equipment: { label: 'Thiết bị', icon: 'build', sub: null, module: 'equipment' },
+  equipment: { label: 'Thiết bị', icon: 'build', sub: 'thietbi', module: 'equipment' },
   main_contract: { label: 'Hợp đồng chính', icon: 'description', sub: 'hdchinh', module: 'revenue' },
   receipt: { label: 'Phiếu thu', icon: 'attach_money', sub: 'thutien', module: 'revenue' },
 };
 export const KIND_ORDER = Object.keys(KIND_META) as SearchKind[];
 
 /** Đường dẫn trang chính (không có tab con) */
-const MAIN_PATH: Partial<Record<SearchKind, string>> = { project: '/cong-trinh', timesheet: '/cham-cong', equipment: '/thiet-bi' };
+const MAIN_PATH: Partial<Record<SearchKind, string>> = { project: '/cong-trinh', timesheet: '/cham-cong' };
 
 export type HitLike = { kind: SearchKind; id: string; title: string; sub: string; date: string | null; project_id: string | null; extra: string | null };
 

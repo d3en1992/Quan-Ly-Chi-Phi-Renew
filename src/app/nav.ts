@@ -16,6 +16,8 @@ export type SubItem = {
   hint: string;       // mô tả dưới tiêu đề trang
   module: NavModule;
   aka?: string;       // tên cũ / từ khóa cho Ctrl K (vd "công nợ")
+  /** Ẩn khỏi menu, dải tab con, Ctrl K. Dữ liệu, quyền và đường dẫn vẫn còn; bỏ dòng này là hiện lại. */
+  hidden?: boolean;
 };
 
 export type NavItem = {
@@ -70,15 +72,14 @@ export const NAV_TABS: NavItem[] = [
     ],
   },
   {
-    key: 'kehoach', path: '/ke-hoach', icon: 'view_timeline', label: 'Kế Hoạch',
+    key: 'kehoach', path: '/ke-hoach', icon: 'view_timeline', label: 'Định Mức', // tên cũ: Kế Hoạch (đổi 25/12/2026 khi ẩn Tiến độ)
     subs: [
-      { key: 'tiendo', slug: 'tien-do', label: 'Tiến độ', hint: 'Kế hoạch thi công, việc trễ, báo cáo Zalo', module: 'schedule' },
+      { key: 'tiendo', slug: 'tien-do', label: 'Tiến độ', hint: 'Kế hoạch thi công, việc trễ, báo cáo Zalo', module: 'schedule', hidden: true }, // anh chốt ẩn 25/12/2026
       { key: 'titrong', slug: 'ti-trong', label: 'Tỉ trọng', hint: 'Chi phí mỗi công trình chia theo nhóm, loại, rổ', module: 'cost_allocation', aka: 'tỉ trọng định mức' },
       { key: 'dinhmuc', slug: 'dinh-muc', label: 'Định mức', hint: 'Định mức đã lưu, dùng để báo giá công trình mới', module: 'cost_allocation' },
       { key: 'cauhinh', slug: 'cau-hinh', label: 'Cấu hình nhóm', short: 'Cấu hình', hint: 'Loại chi phí → nhóm; luật theo từ khóa', module: 'cost_allocation' },
     ],
   },
-  { key: 'thietbi', path: '/thiet-bi', icon: 'build', label: 'Thiết Bị', module: 'equipment' },
   { key: 'dashboard', path: '/dashboard', icon: 'monitoring', label: 'Dashboard', module: 'dashboard' },
   {
     // 10 chức năng bản vẽ CAD (cad-automation\trien-khai-ban-ve\chuc-nang); danh sách ở features/drawings/features.ts
@@ -95,6 +96,7 @@ export const NAV_TABS: NavItem[] = [
     subs: [
       { key: 'danhba', slug: 'danh-ba', label: 'Danh bạ', hint: 'Khách hàng, thầu phụ, nhà cung cấp, công nhân, nhân viên', module: 'contacts' },
       { key: 'danhmuc', slug: 'danh-muc', label: 'Danh mục', hint: 'Danh sách dùng chung khi nhập liệu, thông tin công ty, sao lưu', module: 'catalog' },
+      { key: 'thietbi', slug: 'thiet-bi', label: 'Thiết bị', hint: 'Thiết bị tại công trình, kho thiết bị, kho giàn giáo', module: 'equipment', aka: 'theo dõi thiết bị giàn giáo kho' }, // trước 25/12/2026 là tab riêng /thiet-bi
       { key: 'taikhoan', slug: 'tai-khoan', label: 'Tài khoản', hint: 'Tài khoản đăng nhập', module: 'accounts' },
       { key: 'phanquyen', slug: 'phan-quyen', label: 'Phân quyền', hint: 'Vai trò và quyền xem / nhập từng mục', module: 'accounts', aka: 'vai trò quyền' },
       { key: 'xuat', slug: 'xuat', label: 'Xuất dữ liệu', short: 'Xuất', hint: 'Chọn loại dữ liệu, công trình, thời gian → file Excel có trình bày', module: 'export' },
@@ -120,7 +122,7 @@ export function canSeeModule(perms: PermissionMap, module: NavModule): boolean {
 }
 
 export function visibleSubs(perms: PermissionMap, item: NavItem): SubItem[] {
-  return (item.subs ?? []).filter((s) => canSeeModule(perms, s.module));
+  return (item.subs ?? []).filter((s) => !s.hidden && canSeeModule(perms, s.module));
 }
 
 export function canSeeItem(perms: PermissionMap, item: NavItem): boolean {
@@ -156,7 +158,7 @@ export function firstVisiblePath(perms: PermissionMap): string {
 }
 
 /** Mục "Thêm" trên điện thoại: các tab không nằm ở thanh dưới */
-export const PHONE_MORE_KEYS = ['chiphi', 'thauphu', 'thulai', 'quyettoan_tab', 'kehoach', 'thietbi', 'banve', 'caidat'];
+export const PHONE_MORE_KEYS = ['chiphi', 'thauphu', 'thulai', 'quyettoan_tab', 'kehoach', 'banve', 'caidat'];
 
 /** Điện thoại: lối tắt đầu trang Tổng quan (việc hay xem nhất, không có ở thanh dưới) — trỏ thẳng tab con */
 export const PHONE_HOME_SHORTCUTS: { tab: string; sub: string; label: string; icon: string }[] = [
@@ -177,7 +179,7 @@ export function allEntries(): NavEntry[] {
 }
 
 export function canSeeEntry(perms: PermissionMap, e: NavEntry): boolean {
-  return e.sub ? canSeeModule(perms, e.sub.module) : canSeeItem(perms, e.item);
+  return e.sub ? !e.sub.hidden && canSeeModule(perms, e.sub.module) : canSeeItem(perms, e.item);
 }
 
 /** Tìm tab (và tab con) theo đường dẫn, kể cả chi tiết công trình */
@@ -221,6 +223,7 @@ export const LEGACY_REDIRECTS: Record<string, string> = {
   '/thu-lai/bang-quyet-toan': pathOfSub('bangqt'),
   '/loi-nhuan': pathOfSub('loinhuan'),
   '/tien-do': pathOfSub('tiendo'),
+  '/thiet-bi': pathOfSub('thietbi'),
   '/ti-trong': pathOfSub('titrong'),
   '/danh-ba': pathOfSub('danhba'),
   '/danh-muc': pathOfSub('danhmuc'),
