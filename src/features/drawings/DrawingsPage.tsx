@@ -1,6 +1,6 @@
 // Tab chính "Tối Ưu Bản Vẽ" (ngay trên Trợ lý AI): 3 tab con Chức năng · Việc đã gửi · Chi phí AI.
 // 3 khổ: máy tính lưới thẻ 5 cột / bảng · máy tính bảng lưới 3 cột · điện thoại lưới 2 cột, việc dạng thẻ.
-// Chức năng 1 gửi việc được (19/12/2026): chọn phần → chọn file → máy chủ Cloud Run làm → tải DWG, xem ảnh ở Việc đã gửi. 2–10 mới có bảng mô tả.
+// Chức năng 1 (19/12/2026), 5 (24/12/2026) gửi việc được: chọn phần → chọn file → máy chủ Cloud Run làm → tải DWG, xem ảnh ở Việc đã gửi. Còn lại mới có bảng mô tả.
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { pathOfSub } from '@/app/nav';
@@ -63,7 +63,7 @@ export function DrawingFeaturesPage() {
           );
         })}
       </div>
-      <Note>Chức năng 1 gửi việc được rồi: chuẩn hóa, làm sạch bản phác, vẽ mặt tiền từ ảnh 3D. Từ 2 đến 10 làm lần lượt sau.</Note>
+      <Note>Gửi việc được rồi: chức năng 1 (chuẩn hóa, làm sạch bản phác, mặt tiền từ ảnh 3D) và chức năng 5 (cấp thoát nước). Các chức năng khác làm lần lượt sau.</Note>
       <FeatureSheet feature={open} onClose={() => setOpen(null)} />
     </>
   );
@@ -153,7 +153,7 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
   const submit = () => send.mutate({
     feature: f.code, step, files, projectId: picked?.id ?? null,
     title: title.trim() || (files['ban-ve']?.name.replace(/\.dwg$/i, '') ?? ''),
-    options: step.key === 'chuan-hoa' ? { gemini } : { nho_chi_tret: porch, ghi_chu: note },
+    options: step.key === 'chuan-hoa' ? { gemini } : f.code === '05' ? {} : { nho_chi_tret: porch, ghi_chu: note },
   }, {
     onSuccess: () => { toast('Đã gửi. Máy đang làm, đóng app cũng không sao.'); onClose(); nav(pathOfSub('bvviec')); },
     onError: (e) => toast(e.message, 'error'),
@@ -179,7 +179,7 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
       {step.files.map((x) => (
         <FilePick key={x.role} spec={x} file={files[x.role]} disabled={busy} onPick={(file) => setFiles((o) => ({ ...o, [x.role]: file }))} />
       ))}
-      <Field label="Tên bộ bản vẽ" hint={step.key === 'chuan-hoa' ? 'Để trống thì lấy tên file' : 'Nên ghi tên chủ nhà: file có nhiều mặt bằng thì máy dựa vào tên để chọn đúng bộ'}>
+      <Field label="Tên bộ bản vẽ" hint={step.key === 'chuan-hoa' || f.code === '05' ? 'Để trống thì lấy tên file' : 'Nên ghi tên chủ nhà: file có nhiều mặt bằng thì máy dựa vào tên để chọn đúng bộ'}>
         <Input value={title} disabled={busy} maxLength={200} placeholder="VD: Nhà anh Sơn, Âu Cơ" onChange={(e) => setTitle(e.target.value)} />
       </Field>
       <Field label="Công trình (không bắt buộc)">
@@ -187,6 +187,8 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
       </Field>
       {step.key === 'chuan-hoa' ? (
         <Checkbox checked={gemini} onChange={setGemini} disabled={busy} label="Dùng AI soát số tờ, xếp layer (khoảng 1.500đ)" />
+      ) : f.code === '05' ? (
+        <Note>Kết quả là bản nháp để kỹ sư duyệt. Bản vẽ thiếu hộp gen, bể tự hoại, hố ga, máy bơm thì máy tự chọn chỗ và ghi lại. Chỗ ống còn đâm nhau máy ghi "Cần sửa tay". Chỉ hợp nhà phố, mặt bằng nằm ngang trong khung tên.</Note>
       ) : (
         <>
           <Checkbox checked={porch} onChange={setPorch} disabled={busy} label="Phần nhô ra trước chỉ cao tầng trệt" />
@@ -343,7 +345,7 @@ function JobSheet({ job: j, projectName, onClose }: { job: DrawingJob | null; pr
           {notes.length ? (
             <section className="grid gap-1.5 text-[13px]">
               <b className="text-[12px] font-semibold text-muted">Máy ghi chú, cần người xem ({notes.length})</b>
-              <ul className="m-0 grid list-disc gap-1 pl-5">{notes.map((n, i) => <li key={i} className={n.startsWith('Phải sửa tay') ? 'text-bad' : undefined}>{n}</li>)}</ul>
+              <ul className="m-0 grid list-disc gap-1 pl-5">{notes.map((n, i) => <li key={i} className={/^(Phải|Cần) sửa tay/.test(n) ? 'text-bad' : undefined}>{n}</li>)}</ul>
             </section>
           ) : null}
           <small className="text-faint">File gửi: {j.input_files.map((f) => f.name).join(', ')}</small>

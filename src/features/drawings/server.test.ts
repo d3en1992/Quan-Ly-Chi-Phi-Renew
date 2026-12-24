@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { patchFromServer, type JobRow } from '../../../supabase/functions/_shared/drawings.ts';
+import { jobOptions, patchFromServer, stepAllowed, type JobRow } from '../../../supabase/functions/_shared/drawings.ts';
 import { DRAWING_FEATURES, fileProblem } from './features';
 
 const now = new Date('2026-12-19T05:00:00Z');
@@ -23,6 +23,20 @@ describe('patchFromServer', () => {
   it('chờ file: quá 1 giờ mới coi là lỗi', () => {
     expect(patchFromServer(row, { id: 'x', trang_thai: 'cho-file' }, now)).toBeNull();
     expect(patchFromServer({ ...row, created_at: '2026-12-19T03:00:00Z' }, { id: 'x', trang_thai: 'cho-file' }, now)).toMatchObject({ status: 'failed' });
+  });
+});
+
+describe('stepAllowed, jobOptions', () => {
+  it('máy chủ nhận đúng các phần app cho gửi', () => {
+    for (const f of DRAWING_FEATURES) for (const s of f.steps ?? []) expect(stepAllowed(f.code, s.key), `${f.code} ${s.key}`).toBe(true);
+    expect(stepAllowed('01', 'nuoc-tu-dong')).toBe(false);
+    expect(stepAllowed('02', 'chuan-hoa')).toBe(false);
+    expect(stepAllowed('constructor', 'x')).toBe(false);
+  });
+  it('mỗi phần chỉ gửi tùy chọn của mình', () => {
+    expect(jobOptions('chuan-hoa', { gemini: false, ten: ' a ', ghi_chu: 'x' })).toEqual({ gemini: false, ten: 'a' });
+    expect(jobOptions('mat-tien', { nho_chi_tret: true, ghi_chu: ' x ' })).toEqual({ gemini: true, ten: '', nho_chi_tret: true, ghi_chu: 'x' });
+    expect(jobOptions('nuoc-chi-tiet', { gemini: false, ten: 'Nhà A', ghi_chu: 'x' })).toEqual({ gemini: true, ten: 'Nhà A' });
   });
 });
 

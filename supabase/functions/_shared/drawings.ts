@@ -53,3 +53,15 @@ export function patchFromServer(row: JobRow, s: ServerJob | null, now: Date): Re
       return { status: 'failed', error: s.loi ?? 'Lỗi không rõ', progress: null, finished_at: iso, ...cost };
   }
 }
+
+/** Phần đã có bên máy chủ, theo chức năng. Khớp `steps` ở src/features/drawings/features.ts (có test). */
+const STEPS: Record<string, string[]> = { '01': ['chuan-hoa', 'lam-sach', 'mat-tien'], '05': ['nuoc-tu-dong', 'nuoc-chi-tiet'] };
+export const stepAllowed = (feature: string, step: string) => Object.hasOwn(STEPS, feature) && STEPS[feature]!.includes(step);
+
+/** Tùy chọn gửi sang máy chủ: chỉ nhận đúng những ô có trên form của phần đó */
+export function jobOptions(step: string, o: Record<string, unknown>): { gemini: boolean; ten: string; nho_chi_tret?: boolean; ghi_chu?: string } {
+  const ten = String(o.ten ?? '').trim().slice(0, 200);
+  if (step === 'chuan-hoa') return { gemini: o.gemini === true, ten };
+  if (step.startsWith('nuoc-')) return { gemini: true, ten }; // AI chỉ gọi tên khối lạ (bồn cầu, chậu rửa); hàm drawing-jobs tắt khi chạm trần
+  return { gemini: true, ten, nho_chi_tret: o.nho_chi_tret === true, ghi_chu: String(o.ghi_chu ?? '').trim().slice(0, 500) };
+}

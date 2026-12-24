@@ -1,6 +1,6 @@
 // Tab Tối Ưu Bản Vẽ: gửi file thật → máy chủ bản vẽ làm → tải DWG, xem ảnh; hủy việc chờ; file sai; chặn quyền.
 // Cần máy chủ bản vẽ chạy trên máy (Docker, xem cad-automation\...\dong-goi\README.md) + `npx supabase functions serve --env-file <DRAWING_API_URL, DRAWING_API_KEY>`
-// và biến BAN_VE_MAU = thư mục có phac.dwg, bo.dwg, anh.webp. Không có thì bỏ qua. Phần mặt tiền gọi Gemini thật (khoảng 4.000đ / lần).
+// và biến BAN_VE_MAU = thư mục có phac.dwg, bo.dwg, anh.webp, nuoc.dwg (bộ có cả mặt bằng kiến trúc và tờ thoát nước). Không có thì bỏ qua. Phần mặt tiền gọi Gemini thật (khoảng 4.000đ / lần).
 import { expect, test, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -29,9 +29,9 @@ async function open(page: Page, w: number, h: number, user = 'e2e.admin') {
 }
 const noSideScroll = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-async function form(page: Page, step: string, title: string, files: Record<string, string>) {
+async function form(page: Page, step: string, title: string, files: Record<string, string>, feature = '01') {
   await page.goto('/ban-ve/chuc-nang');
-  await page.locator('[data-feature="01"]').click();
+  await page.locator(`[data-feature="${feature}"]`).click();
   await page.locator(`[data-step="${step}"]`).click();
   for (const [role, f] of Object.entries(files)) await page.getByTestId(`file-${role}`).locator('input').setInputFiles(f);
   await page.getByPlaceholder('VD: Nhà anh Sơn, Âu Cơ').fill(title);
@@ -93,6 +93,29 @@ test('máy tính: chuẩn hóa, hủy việc đang chờ', async ({ page }) => {
   await page.screenshot({ path: `${SHOTS}/ban-ve-xong-1440.png` });
   expect((await job('E2E BV hủy')).status).toBe('canceled');
 });
+
+for (const [step, label, w, h] of [['nuoc-tu-dong', 'Tự tạo bản vẽ nước', 390, 844], ['nuoc-chi-tiet', 'Vẽ chi tiết theo ống đã bố trí', 1440, 900]] as const) {
+  test(`cấp thoát nước: ${label} (${w}px)`, async ({ page }) => {
+    await open(page, w, h);
+    const title = `E2E BV ${step}`;
+    await form(page, step, title, { 'ban-ve': join(DIR, 'nuoc.dwg') }, '05');
+    await page.screenshot({ path: `${SHOTS}/nuoc-gui-${w}.png` });
+    await page.getByRole('button', { name: 'Gửi cho máy làm' }).click();
+    await expect(page).toHaveURL(/ban-ve\/viec/, { timeout: 30_000 });
+    const row = page.locator(w < 640 ? '[data-mobile-card]' : 'tr', { hasText: title });
+    await expect(row).toContainText('Xong', { timeout: 300_000 });
+    await row.click();
+    const dl = page.getByTestId('download-dwg');
+    await expect(dl).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('Máy ghi chú, cần người xem')).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Tờ N-01' })).toBeVisible();
+    await noSideScroll(page);
+    await page.screenshot({ path: `${SHOTS}/nuoc-xong-${w}.png` });
+    const [d] = await Promise.all([page.waitForEvent('download'), dl.click()]);
+    expect(readFileSync((await d.path())!).subarray(0, 6).toString()).toBe('AC1021');
+    expect(await job(title)).toMatchObject({ feature: '05', step, status: 'done' });
+  });
+}
 
 test('file sai đuôi, file giả: báo rõ, không để việc treo', async ({ page }) => {
   await open(page, 768, 1024);

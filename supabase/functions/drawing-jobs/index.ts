@@ -5,7 +5,7 @@
 //   sync   {}          hỏi máy chủ các việc đang chạy, ghi vào drawing_jobs  ·  links { job_id } → { tên file: link tải 60 phút }
 // Secret: DRAWING_API_URL (địa chỉ Cloud Run), DRAWING_API_KEY (= secret KHOA bên Google).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { type JobRow, patchFromServer, type ServerJob } from '../_shared/drawings.ts';
+import { type JobRow, jobOptions, patchFromServer, type ServerJob, stepAllowed } from '../_shared/drawings.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -17,7 +17,7 @@ const json = (status: number, data: unknown) =>
 const env = (...names: string[]) => names.map((n) => Deno.env.get(n)).find(Boolean) ?? '';
 
 const CAP_USD = 40; // trần tiền Gemini cả bộ công cụ (src/lib/calc/drawing-cost.ts)
-const STEPS = ['chuan-hoa', 'lam-sach', 'mat-tien'];
+const WATER_CAP_USD = 2; // phần nước (chức năng 5): anh Đen duyệt 24/12/2026, chạm trần thì vẫn vẽ nhưng không gọi AI
 const COLS = 'id, status, progress, external_id, options, started_at, created_at';
 
 class Fail extends Error {
@@ -78,24 +78,22 @@ Deno.serve(async (req) => {
         const { data: ok } = await caller.rpc('has_permission', { module: 'drawings', level: 'add' });
         if (!ok) throw new Fail(403, 'Tài khoản này chưa có quyền gửi bản vẽ');
         const step = String(body.step ?? '');
-        if (body.feature !== '01' || !STEPS.includes(step)) throw new Fail(400, 'Chức năng này chưa làm');
-        const o = (body.options ?? {}) as Record<string, unknown>;
-        const options = {
-          gemini: step !== 'chuan-hoa' || o.gemini === true, ten: String(o.ten ?? '').trim().slice(0, 200),
-          ...(step !== 'chuan-hoa' ? { nho_chi_tret: o.nho_chi_tret === true, ghi_chu: String(o.ghi_chu ?? '').trim().slice(0, 500) } : {}),
-        };
+        const feature = String(body.feature ?? '');
+        if (!stepAllowed(feature, step)) throw new Fail(400, 'Chức năng này chưa làm');
+        const options = jobOptions(step, (body.options ?? {}) as Record<string, unknown>);
         if (options.gemini) {
-          const { data: rows, error } = await caller.from('drawing_jobs').select('gemini_usd').gt('gemini_usd', 0);
+          const { data: rows, error } = await caller.from('drawing_jobs').select('feature, gemini_usd').gt('gemini_usd', 0);
           if (error) throw new Error(error.message);
-          const spent = (rows ?? []).reduce((s, r) => s + Math.round(Number(r.gemini_usd) * 1e6), 0) / 1e6;
-          if (spent >= CAP_USD) throw new Fail(400, `Đã dùng hết trần ${CAP_USD} USD tiền Gemini của bộ bản vẽ`);
+          const sum = (f?: string) => (rows ?? []).filter((r) => !f || r.feature === f).reduce((s, r) => s + Math.round(Number(r.gemini_usd) * 1e6), 0) / 1e6;
+          if (feature === '05') options.gemini = sum() < CAP_USD && sum('05') < WATER_CAP_USD;
+          else if (sum() >= CAP_USD) throw new Fail(400, `Đã dùng hết trần ${CAP_USD} USD tiền Gemini của bộ bản vẽ`);
         }
         const files = (body.files ?? {}) as Record<string, string>;
         const sizes = (body.sizes ?? {}) as Record<string, number>;
         const s = await server<{ id: string; gui: Record<string, string> }>('POST', '/viec-moi', { loai: step, files, tuy_chon: options });
         if (!s) throw new Fail(502, 'Máy chủ bản vẽ đang chạy bản cũ, chưa có chức năng này');
         const { data, error } = await caller.from('drawing_jobs').insert({
-          feature: '01', step, title: String(body.title ?? '').trim().slice(0, 200), project_id: body.project_id || null, options,
+          feature, step, title: String(body.title ?? '').trim().slice(0, 200), project_id: body.project_id || null, options,
           input_files: Object.entries(files).map(([role, name]) => ({ name: String(name), size: Number(sizes[role]) || 0, path: role })),
           external_id: s.id, progress: 'Đang tải file lên',
         }).select('id').single();

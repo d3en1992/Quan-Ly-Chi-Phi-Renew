@@ -75,9 +75,13 @@ export const DRAWING_FEATURES: DrawingFeature[] = [
   },
   {
     code: '05', folder: '05-cap-thoat-nuoc', name: 'Xuất bản vẽ cấp thoát nước', short: 'Cấp thoát nước', icon: 'water_drop',
-    input: BASE_INPUT,
-    output: 'Mặt bằng cấp, mặt bằng thoát, sơ đồ, bể tự hoại, bảng vật tư',
-    status: 'planned',
+    input: 'Bộ kiến trúc DWG, hoặc bản đã vẽ sẵn đường ống nước',
+    output: 'Mặt bằng cấp, mặt bằng thoát từng tầng, sơ đồ nguyên lý, chi tiết từng WC, hộp gen, vị trí bể tự hoại và hố ga, thống kê vật tư; số bản vẽ tổng TBV-N',
+    status: 'trial',
+    steps: [
+      { key: 'nuoc-tu-dong', label: 'Tự tạo bản vẽ nước', hint: 'Bản kiến trúc (mặt bằng, mặt đứng, mặt cắt) → máy tự bố trí ống theo cách làm của công ty, vẽ trọn bộ', time: '2 đến 5 phút, khoảng 300đ tiền AI', files: [{ role: 'ban-ve', label: 'Bản kiến trúc DWG', accept: ['.dwg'], hint: 'Có mặt bằng các tầng, mặt cắt; WC có bồn cầu, lavabo' }] },
+      { key: 'nuoc-chi-tiet', label: 'Vẽ chi tiết theo ống đã bố trí', hint: 'Bản đã có mặt bằng cấp, thoát nước → giữ bố trí đó, vẽ thêm đủ bộ chi tiết', time: '2 đến 5 phút, khoảng 300đ tiền AI', files: [{ role: 'ban-ve', label: 'Bản vẽ nước DWG', accept: ['.dwg'], hint: 'Có tờ mặt bằng thoát nước từng tầng đã vẽ ống' }] },
+    ],
   },
   {
     code: '06', folder: '06-tran-la-phong', name: 'Xuất bản vẽ trần la phông', short: 'Trần la phông', icon: 'roofing',
