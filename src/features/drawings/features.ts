@@ -63,9 +63,12 @@ export const DRAWING_FEATURES: DrawingFeature[] = [
   },
   {
     code: '02', folder: '02-kich-thuoc-cua', name: 'Xuất bản vẽ kích thước và bản vẽ cửa', short: 'Kích thước, cửa', icon: 'straighten',
-    input: BASE_INPUT,
-    output: 'Tờ kích thước từng tầng (giữ tường, cửa, thang, bếp, thiết bị vệ sinh, thêm dim) và tờ bố trí cửa có mã cửa',
-    status: 'planned',
+    input: 'Bộ kiến trúc DWG có mặt bằng các tầng',
+    output: 'Mặt bằng bố trí cửa từng tầng có mã và số đo, bảng thống kê cửa, chi tiết từng mã, chi tiết lắp đặt. Tờ kích thước từng tầng làm sau',
+    status: 'trial',
+    steps: [
+      { key: 'cua-tu-dong', label: 'Tự tạo bản vẽ cửa', hint: 'Bản kiến trúc → máy tự tìm cửa, đặt mã, đếm số bộ, vẽ trọn bộ bản vẽ cửa', time: '1 đến 2 phút, không tốn tiền AI', files: [{ role: 'ban-ve', label: 'Bản kiến trúc DWG', accept: ['.dwg'], hint: 'Có mặt bằng các tầng, cột tô đặc, cửa vẽ có cánh mở' }] },
+    ],
   },
   {
     code: '03', folder: '03-dien-dong-luc', name: 'Xuất bản vẽ điện động lực', short: 'Điện động lực', icon: 'power',

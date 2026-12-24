@@ -141,6 +141,27 @@ for (const [step, feature, label, w, h] of [['dien-tu-dong', '04', 'Tự tạo b
   });
 }
 
+test('bản vẽ cửa: tự tạo từ bản kiến trúc (390px)', async ({ page }) => {
+  await open(page, 390, 844);
+  const title = 'E2E BV cua-tu-dong';
+  await form(page, 'cua-tu-dong', title, { 'ban-ve': join(DIR, 'nuoc.dwg') }, '02');
+  await noSideScroll(page);
+  await page.screenshot({ path: `${SHOTS}/cua-gui-390.png` });
+  await page.getByRole('button', { name: 'Gửi cho máy làm' }).click();
+  await expect(page).toHaveURL(/ban-ve\/viec/, { timeout: 30_000 });
+  const row = page.locator('[data-mobile-card]', { hasText: title });
+  await expect(row).toContainText('Xong', { timeout: 300_000 });
+  await row.click();
+  const dl = page.getByTestId('download-dwg');
+  await expect(dl).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('img', { name: 'Tờ KT-09' })).toBeVisible();
+  await noSideScroll(page);
+  await page.screenshot({ path: `${SHOTS}/cua-xong-390.png` });
+  const [d] = await Promise.all([page.waitForEvent('download'), dl.click()]);
+  expect(readFileSync((await d.path())!).subarray(0, 6).toString()).toBe('AC1021');
+  expect(await job(title)).toMatchObject({ feature: '02', step: 'cua-tu-dong', status: 'done', gemini_vnd: 0 });
+});
+
 test('file sai đuôi, file giả: báo rõ, không để việc treo', async ({ page }) => {
   await open(page, 768, 1024);
   const fake = (name: string) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from('khong phai ban ve') });

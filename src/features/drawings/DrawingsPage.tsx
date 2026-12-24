@@ -63,7 +63,7 @@ export function DrawingFeaturesPage() {
           );
         })}
       </div>
-      <Note>Gửi việc được rồi: chức năng 1 (chuẩn hóa, làm sạch bản phác, mặt tiền từ ảnh 3D) và chức năng 5 (cấp thoát nước). Các chức năng khác làm lần lượt sau.</Note>
+      <Note>Gửi việc được rồi: chức năng 1 (chuẩn hóa, làm sạch bản phác, mặt tiền từ ảnh 3D), 2 (bản vẽ cửa), 3 và 4 (điện), 5 (cấp thoát nước). Các chức năng khác làm lần lượt sau.</Note>
       <FeatureSheet feature={open} onClose={() => setOpen(null)} />
     </>
   );
@@ -155,7 +155,7 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
   const submit = () => send.mutate({
     feature: f.code, step, files, projectId: picked?.id ?? null,
     title: title.trim() || (files['ban-ve']?.name.replace(/\.dwg$/i, '') ?? ''),
-    options: step.key === 'chuan-hoa' ? { gemini } : electric ? { thang_may: lift } : f.code === '05' ? {} : { nho_chi_tret: porch, ghi_chu: note },
+    options: step.key === 'chuan-hoa' ? { gemini } : electric ? { thang_may: lift } : f.code === '05' || f.code === '02' ? {} : { nho_chi_tret: porch, ghi_chu: note },
   }, {
     onSuccess: () => { toast('Đã gửi. Máy đang làm, đóng app cũng không sao.'); onClose(); nav(pathOfSub('bvviec')); },
     onError: (e) => toast(e.message, 'error'),
@@ -181,7 +181,7 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
       {step.files.map((x) => (
         <FilePick key={x.role} spec={x} file={files[x.role]} disabled={busy} onPick={(file) => setFiles((o) => ({ ...o, [x.role]: file }))} />
       ))}
-      <Field label="Tên bộ bản vẽ" hint={step.key === 'chuan-hoa' || electric || f.code === '05' ? 'Để trống thì lấy tên file' : 'Nên ghi tên chủ nhà: file có nhiều mặt bằng thì máy dựa vào tên để chọn đúng bộ'}>
+      <Field label="Tên bộ bản vẽ" hint={step.key === 'chuan-hoa' || electric || f.code === '05' || f.code === '02' ? 'Để trống thì lấy tên file' : 'Nên ghi tên chủ nhà: file có nhiều mặt bằng thì máy dựa vào tên để chọn đúng bộ'}>
         <Input value={title} disabled={busy} maxLength={200} placeholder="VD: Nhà anh Sơn, Âu Cơ" onChange={(e) => setTitle(e.target.value)} />
       </Field>
       <Field label="Công trình (không bắt buộc)">
@@ -198,6 +198,8 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
           </div>
           <Note>Kết quả là bản nháp, kỹ sư điện phải duyệt trước khi thi công. Một lần gửi ra cả điện động lực và chiếu sáng. Chưa có mạng, tivi, camera. Chỗ máy không chắc thì ghi lại để người xem.</Note>
         </>
+      ) : f.code === '02' ? (
+        <Note>Kết quả là bản nháp. Mặt bằng chỉ có bề rộng nên chiều cao, cách sàn, vật liệu là máy đặt theo chuẩn công ty: đối chiếu mặt đứng rồi mới đặt cửa. Đếm lại số cửa từng tầng, máy có thể sót cửa cuốn, cửa lùa treo ngoài tường, cổng.</Note>
       ) : f.code === '05' ? (
         <Note>Kết quả là bản nháp để kỹ sư duyệt. Bản vẽ thiếu hộp gen, bể tự hoại, hố ga, máy bơm thì máy tự chọn chỗ và ghi lại. Chỗ ống còn đâm nhau máy ghi "Cần sửa tay". Chỉ hợp nhà phố, mặt bằng nằm ngang trong khung tên.</Note>
       ) : (
