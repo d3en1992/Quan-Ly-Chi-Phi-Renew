@@ -26,12 +26,13 @@ Vite + React 18 + TypeScript strict · Tailwind v4 (token màu ở `src/index.cs
 
 ## Cấu trúc
 ```
-src/app/            khung: App (đường dẫn, chặn quyền), DesktopShell (≥640), PhoneShell (<640), nav.ts (menu 9 tab + tab con, MỘT chỗ),
+src/app/            khung: App (đường dẫn, chặn quyền), DesktopShell (≥640), PhoneShell (<640), nav.ts (menu 10 tab + tab con, MỘT chỗ),
                     TabbedPage (dải tab con, chặn quyền theo tab con), auth.tsx, year.tsx
 src/components/ui/  nút, ô nhập, bảng trượt (Sheet), hộp xác nhận, dropdown, thẻ, pill, trạng thái tải/trống/lỗi, toast,
                     data.tsx = dải số tổng (KpiStrip), thanh lọc, HBarList, ProfitPill, Money, Pager, MobileCard, PhoneKpis (dùng lại, đừng viết mới)
 src/features/reports/  Lợi nhuận, Dashboard, Tra cứu chi phí (chỉ xem) + api.ts `useReportData()` đọc mọi bảng cho công thức
 src/features/cost-allocation/  Tỉ Trọng & Định Mức (công thức ở lib/calc/cost-allocation.ts; jsonb giữ tên trường app cũ: nhomTay, theoHdtp, nhomLoai…)
+src/features/project-files/  Hồ sơ: tệp hợp đồng, dự toán, quyết toán theo công trình (chỉ lưu trữ, không vào công thức tiền; bấm mới tải tệp)
 src/features/settlement-docs/  Bảng quyết toán gửi khách (công thức ở lib/calc/settlement-doc.ts; file Excel + bản in CHỈ nhận `CustomerDoc` từ model.ts
                     → đừng đưa giá gốc / hệ số vào đó; tự lưu + kiểm phiên bản ở DocEditor.tsx)
 src/features/equipment/  Theo Dõi TB (thêm / chuyển / sửa qua hàm kho save_equipment, transfer_equipment, edit_equipment)

@@ -92,6 +92,7 @@ Menu 9 tab (gộp 13/11/2026, `tai-lieu/KE-HOACH-GOP-TAB.md`). Quyền gắn v�
 | `ung_v1` loại công nhân | `wage_advances` | `direction`: advance (ứng) / repay (trả); `counts_in_net_pay` |
 | `ung_v1` có `autoSettle` | `payable_closures` | tất toán (app bỏ 18/11/2026, kho còn giữ); `undone_at` = đã hoàn tác |
 | `thu_v1` | `receipts` | `kind`: advance (tạm ứng) / stage (giai đoạn) / settlement (quyết toán) / other; `is_auto` |
+| (mới 24/12/2026) Hồ sơ công trình | `project_files` | `kind` = contract hợp đồng / estimate dự toán / settlement quyết toán, `storage_path` (kho documents) |
 | `hopdong_v1` | `main_contracts` | `value`, `extra_value` (giá trị phụ), `legacy_variation` (phát sinh cũ), `items` |
 | `thauphu_v1` | `subcontracts` | |
 | `quyettoan_v1` | `settlements` | `kind`: increase / decrease / replace; `amount` luôn dương; `is_final` = Chốt |
