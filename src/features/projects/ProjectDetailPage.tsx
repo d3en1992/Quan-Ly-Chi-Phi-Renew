@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { useAccess } from '@/app/auth';
 import { pathOfSub } from '@/app/nav';
+import { ProjectFilesSheet } from '@/features/project-files/ProjectFiles';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
@@ -80,6 +81,7 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
   const canEdit = hasLevel(access.permissions, 'projects', 'add');
   const canDelete = hasLevel(access.permissions, 'projects', 'full');
   const [tab, setTab] = useState<TabKey>('summary');
+  const [filesOpen, setFilesOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [dateAction, setDateAction] = useState<'complete' | 'close' | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -125,8 +127,11 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
   };
 
   const canDoc = hasLevel(access.permissions, 'settlements', 'add') && !project.is_company_overhead;
-  const actions = canEdit || canDoc ? (
+  const canFiles = (hasLevel(access.permissions, 'revenue', 'view') || canDoc) && !project.is_company_overhead;
+  const actions = canEdit || canDoc || canFiles ? (
     <>
+      {canFiles ? <Button data-testid="open-files" onClick={() => setFilesOpen(true)}><Icon name="folder_open" />Hồ sơ</Button> : null}
+      {filesOpen ? <ProjectFilesSheet projectId={project.id} projectName={project.name} onClose={() => setFilesOpen(false)} /> : null}
       {canDoc ? <Button onClick={() => navigate(`${pathOfSub('bangqt')}?moi=${project.id}`)}><Icon name="request_quote" />Lập quyết toán</Button> : null}
       {canEdit ? <>
       <Button onClick={() => setEditing(true)}><Icon name="edit" />Sửa công trình</Button>

@@ -87,13 +87,8 @@ export type ContractScan = {
   unit_price: number;
   /** Đây là bảng DỰ TOÁN (chưa ký), không phải hợp đồng */
   is_estimate: boolean;
-  /** Số hợp đồng trên giấy ("03 - XDHT"), tiền giữ bảo hành, các đợt thanh toán (24/12/2026) */
-  contract_no: string; warranty_amount: number; payment_stages: { name: string; amount: number }[];
-  /** Các dòng tính tiền của dự toán (nhóm + dòng); file Excel thì app tự đọc, không lấy phần này */
-  estimate_lines: EstimateScanLine[];
   low_confidence: string[];
 };
-export type EstimateScanLine = { group: boolean; name: string; unit: string; quantity: number; unit_price: number };
 export type SubcontractItem = { name: string; unit: string; quantity: number; unit_price: number };
 /** Hợp đồng / báo giá GIAO KHOÁN cho thầu phụ */
 export type SubcontractScan = {
@@ -295,10 +290,6 @@ const TPL: Record<ScanKind, string> = {
   "floor_areas": [{"name": "Móng", "area": 0}],  // diện tích từng phần ĐÃ NHÂN hệ số (cột số lượng m²): Móng, Trệt, Lầu 1, Lầu 2…, Sân thượng, Mái
   "unit_price": 0,             // đơn giá phần thô / m² nếu có
   "is_estimate": false,        // true nếu là bảng dự toán (chưa phải hợp đồng ký)
-  "contract_no": "",           // số hợp đồng, vd "03 - XDHT"
-  "warranty_amount": 0,        // tiền chủ đầu tư giữ lại bảo hành, đồng
-  "payment_stages": [{"name": "Đợt 1: sau khi ký hợp đồng", "amount": 0}],  // các đợt thanh toán có số tiền
-  "estimate_lines": [{"group": true, "name": "", "unit": "", "quantity": 0, "unit_price": 0}],  // dự toán: nhóm (group = true) và từng dòng CÓ thành tiền
   "low_confidence": []
  }`,
   subcontract: ` "subcontract": {
@@ -406,8 +397,6 @@ const CONTRACT_RULES = [
   'HỢP ĐỒNG / DỰ TOÁN:',
   '- floor_areas lấy ở bảng "DIỆN TÍCH XÂY DỰNG" / "DIỆN TÍCH VÀ GIÁ TRỊ PHẦN THÔ": mỗi dòng 1 phần (Móng cọc, Trệt + sân, Lầu 1, Lầu 2, Lầu 4 + ST, Mái…), area = số m² ĐÃ nhân hệ số (cột số lượng), làm tròn 2 số lẻ. Bỏ dòng TỔNG CỘNG.',
   '- value = giá trị hợp đồng; với dự toán thì lấy TỔNG GIÁ THÀNH XÂY DỰNG CÔNG TRÌNH (dòng tổng cuối cùng). unit_price = đơn giá phần thô / m².',
-  '- payment_stages: mỗi "Đợt …" ở phần phương thức thanh toán 1 dòng, bỏ đợt "thanh toán toàn bộ số tiền còn lại". warranty_amount = số tiền "giữ lại" bảo hành ở đợt cuối.',
-  '- estimate_lines: chép đúng thứ tự bảng tính tiền: dòng nhóm ("I. ĐÁ HOA CƯƠNG VÀ GẠCH") group = true, rồi từng dòng có khối lượng và đơn giá. Phần thô tính theo m² thì mỗi tầng 1 dòng, unit_price = đơn giá chung. Bỏ dòng TỔNG, dòng diễn giải công việc, dòng không có tiền. Không có bảng dự toán thì để [].',
   '- Số điện thoại chủ nhà chỉ chữ số. Tên gọi ngắn (customer_name) kiểu "A Nhật", "Cô Sáu", "C Hương".',
 ];
 
@@ -728,11 +717,6 @@ export function normalizeScan(raw: unknown, ctx: ScanContext, fallbackKind: Scan
         floor_areas: areas.map((a) => ({ name: str(a.name), area: Math.round(toQuantity(a.area) * 100) / 100 }))
           .filter((a) => a.name && a.area > 0 && !/^t[oổ]ng/i.test(a.name)),
         unit_price: toMoney(c.unit_price), is_estimate: c.is_estimate === true,
-        contract_no: str(c.contract_no).slice(0, 60), warranty_amount: toMoney(c.warranty_amount),
-        payment_stages: (Array.isArray(c.payment_stages) ? c.payment_stages.filter(isObj) : []).map((x) => ({ name: str(x.name).slice(0, 200), amount: toMoney(x.amount) })).filter((x) => x.amount > 0),
-        estimate_lines: (Array.isArray(c.estimate_lines) ? c.estimate_lines.filter(isObj) : [])
-          .map((x) => ({ group: x.group === true, name: str(x.name).slice(0, 300), unit: str(x.unit).slice(0, 20), quantity: x.group === true ? 0 : toQuantity(x.quantity), unit_price: x.group === true ? 0 : toMoney(x.unit_price) }))
-          .filter((x) => x.name && (x.group || (x.quantity > 0 && x.unit_price > 0 && !/^(t[oổ]ng|c[oộ]ng)(\s|$)/i.test(x.name)))),
         low_confidence: strs(c.low_confidence),
       },
     };

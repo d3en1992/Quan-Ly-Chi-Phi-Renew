@@ -30,7 +30,7 @@ export function docFromInput(input: PreparedInput | null): Doc | null {
 }
 
 /** Tệp người dùng chọn (nút "Thêm ảnh / tệp"): ảnh thu nhỏ; PDF trên 3 MB thì nén; Excel, Word giữ nguyên */
-async function docFromFile(file: File): Promise<Doc> {
+export async function docFromFile(file: File): Promise<Doc> {
   const lower = file.name.toLowerCase();
   if (file.type.startsWith('image/')) return docOf((await prepareImage(file)).blob, 'jpg');
   const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf');

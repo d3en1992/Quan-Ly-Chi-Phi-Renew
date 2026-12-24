@@ -275,7 +275,7 @@ export function diffFromCosts(current: readonly DocLine[], fresh: readonly DocLi
   }
   // Chỉ xét nguồn mà bản lập lại quản lý; dòng chọn tay (hóa đơn lẻ, tuần) không coi là "mất"
   for (const c of cur.values()) {
-    if (!seen.has(c.key) && !/^(expense|est):|@/.test(c.key)) out.push({ key: c.key, kind: 'gone', name: c.name, edited: c.edited, before: docLineAmount(c), after: 0, fresh: null, group: '' });
+    if (!seen.has(c.key) && !/^expense:|@/.test(c.key)) out.push({ key: c.key, kind: 'gone', name: c.name, edited: c.edited, before: docLineAmount(c), after: 0, fresh: null, group: '' });
   }
   return out;
 }

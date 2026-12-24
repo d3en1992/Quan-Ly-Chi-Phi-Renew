@@ -11,25 +11,24 @@ import { Field, MoneyInput, Select } from '@/components/ui/input';
 import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
-import { buildRepairLines, docAdvance, docTotals, DOC_DEFAULTS, docItem, estimateTotal, inYearLoose, mainContractTotal, snapshotEstimate, toYearFilter, type DocKind, type DocNames } from '@/lib/calc';
+import { buildRepairLines, docAdvance, docTotals, DOC_DEFAULTS, docItem, inYearLoose, mainContractTotal, toYearFilter, type DocKind, type DocNames } from '@/lib/calc';
 import { formatDate, formatMoney } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
 import { useCustomersLite, useProjectsFull, type CustomerLite, type ProjectFull } from '@/features/projects/api';
 import { useProjectIdsInYear, useReportData, type ReportData } from '@/features/reports/api';
 import { matchesSearch, todayIso } from '@/features/reports/shared';
 import { useRevData, type RevData } from '@/features/revenue/api';
-import { useEstimates, type Estimate } from '@/features/revenue/estimates';
 import { useCreateDoc, useSettlementDocs, useWorkerRoles } from './api';
 import { DocEditor } from './DocEditor';
 import { COMPANY_TITLE, DOC_TITLE, KIND_NAME, lastLaborPrices, contractBasis, docNoFor, docOverhead, moneyOf } from './model';
 import type { DocDraft, SettlementDoc } from './schema';
 
-type Loaded = { docs: SettlementDoc[]; report: ReportData; rev: RevData; projects: ProjectFull[]; customers: CustomerLite[]; names: DocNames; estimates: Estimate[] };
+type Loaded = { docs: SettlementDoc[]; report: ReportData; rev: RevData; projects: ProjectFull[]; customers: CustomerLite[]; names: DocNames };
 
 export function SettlementDocsPage() {
-  const docsQ = useSettlementDocs(), reportQ = useReportData(), revQ = useRevData(), projectsQ = useProjectsFull(), customersQ = useCustomersLite(), rolesQ = useWorkerRoles(), estimatesQ = useEstimates();
+  const docsQ = useSettlementDocs(), reportQ = useReportData(), revQ = useRevData(), projectsQ = useProjectsFull(), customersQ = useCustomersLite(), rolesQ = useWorkerRoles();
   const header = <PageHeader title="Bảng Quyết Toán" sub="Tờ quyết toán gửi khách, lập từ chi phí trong app" />;
-  const qs = [docsQ, reportQ, revQ, projectsQ, rolesQ, estimatesQ];
+  const qs = [docsQ, reportQ, revQ, projectsQ, rolesQ];
   const failed = qs.find((q) => q.isError);
   const report = reportQ.data, roles = rolesQ.data;
   const names = useMemo<DocNames | null>(() => (report && roles ? {
@@ -37,15 +36,15 @@ export function SettlementDocsPage() {
     workerRole: (id) => (id ? roles.get(id) ?? '' : ''), worker: (id) => (id ? report.workerName.get(id) ?? '' : ''),
   } : null), [report, roles]);
   if (failed) return <>{header}<Card><ErrorState error={failed.error} onRetry={() => qs.forEach((q) => { if (q.isError) void q.refetch(); })} /></Card></>;
-  if (!docsQ.data || !report || !revQ.data || !projectsQ.data || !names || !estimatesQ.data) return <>{header}<Card><LoadingState label="Đang tải bảng quyết toán…" /></Card></>;
-  return <LoadedView docs={docsQ.data} report={report} rev={revQ.data} projects={projectsQ.data} customers={customersQ.data ?? []} names={names} estimates={estimatesQ.data} />;
+  if (!docsQ.data || !report || !revQ.data || !projectsQ.data || !names) return <>{header}<Card><LoadingState label="Đang tải bảng quyết toán…" /></Card></>;
+  return <LoadedView docs={docsQ.data} report={report} rev={revQ.data} projects={projectsQ.data} customers={customersQ.data ?? []} names={names} />;
 }
 
 function LoadedView(p: Loaded) {
   const [params, setParams] = useSearchParams();
   const id = params.get('doc');
   const cur = id ? p.docs.find((d) => d.id === id) : undefined;
-  if (cur) return <DocEditor key={cur.id} server={cur} docs={p.docs} report={p.report} rev={p.rev} names={p.names} estimate={p.estimates.find((e) => e.project_id === cur.project_id)} onOpen={(x) => setParams({ doc: x })} onClose={() => setParams({})} />;
+  if (cur) return <DocEditor key={cur.id} server={cur} docs={p.docs} report={p.report} rev={p.rev} names={p.names} onOpen={(x) => setParams({ doc: x })} onClose={() => setParams({})} />;
   if (id) return <Card><EmptyState icon="request_quote" title="Bảng quyết toán này không còn"><button type="button" className="text-accent" onClick={() => setParams({})}>Về danh sách</button></EmptyState></Card>;
   return <DocList {...p} startWith={params.get('moi')} open={(x) => setParams({ doc: x })} clearStart={() => setParams({}, { replace: true })} />;
 }
@@ -56,7 +55,7 @@ const guessKind = (p: ProjectFull | undefined, rev: RevData): DocKind => {
   return p?.kind === 'new_build' || (c && mainContractTotal(c) > 0) ? 'contract' : 'repair';
 };
 
-function DocList({ docs, report, rev, projects, customers, names, estimates, startWith, open, clearStart }: Loaded & { startWith: string | null; open: (id: string) => void; clearStart: () => void }) {
+function DocList({ docs, report, rev, projects, customers, names, startWith, open, clearStart }: Loaded & { startWith: string | null; open: (id: string) => void; clearStart: () => void }) {
   const access = useAccess();
   const phone = useLayoutMode() === 'phone';
   const toast = useToast();
@@ -82,7 +81,6 @@ function DocList({ docs, report, rev, projects, customers, names, estimates, sta
   const built = useMemo(() => (projectId && kind === 'repair' ? buildRepairLines(projectId, report, prices, names, overhead) : null), [projectId, kind, report, prices, names, overhead]);
   const advance = projectId ? docAdvance(rev.receipts, projectId) : 0;
   const contract = projectId ? rev.contractOf(projectId) : undefined;
-  const estimate = projectId && kind === 'contract' ? estimates.find((e) => e.project_id === projectId) : undefined;
   const draft = (): DocDraft => {
     const date = todayIso();
     const cus = customers.find((c) => c.id === project?.customer_id);
@@ -92,7 +90,7 @@ function DocList({ docs, report, rev, projects, customers, names, estimates, sta
         company: COMPANY_TITLE, title: DOC_TITLE[kind], owner: (cus?.full_name || cus?.name || rev.ownerOf(projectId)).toLocaleUpperCase('vi'), address: project?.address || cus?.address || '',
         scope: project?.scope_note || '', basis: kind === 'contract' && contract ? contractBasis(contract) : '', place: 'TP HCM', rounding: { mode: kind === 'repair' ? 'auto' : 'none', value: 0 },
       },
-      lines: { up: built?.lines.length ? built.lines : [docItem()], down: [] }, estimate: estimate ? snapshotEstimate(estimate.id, estimate.lines) : null,
+      lines: { up: built?.lines.length ? built.lines : [docItem()], down: [] },
       contract_value: kind === 'contract' && contract ? mainContractTotal(contract) : 0, advance_amount: advance, warranty_amount: kind === 'contract' ? contract?.warranty_amount ?? (project?.kind === 'new_build' ? DOC_DEFAULTS.warranty : 0) : 0,
     };
   };
@@ -171,9 +169,6 @@ function DocList({ docs, report, rev, projects, customers, names, estimates, sta
         ) : null}
         {project && kind === 'contract' ? (
           <Note icon={contract ? 'info' : 'warning'}>{contract ? <>Giá trị hợp đồng {formatMoney(mainContractTotal(contract))}, khách đã ứng {formatMoney(advance)}. </> : 'Công trình chưa có hợp đồng chính trong app, nhập giá trị sau khi lập. '}Phần phát sinh tự thêm trong bảng: gõ tay hoặc chọn từ công, hóa đơn, thầu phụ.</Note>
-        ) : null}
-        {project && kind === 'contract' ? (
-          <Note icon={estimate ? 'info' : 'warning'}>{estimate ? <>Có dự toán {formatMoney(estimateTotal(estimate.lines))}: app điền sẵn là làm đúng dự toán, chỉ cần sửa dòng làm khác.</> : 'Chưa có dự toán. Thêm ở Thu & Lãi › Hợp đồng chính để app tự đối chiếu phát sinh.'}</Note>
         ) : null}
       </Sheet>
     </>

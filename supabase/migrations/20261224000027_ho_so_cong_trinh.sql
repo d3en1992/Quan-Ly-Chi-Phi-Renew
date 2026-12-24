@@ -1,22 +1,22 @@
--- GĐ99 (24/12/2026): DỰ TOÁN đã chốt với khách, nằm trong hợp đồng chính → quyết toán đối chiếu từng dòng, tự ra phát sinh tăng / giảm.
--- Dự toán KHÔNG vào công thức doanh thu / lợi nhuận: giá trị hợp đồng (main_contracts.value) vẫn là nguồn duy nhất.
+-- GĐ99 (24/12/2026): HỒ SƠ CÔNG TRÌNH — lưu trữ hợp đồng, dự toán, quyết toán (tệp gốc) từ 2019. Mỗi tệp 1 dòng.
+-- Chỉ để tra lại, KHÔNG vào công thức tiền nào. Bảng chỉ có tên + đường dẫn nên nhẹ; tệp nằm ở kho `documents`, bấm xem mới tải.
 
--- 1) Hợp đồng chính: số HĐ, tiền giữ bảo hành, các đợt thanh toán
+-- 1) Hợp đồng chính: số HĐ + tiền giữ bảo hành → bảng quyết toán tự điền căn cứ hợp đồng
 alter table public.main_contracts
-  add column if not exists contract_no      text,
-  add column if not exists warranty_amount  bigint check (warranty_amount >= 0),   -- null = chưa ghi
-  add column if not exists payment_stages   jsonb default '[]'::jsonb;             -- [{name, amount}] theo điều 3.3 của hợp đồng
+  add column if not exists contract_no     text,
+  add column if not exists warranty_amount bigint check (warranty_amount >= 0);   -- null = chưa ghi
 comment on column public.main_contracts.contract_no is 'Số hợp đồng trên giấy, vd "03 - XDHT"';
 
--- 2) Dự toán: mỗi công trình 1 bản đã chốt
-create table public.estimates (
+-- 2) Hồ sơ
+create table public.project_files (
   id            uuid primary key default gen_random_uuid(),
   company_id    uuid not null default public.current_company_id() references public.companies(id),
   project_id    uuid not null references public.projects(id),
-  date          date,
-  total_amount  bigint not null default 0,                 -- tổng các dòng (app tính)
-  lines         jsonb not null default '[]'::jsonb,        -- nhóm / dòng [{id,type,name,unit,qty,price,note,scope}]; scope ở nhóm: fixed = khoán gọn, actual = quyết toán theo thực tế
-  source_file   text,                                      -- tên file gốc (để tra lại)
+  kind          text not null check (kind in ('contract', 'estimate', 'settlement')),   -- hợp đồng / dự toán / quyết toán
+  name          text not null,                       -- tên tệp gốc
+  storage_path  text not null unique,                -- kho documents
+  size_bytes    int not null default 0,
+  amount        bigint,                              -- giá trị ghi trong tệp (nếu biết)
   note          text,
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now(),
@@ -24,29 +24,47 @@ create table public.estimates (
   deleted_by    uuid references auth.users(id),
   created_by    uuid references auth.users(id) default auth.uid()
 );
-comment on table public.estimates is 'Dự toán đã chốt với khách (mỗi công trình 1 bản)';
-create unique index estimates_project_uq on public.estimates (project_id) where deleted_at is null;
+comment on table public.project_files is 'Hồ sơ công trình: tệp hợp đồng, dự toán, quyết toán (lưu trữ)';
+create index project_files_project_idx on public.project_files (project_id);
 
-alter table public.estimates enable row level security;
-create trigger estimates_stamp before insert or update on public.estimates for each row execute function public.stamp_row();
-create policy estimates_select on public.estimates for select to authenticated using (
+alter table public.project_files enable row level security;
+create trigger project_files_stamp before insert or update on public.project_files for each row execute function public.stamp_row();
+create policy project_files_select on public.project_files for select to authenticated using (
   company_id = (select public.current_company_id()) and (select public.has_any_permission('{revenue,settlements}'::text[], 'view')) and ((select public.sees_all_projects()) or project_id in (select public.my_project_ids())));
-create policy estimates_insert on public.estimates for insert to authenticated with check (
+create policy project_files_insert on public.project_files for insert to authenticated with check (
   company_id = (select public.current_company_id()) and (select public.has_permission('revenue', 'add')) and ((select public.sees_all_projects()) or project_id in (select public.my_project_ids())));
-create policy estimates_update on public.estimates for update to authenticated using (
+create policy project_files_update on public.project_files for update to authenticated using (
   company_id = (select public.current_company_id()) and public.can_edit_row('{revenue}'::text[], created_by) and ((select public.sees_all_projects()) or project_id in (select public.my_project_ids())))
   with check (company_id = (select public.current_company_id()) and ((select public.sees_all_projects()) or project_id in (select public.my_project_ids())));
-create policy estimates_delete on public.estimates for delete to authenticated using (
+create policy project_files_delete on public.project_files for delete to authenticated using (
   company_id = (select public.current_company_id()) and deleted_at is not null and (select public.has_permission('revenue', 'full'))
   and (select public.has_special('purge_trash')) and ((select public.sees_all_projects()) or project_id in (select public.my_project_ids())));
+alter publication supabase_realtime add table public.project_files;
 
-alter publication supabase_realtime add table public.estimates;
+-- Đọc tệp = đọc được dòng hồ sơ đang giữ tệp đó
+drop policy if exists documents_select on storage.objects;
+create policy documents_select on storage.objects for select to authenticated
+  using (bucket_id = 'documents'
+         and (storage.foldername(name))[1] = (select public.current_company_id())::text
+         and (owner_id = (select auth.uid())::text
+              or exists (select 1 from public.payments x where objects.name = any (x.attachment_paths))
+              or exists (select 1 from public.receipts x where objects.name = any (x.attachment_paths))
+              or exists (select 1 from public.main_contracts x where objects.name = any (x.attachment_paths))
+              or exists (select 1 from public.subcontracts x where objects.name = any (x.attachment_paths))
+              or exists (select 1 from public.project_files x where x.storage_path = objects.name)));
 
--- 3) Bảng quyết toán: bản chụp dự toán + số làm thật
-alter table public.settlement_docs add column if not exists estimate jsonb;
-comment on column public.settlement_docs.estimate is 'Bản chụp dự toán lúc lập + khối lượng / giá thực tế từng dòng; null = không đối chiếu dự toán';
+drop policy if exists documents_delete on storage.objects;
+create policy documents_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'documents'
+         and (storage.foldername(name))[1] = (select public.current_company_id())::text
+         and owner_id = (select auth.uid())::text
+         and not exists (select 1 from public.payments x where objects.name = any (x.attachment_paths))
+         and not exists (select 1 from public.receipts x where objects.name = any (x.attachment_paths))
+         and not exists (select 1 from public.main_contracts x where objects.name = any (x.attachment_paths))
+         and not exists (select 1 from public.subcontracts x where objects.name = any (x.attachment_paths))
+         and not exists (select 1 from public.project_files x where x.storage_path = objects.name));
 
--- Thùng rác (giữ nguyên các bảng cũ, thêm estimates)
+-- Thùng rác (giữ nguyên các bảng cũ, thêm project_files)
 create or replace function public._trash_edit_mods(p_table text) returns text[]
 language sql immutable set search_path = '' as $$
   select case p_table
@@ -73,7 +91,7 @@ language sql immutable set search_path = '' as $$
     when 'schedule_tasks' then '{schedule}'
     when 'shops' then '{contacts}'
     when 'settlement_docs' then '{settlements}'
-    when 'estimates' then '{revenue}'
+    when 'project_files' then '{revenue}'
     else null end
 $$;
 
@@ -84,7 +102,7 @@ language sql immutable as $$
     'customers', 'employees', 'workers', 'subcontractors', 'suppliers', 'catalog_items', 'contact_private', 'projects',
     'profile_projects', 'expenses', 'expense_lines', 'timesheet_weeks', 'timesheet_lines', 'wage_advances', 'main_contracts',
     'subcontracts', 'settlements', 'receipts', 'payable_closures', 'payments', 'payment_allocations', 'equipment',
-    'cost_allocations', 'schedule_templates', 'schedule_plans', 'schedule_phases', 'schedule_tasks', 'schedule_notes', 'settlement_docs', 'estimates'
+    'cost_allocations', 'schedule_templates', 'schedule_plans', 'schedule_phases', 'schedule_tasks', 'schedule_notes', 'settlement_docs', 'project_files'
   ]
 $$;
 revoke execute on function public._backup_tables() from public, anon, authenticated;
@@ -93,7 +111,7 @@ create or replace function public.admin_wipe_business_data(target_company uuid) 
 language plpgsql security definer set search_path = '' as $$
 begin
   delete from public.settlement_docs     where company_id = target_company;
-  delete from public.estimates           where company_id = target_company;
+  delete from public.project_files       where company_id = target_company;
   delete from public.schedule_notes      where company_id = target_company;
   delete from public.schedule_tasks      where company_id = target_company;
   delete from public.schedule_phases     where company_id = target_company;

@@ -278,15 +278,6 @@ describe('_shared/scan — nút AI: tiền ứng, thu tiền, hợp đồng th�
     expect(r.contract.floor_areas).toEqual([{ name: 'Móng cọc', area: 32 }, { name: 'Lầu 4 + ST', area: 39.12 }]);
     expect(r.contract).toMatchObject({ is_estimate: true, unit_price: 3_000_000 });
   });
-  it('hợp đồng: số HĐ, bảo hành, đợt thanh toán, dòng dự toán; AI không trả thì để trống', () => {
-    const r = normalizeScan({ kind: 'contract', contract: { value: 3_065_000_000, contract_no: '03 - XDHT', warranty_amount: '40,000,000', payment_stages: [{ name: 'Đợt 1: sau khi ký', amount: '300,000,000' }, { name: 'Đợt 10: còn lại', amount: 0 }],
-      estimate_lines: [{ group: true, name: 'ĐÁ, GẠCH' }, { name: 'Gạch nền', unit: 'm2', quantity: 82.305, unit_price: 350_000 }, { name: 'TỔNG CỘNG', quantity: 1, unit_price: 374_940_000 }, { name: 'Diễn giải' }] } }, c2);
-    if (r.kind !== 'contract') throw new Error('sai loại');
-    expect(r.contract).toMatchObject({ contract_no: '03 - XDHT', warranty_amount: 40_000_000, payment_stages: [{ name: 'Đợt 1: sau khi ký', amount: 300_000_000 }] });
-    expect(r.contract.estimate_lines).toEqual([{ group: true, name: 'ĐÁ, GẠCH', unit: '', quantity: 0, unit_price: 0 }, { group: false, name: 'Gạch nền', unit: 'm2', quantity: 82.305, unit_price: 350_000 }]);
-    const empty = normalizeScan({ kind: 'contract', contract: { value: 1 } }, c2);
-    expect(empty.kind === 'contract' && empty.contract).toMatchObject({ contract_no: '', warranty_amount: 0, payment_stages: [], estimate_lines: [] });
-  });
   it('hợp đồng thầu phụ: khớp thầu phụ, bỏ dòng tổng', () => {
     const r = normalizeScan({ kind: 'subcontract', subcontract: { date: '10/11/2026', value: '45.000.000', subcontractor_text: 'Hà điện nước',
       items: [{ name: 'Đi ống', unit: 'm2', quantity: '150', unit_price: 300000 }, { name: 'TỔNG CỘNG', unit_price: 45000000 }] } }, c2);

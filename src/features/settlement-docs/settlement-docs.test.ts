@@ -8,7 +8,7 @@ import type { DocDraft } from './schema';
 
 const header = (o = {}) => ({ company: '', title: '', owner: 'ANH PHƯỢNG', address: '80/8 Phan Đình Phùng', scope: '', basis: '', place: 'TP HCM', rounding: { mode: 'auto' as const, value: 0 }, ...o });
 const phuong = (): DocDraft => ({
-  project_id: 'p', kind: 'repair', status: 'draft', doc_no: '12/2026-QTSC/NH', date: '2026-12-23', header: header(), contract_value: 0, advance_amount: 40_000_000, warranty_amount: 0, estimate: null,
+  project_id: 'p', kind: 'repair', status: 'draft', doc_no: '12/2026-QTSC/NH', date: '2026-12-23', header: header(), contract_value: 0, advance_amount: 40_000_000, warranty_amount: 0,
   lines: { down: [], up: [
     docGroup('CHI PHÍ NHÂN CÔNG'), docItem({ name: 'Thợ hồ', unit: 'Công', qty: 53.5, price: 700_000, base: 33_333_333, key: 'labor:tho' }), docItem({ name: 'Phụ hồ', unit: 'Công', qty: 31.5, price: 550_000, base: 14_205_000 }), docItem({ name: 'Vận chuyển', unit: 'Xe', qty: 2, price: 500_000, base: 300_000 }),
     docGroup('NHÓM TRỐNG'), docGroup('CHI PHÍ VẬT TƯ'), docItem({ name: 'Vật tư', unit: 'TB', qty: 1, price: 23_225_000, base: 23_225_000 }), docItem(),

@@ -16,11 +16,9 @@ const contractSchema = z.object({
   customer_name: z.string().nullable(), description: z.string().nullable(), created_by: z.string().nullable(), created_at: z.string().nullable(),
   /** Ảnh / PDF / Excel hợp đồng (kho documents, migration …021) */
   attachment_paths: z.array(z.string()).nullable(),
-  /** Số HĐ trên giấy, tiền giữ bảo hành (null = chưa ghi), các đợt thanh toán (migration …027) */
+  /** Số HĐ trên giấy, tiền giữ bảo hành (null = chưa ghi) — migration …027 */
   contract_no: z.string().nullable(), warranty_amount: z.number().nullable(),
-  payment_stages: z.array(z.object({ name: z.string().catch(''), amount: money.catch(0) })).nullable().catch([]),
 });
-export type PaymentStage = { name: string; amount: number };
 const receiptSchema = z.object({
   id: z.string(), project_id: z.string(), date: z.string(), amount: money, kind: z.string(), is_auto: z.boolean(), settlement_id: z.string().nullable(),
   note: z.string().nullable(), created_by: z.string().nullable(), created_at: z.string().nullable(),
@@ -117,7 +115,7 @@ export type ContractInput = {
   /** Chỉ hợp đồng MỚI: ảnh / tệp đã tải lên kho */
   attachmentPaths?: string[];
   /** undefined = không đụng */
-  contractNo?: string; warranty?: number | null; stages?: PaymentStage[];
+  contractNo?: string; warranty?: number | null;
 };
 const contractInputSchema = z.object({
   projectId: z.string().uuid('Chọn công trình'), date: isoDate, value: z.number().int().min(0), extra: z.number().int().min(0), variation: z.number().int(),
@@ -133,7 +131,6 @@ export function useSaveContract() {
         project_id: v.projectId, date: v.date, value: v.value, extra_value: v.extra, legacy_variation: v.variation, description: v.description.trim() || null,
         customer_name: v.customerName.trim() || null, items: v.items.filter((i) => i.name.trim() || i.sl || i.donGia),
         ...(v.contractNo !== undefined ? { contract_no: v.contractNo.trim() || null } : {}), ...(v.warranty !== undefined ? { warranty_amount: v.warranty } : {}),
-        ...(v.stages !== undefined ? { payment_stages: v.stages.filter((s) => s.name.trim() || s.amount) } : {}),
       };
       if (v.id) {
         const { data, error } = await sb.from('main_contracts').update(row).eq('id', v.id).select('id');

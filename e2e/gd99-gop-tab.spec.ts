@@ -44,7 +44,7 @@ const CASES: { user: string; tabs: string[]; subs: Record<string, string[]>; blo
   {
     user: 'e2e.gd',
     tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'thulai', 'quyettoan_tab', 'kehoach', 'thietbi', 'dashboard', 'banve', 'trolyai', 'caidat'],
-    subs: { '/thu-lai': ['HỢP ĐỒNG CHÍNH', 'THU TIỀN', 'LỢI NHUẬN'], '/quyet-toan': ['BẢNG QUYẾT TOÁN', 'SỔ QUYẾT TOÁN'], '/cai-dat': ['DANH BẠ', 'DANH MỤC', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'] },
+    subs: { '/thu-lai': ['HỢP ĐỒNG CHÍNH', 'THU TIỀN', 'HỒ SƠ', 'LỢI NHUẬN'], '/quyet-toan': ['BẢNG QUYẾT TOÁN', 'SỔ QUYẾT TOÁN'], '/cai-dat': ['DANH BẠ', 'DANH MỤC', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'] },
     blocked: ['/cai-dat/tai-khoan', '/cai-dat/phan-quyen'],
   },
 ];

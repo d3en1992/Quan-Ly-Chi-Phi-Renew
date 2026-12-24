@@ -14,8 +14,8 @@ import { Sheet } from '@/components/ui/sheet';
 import { SheetKeysHint } from '@/components/ui/sheet-grid';
 import { useToast } from '@/components/ui/toast';
 import {
-  applyChanges, applyCompare, buildRepairLines, diffFromCosts, docAdvance, docGroup, docItem, docLinesTotal, docProfit, docTotals, insertIntoGroup, mainContractTotal, snapshotEstimate,
-  type CompareLine, type DocChange, type DocLine, type DocNames, type DocSection,
+  applyChanges, buildRepairLines, diffFromCosts, docAdvance, docGroup, docItem, docLinesTotal, docProfit, docTotals, insertIntoGroup, mainContractTotal,
+  type DocChange, type DocLine, type DocNames, type DocSection,
 } from '@/lib/calc';
 import { formatMoney } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
@@ -23,11 +23,10 @@ import { cn } from '@/lib/utils';
 import { canEditRow } from '@/features/payments/shared';
 import type { ReportData } from '@/features/reports/api';
 import type { RevData } from '@/features/revenue/api';
-import type { Estimate } from '@/features/revenue/estimates';
 import { ConflictError, saveDoc, useCreateDoc, useDeleteDoc, useDocCache } from './api';
 import { CostPicker, type PickTab } from './CostPicker';
+import { ProjectFilesSheet } from '@/features/project-files/ProjectFiles';
 import { DocGrid } from './DocGrid';
-import { EstimateCompare } from './EstimateCompare';
 import { docFileName, DOC_TITLE, DOWN_TITLE, KIND_NAME, docNoFor, docOverhead, lastLaborPrices, moneyOf, priceHints, toCustomerDoc, UP_TITLE, withDocDate } from './model';
 import { Paper, PrintCopy, printDoc } from './Paper';
 import { PhoneLines } from './PhoneLines';
@@ -109,8 +108,8 @@ const SAVE_TEXT: Record<SaveState, string> = { saved: 'Đã lưu', dirty: 'Đang
 
 type MetaChange = { key: 'advance' | 'contract'; label: string; before: number; after: number };
 
-export function DocEditor({ server, docs, report, rev, names, estimate, onOpen, onClose }: {
-  server: SettlementDoc; docs: SettlementDoc[]; report: ReportData; rev: RevData; names: DocNames; estimate: Estimate | undefined; onOpen: (id: string) => void; onClose: () => void;
+export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }: {
+  server: SettlementDoc; docs: SettlementDoc[]; report: ReportData; rev: RevData; names: DocNames; onOpen: (id: string) => void; onClose: () => void;
 }) {
   const access = useAccess();
   const phone = useLayoutMode() === 'phone';
@@ -125,6 +124,7 @@ export function DocEditor({ server, docs, report, rev, names, estimate, onOpen, 
   const [pick, setPick] = useState<PickTab | null>(null);
   const [refresh, setRefresh] = useState<{ lines: DocChange[]; meta: MetaChange[]; on: Set<string> } | null>(null);
   const [asking, setAsking] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
 
   const editable = hasLevel(access.permissions, 'settlements', 'add') && canEditRow(access, 'settlements', server.created_by);
   const locked = !editable || doc.status === 'sent';
@@ -141,9 +141,6 @@ export function DocEditor({ server, docs, report, rev, names, estimate, onOpen, 
   const set = <K extends keyof DocDraft>(k: K, v: DocDraft[K]) => setDoc((d) => ({ ...d, [k]: v }));
   const setHeader = (p: Partial<DocHeader>) => setDoc((d) => ({ ...d, header: { ...d.header, ...p } }));
   const setLines = (s: DocSection, v: DocLine[]) => setDoc((d) => ({ ...d, lines: { ...d.lines, [s]: v } }));
-  /** Sửa đối chiếu → ghi lại dòng tăng / giảm tương ứng; dòng gõ tay giữ nguyên */
-  const setCompare = (id: string, lines: CompareLine[]) => setDoc((d) => ({ ...d, estimate: { estimate_id: id, lines }, lines: applyCompare(d.lines, lines) }));
-  const loadEstimate = () => { if (estimate) { setCompare(estimate.id, snapshotEstimate(estimate.id, estimate.lines, doc.estimate).lines); toast('Đã nạp dự toán, số thực tế đã nhập còn giữ'); } };
   const rounding = doc.header.rounding;
 
   const openRefresh = () => {
@@ -254,6 +251,7 @@ export function DocEditor({ server, docs, report, rev, names, estimate, onOpen, 
       <DropdownMenu>
         <DropdownTrigger asChild><Button aria-label="Thao tác khác" data-testid="doc-more"><Icon name="more_horiz" />Khác</Button></DropdownTrigger>
         <DropdownContent>
+          <DropdownItem onSelect={() => setFilesOpen(true)}><Icon name="folder_open" />Xem hợp đồng, dự toán</DropdownItem>
           {locked ? null : <DropdownItem onSelect={openRefresh}><Icon name="sync" />Lấy lại số từ chi phí</DropdownItem>}
           {editable ? <DropdownItem onSelect={() => set('status', doc.status === 'sent' ? 'draft' : 'sent')}><Icon name={doc.status === 'sent' ? 'lock_open' : 'send'} />{doc.status === 'sent' ? 'Mở khóa để sửa' : 'Đánh dấu đã gửi (khóa)'}</DropdownItem> : null}
           {hasLevel(access.permissions, 'settlements', 'add') ? <DropdownItem onSelect={duplicate}><Icon name="content_copy" />Nhân bản</DropdownItem> : null}
@@ -296,13 +294,12 @@ export function DocEditor({ server, docs, report, rev, names, estimate, onOpen, 
             </Card>
             {summary}
           </div>
-          {doc.kind === 'contract' && doc.estimate ? <EstimateCompare lines={doc.estimate.lines} disabled={locked} phone={phone} onChange={(v) => setCompare(doc.estimate!.estimate_id, v)} onReload={estimate ? loadEstimate : undefined} /> : null}
-          {doc.kind === 'contract' && !doc.estimate && estimate && !locked ? <div><Button data-testid="est-load" onClick={loadEstimate}><Icon name="request_quote" />Đối chiếu với dự toán {formatMoney(estimate.total_amount)}</Button></div> : null}
           {section('up')}
           {section('down')}
-          <Note>File tải về và bản in chỉ có các cột của khách. {doc.estimate ? 'Dòng lấy từ đối chiếu dự toán thì sửa ở khối Đối chiếu, sửa thẳng ở dưới sẽ bị ghi đè lần đối chiếu sau. ' : ''}Khối lượng, đơn giá sửa ở đây không làm đổi chi phí, chấm công hay lợi nhuận trong app.</Note>
+          <Note>File tải về và bản in chỉ có các cột của khách. Khối lượng, đơn giá sửa ở đây không làm đổi chi phí, chấm công hay lợi nhuận trong app.</Note>
         </>
       )}
+      {filesOpen ? <ProjectFilesSheet projectId={doc.project_id} projectName={projectName} onClose={() => setFilesOpen(false)} /> : null}
       <PrintCopy doc={paper} />
       <CostPicker tab={pick} setTab={setPick} data={report} projectId={doc.project_id} names={names} prices={prices} used={used}
         onAdd={(g, items) => setDoc((d) => ({ ...d, lines: { ...d.lines, up: insertIntoGroup(d.lines.up, g, items) } }))} />

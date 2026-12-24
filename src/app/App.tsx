@@ -27,6 +27,7 @@ import { SchedulePage } from '@/features/schedule/SchedulePage';
 import { TrashPage } from '@/features/trash/TrashPage';
 import { ExportPage } from '@/features/export/ExportPage';
 import { RevenuePage } from '@/features/revenue/RevenuePage';
+import { ProjectFilesPage } from '@/features/project-files/ProjectFilesPage';
 import { SettlementsPage } from '@/features/revenue/SettlementsPage';
 import { SettlementDocsPage } from '@/features/settlement-docs/SettlementDocsPage';
 import {
@@ -79,6 +80,7 @@ const SUB_PAGES: Record<string, (go: (subKey: string) => void) => ReactNode> = {
   thutien: () => <RevenuePage tab="receipts" />,
   quyettoan: () => <SettlementsPage />,
   bangqt: () => <SettlementDocsPage />,
+  hoso: () => <ProjectFilesPage />,
   loinhuan: () => <ProfitPage />,
   tiendo: () => <SchedulePage />,
   titrong: (go) => <CostAllocationPage tab="alloc" onTabChange={(t) => go(ALLOC_SUB[t])} />,

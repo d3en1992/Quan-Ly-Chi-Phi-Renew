@@ -56,6 +56,7 @@ export const NAV_TABS: NavItem[] = [
     subs: [
       { key: 'hdchinh', slug: 'hop-dong', label: 'Hợp đồng chính', short: 'HĐ chính', hint: 'Hợp đồng chính với khách hàng, mỗi công trình 1 hợp đồng', module: 'revenue', aka: 'doanh thu' },
       { key: 'thutien', slug: 'thu-tien', label: 'Thu tiền', hint: 'Phiếu thu và tiến độ thu theo công trình', module: 'revenue' },
+      { key: 'hoso', slug: 'ho-so', label: 'Hồ sơ', hint: 'Hợp đồng, dự toán, quyết toán đã lưu của từng công trình', module: 'revenue', aka: 'hợp đồng dự toán lưu trữ tệp' },
       { key: 'loinhuan', slug: 'loi-nhuan', label: 'Lợi nhuận', hint: 'Lãi / lỗ từng công trình', module: 'profit', aka: 'lãi lỗ' },
     ],
   },

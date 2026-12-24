@@ -29,7 +29,7 @@ function friendly(e: { message: string; code?: string }): Error {
   return new Error(e.message);
 }
 const rowOf = (d: DocDraft) => ({
-  project_id: d.project_id, kind: d.kind, status: d.status, doc_no: d.doc_no.trim(), date: d.date, header: d.header, lines: d.lines, estimate: d.estimate,
+  project_id: d.project_id, kind: d.kind, status: d.status, doc_no: d.doc_no.trim(), date: d.date, header: d.header, lines: d.lines,
   contract_value: Math.round(d.contract_value), advance_amount: Math.round(d.advance_amount), warranty_amount: Math.round(d.warranty_amount), total_amount: docTotals(moneyOf(d)).total,
 });
 

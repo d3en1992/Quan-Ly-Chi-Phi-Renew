@@ -20,10 +20,8 @@ import { matchesSearch, todayIso } from '@/features/reports/shared';
 import { useProjectIdsInYear } from '@/features/reports/api';
 import {
   RECEIPT_KIND, useDeleteContract, useDeleteReceipt, useRevData, useSaveContract, useSaveReceipt,
-  type MainContract, type PaymentStage, type Receipt, type ReceiptKind, type ReceiptMethod, type RevData,
+  type MainContract, type Receipt, type ReceiptKind, type ReceiptMethod, type RevData,
 } from './api';
-import { EstimateSheet } from './EstimateSheet';
-import { useEstimates } from './estimates';
 
 export type RevenueTab = 'contracts' | 'receipts';
 type Ctx = { data: RevData; years: YearFilter; phone: boolean; canAdd: boolean; company: string; yearIds: Set<string> | null };
@@ -34,31 +32,12 @@ const pct = (a: number, b: number) => percentOf(a, b) ?? 0;
 const SPLIT = 'grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]';
 
 // ───────────────────────── HỢP ĐỒNG CHÍNH ─────────────────────────
-type ContractDraft = { id: string | null; project: string; date: string; value: number; extra: number; variation: number; description: string; items: ContractItem[]; no: string; warranty: number; stages: PaymentStage[] };
-const blankContract = (): ContractDraft => ({ id: null, project: '', date: todayIso(), value: 0, extra: 0, variation: 0, description: '', items: [], no: '', warranty: 0, stages: [] });
+type ContractDraft = { id: string | null; project: string; date: string; value: number; extra: number; variation: number; description: string; items: ContractItem[]; no: string; warranty: number };
+const blankContract = (): ContractDraft => ({ id: null, project: '', date: todayIso(), value: 0, extra: 0, variation: 0, description: '', items: [], no: '', warranty: 0 });
 const draftOfContract = (c: MainContract): ContractDraft => ({
   id: c.id, project: c.project_id, date: c.date ?? todayIso(), value: c.value, extra: c.extra_value, variation: c.legacy_variation, description: c.description ?? '', items: c.items,
-  no: c.contract_no ?? '', warranty: c.warranty_amount ?? 0, stages: c.payment_stages ?? [],
+  no: c.contract_no ?? '', warranty: c.warranty_amount ?? 0,
 });
-
-/** Các đợt thanh toán ghi trong hợp đồng (điều 3.3) — để tra lúc thu tiền, không tự sinh phiếu thu */
-function Stages({ stages, onChange, value, disabled }: { stages: PaymentStage[]; onChange: (v: PaymentStage[]) => void; value: number; disabled: boolean }) {
-  const patch = (i: number, p: Partial<PaymentStage>) => onChange(stages.map((s, k) => (k === i ? { ...s, ...p } : s)));
-  const sum = sumOf(stages, (s) => s.amount);
-  return (
-    <div className="col-span-2 grid gap-1.5">
-      <span className="flex items-center justify-between text-xs font-medium text-muted">Đợt thanh toán{stages.length ? <span className="num">{formatMoney(sum)}{value ? ` · còn ${formatMoney(value - sum)}` : ''}</span> : null}</span>
-      {stages.map((s, i) => (
-        <div key={i} className="grid grid-cols-[minmax(0,1fr)_120px_32px] gap-1.5">
-          <Input aria-label={`Đợt ${i + 1}`} value={s.name} onChange={(e) => patch(i, { name: e.target.value })} placeholder={`Đợt ${i + 1}: sau khi…`} />
-          <MoneyInput aria-label={`Số tiền đợt ${i + 1}`} value={s.amount} onChange={(amount) => patch(i, { amount })} />
-          {disabled ? null : <Button size="icon" variant="ghost-danger" aria-label={`Xóa đợt ${i + 1}`} onClick={() => onChange(stages.filter((_, k) => k !== i))}><Icon name="close" /></Button>}
-        </div>
-      ))}
-      {disabled ? null : <div><Button size="sm" onClick={() => onChange([...stages, { name: '', amount: 0 }])}><Icon name="add" />Thêm đợt</Button></div>}
-    </div>
-  );
-}
 
 function ContractsTab({ ctx }: { ctx: Ctx }) {
   const { data, years, phone, canAdd } = ctx;
@@ -68,15 +47,11 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
   const [draft, setDraft] = useState<ContractDraft>(blankContract);
   const [formOpen, setFormOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const estimates = useEstimates();
-  const [estOpen, setEstOpen] = useState(false);
   const set = <K extends keyof ContractDraft>(k: K, v: ContractDraft[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const existing = draft.id ? data.contracts.find((c) => c.id === draft.id) : undefined;
   const editable = !existing ? canAdd : canEditRow(access, 'revenue', existing.created_by);
   // Mỗi công trình 1 hợp đồng: chọn công trình đã có hợp đồng → nạp hợp đồng đó để sửa
   const pickProject = (id: string) => { const c = data.contractOf(id); setDraft(c ? draftOfContract(c) : { ...blankContract(), project: id, date: draft.date }); };
-  const estimate = draft.project ? estimates.data?.find((e) => e.project_id === draft.project) ?? null : null;
-  const hasEstimate = useMemo(() => new Set((estimates.data ?? []).map((e) => e.project_id)), [estimates.data]);
   const reset = () => { setDraft(blankContract()); setFormOpen(false); };
   const total = mainContractTotal({ value: draft.value, extra_value: draft.extra, legacy_variation: draft.variation });
 
@@ -85,8 +60,7 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
 
   const submit = () => {
     if (!draft.project) { toast('Chọn công trình!', 'error'); return; }
-    save.mutate({ id: draft.id, projectId: draft.project, date: draft.date, value: draft.value, extra: draft.extra, variation: draft.variation, description: draft.description, customerName: data.ownerOf(draft.project), items: draft.items,
-      contractNo: draft.no, warranty: draft.warranty || null, stages: draft.stages }, {
+    save.mutate({ id: draft.id, projectId: draft.project, date: draft.date, value: draft.value, extra: draft.extra, variation: draft.variation, description: draft.description, customerName: data.ownerOf(draft.project), items: draft.items, contractNo: draft.no, warranty: draft.warranty || null }, {
       onSuccess: () => { toast(`${draft.id ? 'Đã cập nhật' : 'Đã lưu'} hợp đồng · ${data.projectName(draft.project)}`); reset(); },
       onError: (e) => toast(`Chưa lưu được: ${e.message}`, 'error'),
     });
@@ -109,20 +83,12 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
         <Field label="Phát sinh"><MoneyInput aria-label="Phát sinh" value={draft.variation} onChange={(v) => set('variation', v)} /></Field>
         <Field label="Giữ bảo hành"><MoneyInput aria-label="Giữ bảo hành" value={draft.warranty} onChange={(v) => set('warranty', v)} /></Field>
         <Field label="Nội dung" className="col-span-2"><Input aria-label="Nội dung hợp đồng" value={draft.description} onChange={(e) => set('description', e.target.value)} placeholder="Thi công trọn gói phần thô + hoàn thiện" /></Field>
-        <Stages stages={draft.stages} onChange={(v) => set('stages', v)} value={total} disabled={!editable} />
         <div className="col-span-2">
           <ItemsEditor items={draft.items} onChange={(v) => set('items', v)} disabled={!editable} />
           {draft.items.length && editable ? <Button size="sm" className="mt-1.5" onClick={() => set('value', contractItemsTotal(draft.items))}>Lấy tổng hạng mục làm Giá trị HĐ chính</Button> : null}
         </div>
         <div className="col-span-2 text-[13px] text-muted">Tổng hợp đồng: <b className="num text-fg" data-testid="hdc-total">{formatMoney(total)}</b> đ{draft.id ? <Pill tone="accent">Đang sửa hợp đồng đã có</Pill> : null}</div>
       </fieldset>
-      {draft.project && estimates.data ? (
-        <div className="px-4 pb-3">
-          <Button data-testid="est-open" disabled={!estimate && !canAdd} onClick={() => setEstOpen(true)}><Icon name="request_quote" />{estimate ? <>Dự toán <b className="num">{formatMoney(estimate.total_amount)}</b></> : 'Thêm dự toán'}</Button>
-        </div>
-      ) : null}
-      {estOpen && draft.project ? <EstimateSheet key={draft.project} projectId={draft.project} projectName={data.projectName(draft.project)} contractValue={total} estimate={estimate}
-        editable={estimate ? canEditRow(access, 'revenue', estimate.created_by) : canAdd} onClose={() => setEstOpen(false)} /> : null}
       {existing ? <div className="px-4 pb-3"><AttachmentList target={{ bucket: 'documents', table: 'main_contracts', id: existing.id }} paths={existing.attachment_paths} canEdit={editable} label="Ảnh / tệp hợp đồng" /></div> : null}
       {editable ? (
         <div className="flex flex-wrap justify-end gap-2 border-t border-line-soft px-4 py-3">
@@ -147,7 +113,7 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
           {rows.map((c) => (
             <MobileCard key={c.id} onClick={() => open(c)}>
               <MobileRow><b className="truncate">{data.projectName(c.project_id)}</b><span className="flex items-center gap-1"><AttachmentsButton target={{ bucket: 'documents', table: 'main_contracts', id: c.id }} paths={c.attachment_paths} canEdit={canEditRow(access, 'revenue', c.created_by)} label="Ảnh / tệp hợp đồng" /><b className="num">{formatShortMoney(mainContractTotal(c))}</b></span></MobileRow>
-              <MobileRow meta><span className="truncate">{formatDate(c.date)} · {data.ownerOf(c.project_id) || '—'}{hasEstimate.has(c.project_id) ? ' · có dự toán' : ''}</span></MobileRow>
+              <MobileRow meta><span className="truncate">{formatDate(c.date)} · {data.ownerOf(c.project_id) || '—'}</span></MobileRow>
             </MobileCard>
           ))}
         </div>
@@ -159,7 +125,7 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
               {rows.map((c) => (
                 <tr key={c.id} className="cursor-pointer" tabIndex={0} onClick={() => open(c)} onKeyDown={(e) => { if (e.key === 'Enter') open(c); }}>
                   <td className="num whitespace-nowrap">{formatDate(c.date)}</td>
-                  <td className="max-w-[280px] truncate">{data.projectName(c.project_id)}{hasEstimate.has(c.project_id) ? <span title="Có dự toán"><Icon name="request_quote" className="ml-1 align-middle !text-[16px] text-accent" /></span> : null}<AttachmentsButton target={{ bucket: 'documents', table: 'main_contracts', id: c.id }} paths={c.attachment_paths} canEdit={canEditRow(access, 'revenue', c.created_by)} label="Ảnh / tệp hợp đồng" /></td>
+                  <td className="max-w-[280px] truncate">{data.projectName(c.project_id)}<AttachmentsButton target={{ bucket: 'documents', table: 'main_contracts', id: c.id }} paths={c.attachment_paths} canEdit={canEditRow(access, 'revenue', c.created_by)} label="Ảnh / tệp hợp đồng" /></td>
                   <td className="num text-right">{formatMoney(c.value)}</td>
                   <td className="num text-right">{c.extra_value ? formatMoney(c.extra_value) : <Dash />}</td>
                   <td className="num text-right"><b>{formatMoney(mainContractTotal(c))}</b></td>
