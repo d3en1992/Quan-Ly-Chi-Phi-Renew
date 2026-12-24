@@ -1,6 +1,6 @@
 // Tab chính "Tối Ưu Bản Vẽ" (ngay trên Trợ lý AI): 3 tab con Chức năng · Việc đã gửi · Chi phí AI.
 // 3 khổ: máy tính lưới thẻ 5 cột / bảng · máy tính bảng lưới 3 cột · điện thoại lưới 2 cột, việc dạng thẻ.
-// Chức năng 1 (19/12/2026), 5 (24/12/2026) gửi việc được: chọn phần → chọn file → máy chủ Cloud Run làm → tải DWG, xem ảnh ở Việc đã gửi. Còn lại mới có bảng mô tả.
+// Chức năng 1 (19/12/2026), 3, 4, 5 (24/12/2026) gửi việc được: chọn phần → chọn file → máy chủ Cloud Run làm → tải DWG, xem ảnh ở Việc đã gửi. Còn lại mới có bảng mô tả.
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { pathOfSub } from '@/app/nav';
@@ -9,7 +9,7 @@ import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { Combo } from '@/components/ui/combo';
-import { HBarList, KpiStrip, MobileCard, MobileRow } from '@/components/ui/data';
+import { HBarList, KpiStrip, MobileCard, MobileRow, Segmented } from '@/components/ui/data';
 import { ImageViewer } from '@/components/ui/image-zoom';
 import { Checkbox, Field, Input, Textarea } from '@/components/ui/input';
 import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill } from '@/components/ui/misc';
@@ -139,9 +139,11 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
   const [gemini, setGemini] = useState(true);
   const [porch, setPorch] = useState(false);
   const [note, setNote] = useState('');
+  const [lift, setLift] = useState<'' | 'co' | 'khong'>('');
   const [pct, setPct] = useState(0);
   const send = useSendJob(setPct);
   const step = steps.find((s) => s.key === stepKey)!;
+  const electric = step.key.startsWith('dien-');
   const projects = data.data?.projects ?? [];
   const picked = findByName(project, projects);
   const busy = send.isPending;
@@ -153,7 +155,7 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
   const submit = () => send.mutate({
     feature: f.code, step, files, projectId: picked?.id ?? null,
     title: title.trim() || (files['ban-ve']?.name.replace(/\.dwg$/i, '') ?? ''),
-    options: step.key === 'chuan-hoa' ? { gemini } : f.code === '05' ? {} : { nho_chi_tret: porch, ghi_chu: note },
+    options: step.key === 'chuan-hoa' ? { gemini } : electric ? { thang_may: lift } : f.code === '05' ? {} : { nho_chi_tret: porch, ghi_chu: note },
   }, {
     onSuccess: () => { toast('Đã gửi. Máy đang làm, đóng app cũng không sao.'); onClose(); nav(pathOfSub('bvviec')); },
     onError: (e) => toast(e.message, 'error'),
@@ -179,7 +181,7 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
       {step.files.map((x) => (
         <FilePick key={x.role} spec={x} file={files[x.role]} disabled={busy} onPick={(file) => setFiles((o) => ({ ...o, [x.role]: file }))} />
       ))}
-      <Field label="Tên bộ bản vẽ" hint={step.key === 'chuan-hoa' || f.code === '05' ? 'Để trống thì lấy tên file' : 'Nên ghi tên chủ nhà: file có nhiều mặt bằng thì máy dựa vào tên để chọn đúng bộ'}>
+      <Field label="Tên bộ bản vẽ" hint={step.key === 'chuan-hoa' || electric || f.code === '05' ? 'Để trống thì lấy tên file' : 'Nên ghi tên chủ nhà: file có nhiều mặt bằng thì máy dựa vào tên để chọn đúng bộ'}>
         <Input value={title} disabled={busy} maxLength={200} placeholder="VD: Nhà anh Sơn, Âu Cơ" onChange={(e) => setTitle(e.target.value)} />
       </Field>
       <Field label="Công trình (không bắt buộc)">
@@ -187,6 +189,15 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
       </Field>
       {step.key === 'chuan-hoa' ? (
         <Checkbox checked={gemini} onChange={setGemini} disabled={busy} label="Dùng AI soát số tờ, xếp layer (khoảng 1.500đ)" />
+      ) : electric ? (
+        <>
+          <div className="grid gap-1.5">
+            <span className="text-[12px] font-semibold text-muted">Nhà có thang máy không?</span>
+            <Segmented value={lift} onChange={(v) => { if (!busy) setLift(v); }} options={[{ value: '', label: 'Máy tự nhận' }, { value: 'co', label: 'Có' }, { value: 'khong', label: 'Không' }]} />
+            <small className="text-muted">Có thang máy: điện 3 pha, CB tổng 63A. Không có: điện 1 pha, CB tổng 50A.</small>
+          </div>
+          <Note>Kết quả là bản nháp, kỹ sư điện phải duyệt trước khi thi công. Một lần gửi ra cả điện động lực và chiếu sáng. Chưa có mạng, tivi, camera. Chỗ máy không chắc thì ghi lại để người xem.</Note>
+        </>
       ) : f.code === '05' ? (
         <Note>Kết quả là bản nháp để kỹ sư duyệt. Bản vẽ thiếu hộp gen, bể tự hoại, hố ga, máy bơm thì máy tự chọn chỗ và ghi lại. Chỗ ống còn đâm nhau máy ghi "Cần sửa tay". Chỉ hợp nhà phố, mặt bằng nằm ngang trong khung tên.</Note>
       ) : (

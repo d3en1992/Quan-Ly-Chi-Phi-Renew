@@ -31,11 +31,14 @@ describe('stepAllowed, jobOptions', () => {
     for (const f of DRAWING_FEATURES) for (const s of f.steps ?? []) expect(stepAllowed(f.code, s.key), `${f.code} ${s.key}`).toBe(true);
     expect(stepAllowed('01', 'nuoc-tu-dong')).toBe(false);
     expect(stepAllowed('02', 'chuan-hoa')).toBe(false);
+    expect(stepAllowed('05', 'dien-tu-dong')).toBe(false);
     expect(stepAllowed('constructor', 'x')).toBe(false);
   });
   it('mỗi phần chỉ gửi tùy chọn của mình', () => {
     expect(jobOptions('chuan-hoa', { gemini: false, ten: ' a ', ghi_chu: 'x' })).toEqual({ gemini: false, ten: 'a' });
     expect(jobOptions('mat-tien', { nho_chi_tret: true, ghi_chu: ' x ' })).toEqual({ gemini: true, ten: '', nho_chi_tret: true, ghi_chu: 'x' });
+    expect(jobOptions('dien-tu-dong', { gemini: true, thang_may: 'co', ghi_chu: 'x' })).toEqual({ gemini: false, ten: '', thang_may: 'co' });
+    expect(jobOptions('dien-chi-tiet', { thang_may: 'xyz' })).toEqual({ gemini: false, ten: '', thang_may: '' });
     expect(jobOptions('nuoc-chi-tiet', { gemini: false, ten: 'Nhà A', ghi_chu: 'x' })).toEqual({ gemini: true, ten: 'Nhà A' });
   });
 });

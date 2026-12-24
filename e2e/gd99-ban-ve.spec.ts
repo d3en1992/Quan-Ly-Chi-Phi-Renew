@@ -1,6 +1,6 @@
 // Tab Tối Ưu Bản Vẽ: gửi file thật → máy chủ bản vẽ làm → tải DWG, xem ảnh; hủy việc chờ; file sai; chặn quyền.
 // Cần máy chủ bản vẽ chạy trên máy (Docker, xem cad-automation\...\dong-goi\README.md) + `npx supabase functions serve --env-file <DRAWING_API_URL, DRAWING_API_KEY>`
-// và biến BAN_VE_MAU = thư mục có phac.dwg, bo.dwg, anh.webp, nuoc.dwg (bộ có cả mặt bằng kiến trúc và tờ thoát nước). Không có thì bỏ qua. Phần mặt tiền gọi Gemini thật (khoảng 4.000đ / lần).
+// và biến BAN_VE_MAU = thư mục có phac.dwg, bo.dwg, anh.webp, nuoc.dwg (bộ có cả mặt bằng kiến trúc, tờ thoát nước, tờ điện). Không có thì bỏ qua. Phần mặt tiền gọi Gemini thật (khoảng 4.000đ / lần).
 import { expect, test, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -114,6 +114,30 @@ for (const [step, label, w, h] of [['nuoc-tu-dong', 'Tự tạo bản vẽ nư�
     const [d] = await Promise.all([page.waitForEvent('download'), dl.click()]);
     expect(readFileSync((await d.path())!).subarray(0, 6).toString()).toBe('AC1021');
     expect(await job(title)).toMatchObject({ feature: '05', step, status: 'done' });
+  });
+}
+
+for (const [step, feature, label, w, h] of [['dien-tu-dong', '04', 'Tự tạo bản vẽ điện', 390, 844], ['dien-chi-tiet', '03', 'Vẽ chi tiết theo điện đã bố trí', 1440, 900]] as const) {
+  test(`điện: ${label} (${w}px)`, async ({ page }) => {
+    await open(page, w, h);
+    const title = `E2E BV ${step}`;
+    await form(page, step, title, { 'ban-ve': join(DIR, 'nuoc.dwg') }, feature);
+    await page.getByRole('button', { name: 'Có', exact: true }).click();
+    await noSideScroll(page);
+    await page.screenshot({ path: `${SHOTS}/dien-gui-${w}.png` });
+    await page.getByRole('button', { name: 'Gửi cho máy làm' }).click();
+    await expect(page).toHaveURL(/ban-ve\/viec/, { timeout: 30_000 });
+    const row = page.locator(w < 640 ? '[data-mobile-card]' : 'tr', { hasText: title });
+    await expect(row).toContainText('Xong', { timeout: 380_000 });
+    await row.click();
+    const dl = page.getByTestId('download-dwg');
+    await expect(dl).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('img', { name: 'Tờ D-01' })).toBeVisible();
+    await noSideScroll(page);
+    await page.screenshot({ path: `${SHOTS}/dien-xong-${w}.png` });
+    const [d] = await Promise.all([page.waitForEvent('download'), dl.click()]);
+    expect(readFileSync((await d.path())!).subarray(0, 6).toString()).toBe('AC1021');
+    expect(await job(title)).toMatchObject({ feature, step, status: 'done', gemini_vnd: 0 });
   });
 }
 

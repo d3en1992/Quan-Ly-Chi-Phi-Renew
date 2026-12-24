@@ -43,6 +43,12 @@ const sketch: StepFile = { role: 'ban-ve', label: 'Bản phác DWG', accept: ['.
 export const MAX_FILE_MB = 31;
 const BASE_INPUT = 'Mặt bằng đã chuẩn hóa (đầu ra của chức năng 1)';
 
+/** Điện động lực và chiếu sáng ra chung một bộ: thẻ 3 và thẻ 4 gửi cùng một việc */
+const ELECTRIC_STEPS: FeatureStep[] = [
+  { key: 'dien-tu-dong', label: 'Tự tạo bản vẽ điện', hint: 'Bản kiến trúc → máy tự đặt ổ cắm, đèn, công tắc, tủ điện theo cách làm của công ty, vẽ trọn bộ', time: '2 đến 5 phút, không tốn tiền AI', files: [{ role: 'ban-ve', label: 'Bản kiến trúc DWG', accept: ['.dwg'], hint: 'Có mặt bằng các tầng, ghi tên phòng, bố trí nội thất' }] },
+  { key: 'dien-chi-tiet', label: 'Vẽ chi tiết theo điện đã bố trí', hint: 'Bản đã có tờ cấp nguồn, chiếu sáng → giữ bố trí đó, tính lại CB, dây, vẽ đủ bộ', time: '2 đến 5 phút, không tốn tiền AI', files: [{ role: 'ban-ve', label: 'Bản vẽ điện DWG', accept: ['.dwg'], hint: 'Có tờ mặt bằng cấp nguồn và chiếu sáng từng tầng' }] },
+];
+
 export const DRAWING_FEATURES: DrawingFeature[] = [
   {
     code: '01', folder: '01-chuan-hoa', name: 'Chuẩn hóa bản vẽ', short: 'Chuẩn hóa', icon: 'auto_fix_high',
@@ -63,15 +69,17 @@ export const DRAWING_FEATURES: DrawingFeature[] = [
   },
   {
     code: '03', folder: '03-dien-dong-luc', name: 'Xuất bản vẽ điện động lực', short: 'Điện động lực', icon: 'power',
-    input: BASE_INPUT,
-    output: 'Mặt bằng ổ cắm, nguồn máy lạnh, bếp, máy nước nóng; sơ đồ tủ điện; bảng số lượng',
-    status: 'planned',
+    input: 'Bộ kiến trúc DWG, hoặc bản đã có mặt bằng điện',
+    output: 'Trọn bộ điện: tính tải, sơ đồ tủ, mặt bằng cấp nguồn, chiếu sáng, định vị đèn từng tầng, chi tiết lắp đặt, thống kê thiết bị, CB, dây, ống',
+    status: 'trial',
+    steps: ELECTRIC_STEPS,
   },
   {
     code: '04', folder: '04-dien-chieu-sang', name: 'Xuất bản vẽ điện chiếu sáng', short: 'Điện chiếu sáng', icon: 'lightbulb',
-    input: BASE_INPUT,
-    output: 'Mặt bằng đèn, công tắc, dây ra đèn; bảng đếm số lượng',
-    status: 'planned',
+    input: 'Bộ kiến trúc DWG, hoặc bản đã có mặt bằng điện',
+    output: 'Ra chung một bộ với điện động lực (chức năng 3): mặt bằng đèn, công tắc, dây ra đèn, định vị đèn, bảng đếm',
+    status: 'trial',
+    steps: ELECTRIC_STEPS,
   },
   {
     code: '05', folder: '05-cap-thoat-nuoc', name: 'Xuất bản vẽ cấp thoát nước', short: 'Cấp thoát nước', icon: 'water_drop',

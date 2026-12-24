@@ -108,7 +108,7 @@ export type SendInput = {
   title: string;
   projectId: string | null;
   files: Partial<Record<StepFile['role'], File>>;
-  options: { gemini?: boolean; nho_chi_tret?: boolean; ghi_chu?: string };
+  options: { gemini?: boolean; nho_chi_tret?: boolean; ghi_chu?: string; thang_may?: string };
 };
 
 /** Gửi một bộ bản vẽ: tạo việc → tải file → bắt đầu. Tải hỏng giữa chừng thì hủy việc, không để treo. */
