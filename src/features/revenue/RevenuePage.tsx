@@ -15,6 +15,7 @@ import { useToast } from '@/components/ui/toast';
 import { contractItemsTotal, inYearLoose, mainContractTotal, percentOf, projectRevenue, sumOf, toYearFilter, type ContractItem, type YearFilter } from '@/lib/calc';
 import { formatDate, formatMoney, formatShortMoney } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
+import { PhoneViewOnlyNote } from '@/features/placeholder/pages';
 import { canEditRow, ItemsEditor } from '@/features/payments/shared';
 import { matchesSearch, todayIso } from '@/features/reports/shared';
 import { useProjectIdsInYear } from '@/features/reports/api';
@@ -40,7 +41,9 @@ const draftOfContract = (c: MainContract): ContractDraft => ({
 });
 
 function ContractsTab({ ctx }: { ctx: Ctx }) {
-  const { data, years, phone, canAdd } = ctx;
+  const { data, years, phone } = ctx;
+  // Điện thoại chỉ xem hợp đồng chính (anh chốt 25/12/2026); thu tiền thì vẫn nhập được
+  const canAdd = ctx.canAdd && !phone;
   const toast = useToast();
   const access = useAccess();
   const save = useSaveContract(), del = useDeleteContract();
@@ -49,7 +52,7 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
   const [confirm, setConfirm] = useState(false);
   const set = <K extends keyof ContractDraft>(k: K, v: ContractDraft[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const existing = draft.id ? data.contracts.find((c) => c.id === draft.id) : undefined;
-  const editable = !existing ? canAdd : canEditRow(access, 'revenue', existing.created_by);
+  const editable = phone ? false : !existing ? canAdd : canEditRow(access, 'revenue', existing.created_by);
   // Mỗi công trình 1 hợp đồng: chọn công trình đã có hợp đồng → nạp hợp đồng đó để sửa
   const pickProject = (id: string) => { const c = data.contractOf(id); setDraft(c ? draftOfContract(c) : { ...blankContract(), project: id, date: draft.date }); };
   const reset = () => { setDraft(blankContract()); setFormOpen(false); };
@@ -113,7 +116,7 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
         <div className="grid gap-2 p-2">
           {rows.map((c) => (
             <MobileCard key={c.id} onClick={() => open(c)}>
-              <MobileRow><b className="truncate">{data.projectName(c.project_id)}</b><span className="flex items-center gap-1"><AttachmentsButton target={{ bucket: 'documents', table: 'main_contracts', id: c.id }} paths={c.attachment_paths} canEdit={canEditRow(access, 'revenue', c.created_by)} label="Ảnh / tệp hợp đồng" /><b className="num">{formatShortMoney(mainContractTotal(c))}</b></span></MobileRow>
+              <MobileRow><b className="truncate">{data.projectName(c.project_id)}</b><span className="flex items-center gap-1"><AttachmentsButton target={{ bucket: 'documents', table: 'main_contracts', id: c.id }} paths={c.attachment_paths} canEdit={false} label="Ảnh / tệp hợp đồng" /><b className="num">{formatShortMoney(mainContractTotal(c))}</b></span></MobileRow>
               <MobileRow meta><span className="truncate">{formatDate(c.date)} · {data.ownerOf(c.project_id) || '—'}</span></MobileRow>
             </MobileCard>
           ))}
@@ -143,7 +146,7 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
   if (phone) {
     return (
       <>
-        {canAdd ? <Button variant="primary" size="lg" onClick={() => { setDraft(blankContract()); setFormOpen(true); }}><Icon name="add" />Hợp đồng mới</Button> : null}
+        <PhoneViewOnlyNote what="hợp đồng chính" />
         {list}
         <Sheet wide open={formOpen} onOpenChange={(o) => { if (!o) reset(); }} title="Hợp đồng chính"><div className="-m-4">{form}</div></Sheet>
       </>

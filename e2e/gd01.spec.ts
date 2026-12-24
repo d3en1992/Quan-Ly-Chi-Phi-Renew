@@ -97,9 +97,10 @@ test('đổi mật khẩu lần đầu rồi vào app', async ({ page }) => {
 
 test('Admin đổi ô quyền → menu vai trò đó đổi theo', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  // Quản lý đang thấy Theo Dõi TB
+  // Quản lý đang thấy Thiết bị (tab con của Cài Đặt)
   await login(page, 'e2e.ql');
-  expect(await visibleNavKeys(page)).toContain('thietbi');
+  await page.goto('/cai-dat/danh-ba');
+  await expect(page.getByRole('tab', { name: 'THIẾT BỊ' })).toBeVisible();
   await logout(page);
 
   // Admin bấm ô "Theo dõi thiết bị × Quản lý": Toàn quyền → Ẩn
@@ -120,9 +121,10 @@ test('Admin đổi ô quyền → menu vai trò đó đổi theo', async ({ page
 
   // Quản lý đăng nhập lại: mất Theo Dõi TB, vào thẳng đường dẫn bị chặn
   await login(page, 'e2e.ql');
-  const keys = await visibleNavKeys(page);
-  expect(keys).not.toContain('thietbi');
-  await page.goto('/thiet-bi');
+  await page.goto('/cai-dat/danh-ba');
+  await expect(page.getByRole('tab', { name: 'DANH BẠ' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'THIẾT BỊ' })).toHaveCount(0);
+  await page.goto('/thiet-bi'); // đường dẫn cũ → Cài Đặt › Thiết bị
   await expect(page.getByText('Không có quyền xem mục này')).toBeVisible();
   await logout(page);
 
@@ -184,20 +186,22 @@ test.describe('3 khổ màn hình', () => {
       await expect(page.locator(`[data-layout="${s.layout}"]`)).toBeVisible();
       if (s.layout === 'phone') {
         await expect(page.locator('[data-bottom]')).toHaveCount(5);
-        await expect(page.getByRole('button', { name: /Chụp hóa đơn/ })).toBeVisible();
+        await expect(page.locator('[data-bottom="ai"]')).toBeVisible();
         await page.screenshot({ path: `${SHOTS}/tong-quan-${s.name}.png` });
         await page.locator('[data-bottom="more"]').click();
         await expect(page.getByTestId('phone-more')).toBeVisible();
         await page.screenshot({ path: `${SHOTS}/them-${s.name}.png` });
-        await page.locator('[data-more="caidat"]').click();
-        await expect(page.locator('main')).toContainText('TÀI KHOẢN');
+        await page.locator('[data-more="danhba"]').click();
+        await expect(page.getByRole('tab', { name: 'DANH BẠ' })).toBeVisible();
+        await page.goto('/tai-khoan'); // điện thoại không quản lý tài khoản
+        await expect(page.getByText('Tài khoản: mở trên máy tính')).toBeVisible();
       } else {
         await page.goto('/tien-do'); // GĐ12 đã làm xong mọi tab — mở tab cuối cùng được làm (Tiến Độ)
         await expect(page.locator('main')).toContainText('Tính năng phụ: theo dõi kế hoạch thi công');
         await page.screenshot({ path: `${SHOTS}/tien-do-${s.name}.png` });
         await page.goto('/tai-khoan');
+        await expect(page.getByText('TÀI KHOẢN', { exact: true })).toBeVisible();
       }
-      await expect(page.getByText('TÀI KHOẢN', { exact: true })).toBeVisible();
       await page.waitForTimeout(300);
       await page.screenshot({ path: `${SHOTS}/tai-khoan-${s.name}.png`, fullPage: true });
       // Không kéo ngang cả trang

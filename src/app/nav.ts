@@ -18,6 +18,8 @@ export type SubItem = {
   aka?: string;       // tên cũ / từ khóa cho Ctrl K (vd "công nợ")
   /** Ẩn khỏi menu, dải tab con, Ctrl K. Dữ liệu, quyền và đường dẫn vẫn còn; bỏ dòng này là hiện lại. */
   hidden?: boolean;
+  /** Chỉ làm trên máy tính / máy tính bảng: điện thoại không hiện trong menu, mở đường dẫn thì báo "mở trên máy tính" (anh chốt 25/12/2026) */
+  desktopOnly?: boolean;
 };
 
 export type NavItem = {
@@ -75,9 +77,9 @@ export const NAV_TABS: NavItem[] = [
     key: 'kehoach', path: '/ke-hoach', icon: 'view_timeline', label: 'Định Mức', // tên cũ: Kế Hoạch (đổi 25/12/2026 khi ẩn Tiến độ)
     subs: [
       { key: 'tiendo', slug: 'tien-do', label: 'Tiến độ', hint: 'Kế hoạch thi công, việc trễ, báo cáo Zalo', module: 'schedule', hidden: true }, // anh chốt ẩn 25/12/2026
-      { key: 'titrong', slug: 'ti-trong', label: 'Tỉ trọng', hint: 'Chi phí mỗi công trình chia theo nhóm, loại, rổ', module: 'cost_allocation', aka: 'tỉ trọng định mức' },
-      { key: 'dinhmuc', slug: 'dinh-muc', label: 'Định mức', hint: 'Định mức đã lưu, dùng để báo giá công trình mới', module: 'cost_allocation' },
-      { key: 'cauhinh', slug: 'cau-hinh', label: 'Cấu hình nhóm', short: 'Cấu hình', hint: 'Loại chi phí → nhóm; luật theo từ khóa', module: 'cost_allocation' },
+      { key: 'titrong', slug: 'ti-trong', label: 'Tỉ trọng', hint: 'Chi phí mỗi công trình chia theo nhóm, loại, rổ', module: 'cost_allocation', aka: 'tỉ trọng định mức', desktopOnly: true },
+      { key: 'dinhmuc', slug: 'dinh-muc', label: 'Định mức', hint: 'Định mức đã lưu, dùng để báo giá công trình mới', module: 'cost_allocation', desktopOnly: true },
+      { key: 'cauhinh', slug: 'cau-hinh', label: 'Cấu hình nhóm', short: 'Cấu hình', hint: 'Loại chi phí → nhóm; luật theo từ khóa', module: 'cost_allocation', desktopOnly: true },
     ],
   },
   { key: 'dashboard', path: '/dashboard', icon: 'monitoring', label: 'Dashboard', module: 'dashboard' },
@@ -85,9 +87,9 @@ export const NAV_TABS: NavItem[] = [
     // 10 chức năng bản vẽ CAD (cad-automation\trien-khai-ban-ve\chuc-nang); danh sách ở features/drawings/features.ts
     key: 'banve', path: '/ban-ve', icon: 'architecture', label: 'Tối Ưu Bản Vẽ', short: 'Bản vẽ',
     subs: [
-      { key: 'bvchucnang', slug: 'chuc-nang', label: 'Chức năng', hint: 'Gửi file DWG, máy trả bộ bản vẽ chuẩn công ty', module: 'drawings', aka: 'cad chuẩn hóa bản vẽ' },
-      { key: 'bvviec', slug: 'viec', label: 'Việc đã gửi', short: 'Việc', hint: 'Trạng thái các bộ bản vẽ đã gửi, tải kết quả', module: 'drawings' },
-      { key: 'bvchiphi', slug: 'chi-phi-ai', label: 'Chi phí AI', short: 'Chi phí', hint: 'Tiền Gemini theo tháng và theo chức năng', module: 'drawings' },
+      { key: 'bvchucnang', slug: 'chuc-nang', label: 'Chức năng', hint: 'Gửi file DWG, máy trả bộ bản vẽ chuẩn công ty', module: 'drawings', aka: 'cad chuẩn hóa bản vẽ', desktopOnly: true },
+      { key: 'bvviec', slug: 'viec', label: 'Việc đã gửi', short: 'Việc', hint: 'Trạng thái các bộ bản vẽ đã gửi, tải kết quả', module: 'drawings', desktopOnly: true },
+      { key: 'bvchiphi', slug: 'chi-phi-ai', label: 'Chi phí AI', short: 'Chi phí', hint: 'Tiền Gemini theo tháng và theo chức năng', module: 'drawings', desktopOnly: true },
     ],
   },
   AI_TAB,
@@ -95,12 +97,12 @@ export const NAV_TABS: NavItem[] = [
     key: 'caidat', path: '/cai-dat', icon: 'settings', label: 'Cài Đặt',
     subs: [
       { key: 'danhba', slug: 'danh-ba', label: 'Danh bạ', hint: 'Khách hàng, thầu phụ, nhà cung cấp, công nhân, nhân viên', module: 'contacts' },
-      { key: 'danhmuc', slug: 'danh-muc', label: 'Danh mục', hint: 'Danh sách dùng chung khi nhập liệu, thông tin công ty, sao lưu', module: 'catalog' },
+      { key: 'danhmuc', slug: 'danh-muc', label: 'Danh mục', hint: 'Danh sách dùng chung khi nhập liệu, thông tin công ty, sao lưu', module: 'catalog', desktopOnly: true },
       { key: 'thietbi', slug: 'thiet-bi', label: 'Thiết bị', hint: 'Thiết bị tại công trình, kho thiết bị, kho giàn giáo', module: 'equipment', aka: 'theo dõi thiết bị giàn giáo kho' }, // trước 25/12/2026 là tab riêng /thiet-bi
-      { key: 'taikhoan', slug: 'tai-khoan', label: 'Tài khoản', hint: 'Tài khoản đăng nhập', module: 'accounts' },
-      { key: 'phanquyen', slug: 'phan-quyen', label: 'Phân quyền', hint: 'Vai trò và quyền xem / nhập từng mục', module: 'accounts', aka: 'vai trò quyền' },
-      { key: 'xuat', slug: 'xuat', label: 'Xuất dữ liệu', short: 'Xuất', hint: 'Chọn loại dữ liệu, công trình, thời gian → file Excel có trình bày', module: 'export' },
-      { key: 'thungrac', slug: 'thung-rac', label: 'Thùng rác', hint: 'Khôi phục dữ liệu đã xóa', module: 'trash' },
+      { key: 'taikhoan', slug: 'tai-khoan', label: 'Tài khoản', hint: 'Tài khoản đăng nhập', module: 'accounts', desktopOnly: true },
+      { key: 'phanquyen', slug: 'phan-quyen', label: 'Phân quyền', hint: 'Vai trò và quyền xem / nhập từng mục', module: 'accounts', aka: 'vai trò quyền', desktopOnly: true },
+      { key: 'xuat', slug: 'xuat', label: 'Xuất dữ liệu', short: 'Xuất', hint: 'Chọn loại dữ liệu, công trình, thời gian → file Excel có trình bày', module: 'export', desktopOnly: true },
+      { key: 'thungrac', slug: 'thung-rac', label: 'Thùng rác', hint: 'Khôi phục dữ liệu đã xóa', module: 'trash', desktopOnly: true },
     ],
   },
 ];
@@ -121,8 +123,8 @@ export function canSeeModule(perms: PermissionMap, module: NavModule): boolean {
   return hasLevel(perms, module, 'view');
 }
 
-export function visibleSubs(perms: PermissionMap, item: NavItem): SubItem[] {
-  return (item.subs ?? []).filter((s) => !s.hidden && canSeeModule(perms, s.module));
+export function visibleSubs(perms: PermissionMap, item: NavItem, phone = false): SubItem[] {
+  return (item.subs ?? []).filter((s) => !s.hidden && !(phone && s.desktopOnly) && canSeeModule(perms, s.module));
 }
 
 export function canSeeItem(perms: PermissionMap, item: NavItem): boolean {
@@ -141,7 +143,9 @@ export function subPath(item: NavItem, sub: SubItem): string {
 
 /** Tab con mở khi bấm vào tab (đã lọc quyền). `remembered` = khóa tab con mở lần trước. */
 export function defaultSub(perms: PermissionMap, item: NavItem, opts: { remembered?: string | null; phone?: boolean } = {}): SubItem | undefined {
-  const subs = visibleSubs(perms, item);
+  // Điện thoại mở /<tab> mà cả tab chỉ dùng trên máy tính → vẫn vào tab con đầu tiên để hiện lời báo
+  const onPhone = opts.phone ? visibleSubs(perms, item, true) : [];
+  const subs = onPhone.length ? onPhone : visibleSubs(perms, item);
   return (
     subs.find((s) => s.key === opts.remembered) ??
     (opts.phone ? subs.find((s) => s.key === item.phoneFirst) : undefined) ??
@@ -157,12 +161,33 @@ export function firstVisiblePath(perms: PermissionMap): string {
   return sub ? subPath(tab, sub) : tab.path;
 }
 
-/** Mục "Thêm" trên điện thoại: các tab không nằm ở thanh dưới */
-export const PHONE_MORE_KEYS = ['chiphi', 'thauphu', 'thulai', 'quyettoan_tab', 'kehoach', 'banve', 'caidat'];
+/** Mục "Thêm" trên điện thoại: các tab không nằm ở thanh dưới; `sub` = mở thẳng 1 tab con */
+export const PHONE_MORE: { key: string; sub?: string; icon?: string }[] = [
+  { key: 'chiphi' }, { key: 'thauphu' }, { key: 'thulai' }, { key: 'quyettoan_tab' },
+  { key: 'caidat', sub: 'danhba', icon: 'contacts' }, { key: 'caidat', sub: 'thietbi', icon: 'build' },
+];
+export type PhoneTile = { key: string; path: string; icon: string; label: string };
+export function phoneMoreTiles(perms: PermissionMap): PhoneTile[] {
+  return PHONE_MORE.flatMap((m): PhoneTile[] => {
+    const item = NAV_TABS.find((t) => t.key === m.key);
+    if (!item) return [];
+    if (!m.sub) return visibleSubs(perms, item, true).length ? [{ key: item.key, path: item.path, icon: item.icon, label: item.short ?? item.label }] : [];
+    const sub = visibleSubs(perms, item, true).find((s) => s.key === m.sub);
+    return sub ? [{ key: sub.key, path: subPath(item, sub), icon: m.icon ?? item.icon, label: sub.label }] : [];
+  });
+}
+/** Tên các mục chỉ dùng trên máy tính mà tài khoản này được xem (ghi chú cuối trang Thêm) */
+export function desktopOnlyNames(perms: PermissionMap): string[] {
+  return NAV_TABS.flatMap((item) => {
+    const all = visibleSubs(perms, item), locked = all.filter((s) => s.desktopOnly);
+    return locked.length && locked.length === all.length ? [item.label] : locked.map((s) => s.label);
+  });
+}
 
 /** Điện thoại: lối tắt đầu trang Tổng quan (việc hay xem nhất, không có ở thanh dưới) — trỏ thẳng tab con */
-export const PHONE_HOME_SHORTCUTS: { tab: string; sub: string; label: string; icon: string }[] = [
-  { tab: 'chiphi', sub: 'tracuu', label: 'Tra cứu chi', icon: 'receipt_long' },
+export const PHONE_HOME_SHORTCUTS: { tab: string; sub: string; label: string; icon: string; /** chỉ hiện khi KHÔNG vào được tab con này */ unless?: string }[] = [
+  { tab: 'chiphi', sub: 'nhap', label: 'Nhập chi phí', icon: 'edit_note' },
+  { tab: 'chiphi', sub: 'tracuu', label: 'Tra cứu chi', icon: 'receipt_long', unless: 'nhap' },
   { tab: 'thauphu', sub: 'phieuchi', label: 'Phiếu chi', icon: 'account_balance_wallet' },
   { tab: 'thauphu', sub: 'hdtp', label: 'Công nợ', icon: 'credit_card' },
   { tab: 'thulai', sub: 'thutien', label: 'Thu tiền', icon: 'attach_money' },

@@ -134,7 +134,7 @@ test('Chụp CCCD ở Danh Bạ (giả lập) → tạo công nhân mới', asyn
   const card = page.getByTestId('scan-idcard');
   await expect(card).toBeVisible();
   await expect(card.getByLabel('Số CCCD')).toHaveValue('079188000123');
-  await expect(card.getByText('Khớp: trùng tên gọi').first()).toBeVisible();
+  await expect(card.getByText(/^Khớp: (trùng tên gọi|theo ghi chú)/).first()).toBeVisible();
   await card.getByText('Tạo công nhân mới').click();
   await card.getByLabel('Tên gọi trong danh bạ').fill(`E2E GD09 HIỀN ${N}`);
   await page.screenshot({ path: `${SHOTS}/1440-chup-cccd.png` });
@@ -251,10 +251,12 @@ for (const size of [{ name: '1440', width: 1440, height: 900 }, { name: '820', w
     await page.setViewportSize({ width: size.width, height: size.height });
     const errors = watchConsole(page);
     await login(page, 'e2e.admin');
-    await page.goto('/xuat-du-lieu');
-    await expect(page.getByTestId('export-datasets')).toBeVisible({ timeout: 30_000 });
-    expect(await noSideScroll(page)).toBe(true);
-    await page.screenshot({ path: `${SHOTS}/${size.name}-xuat-du-lieu.png`, fullPage: true });
+    if (size.width >= 640) { // điện thoại khóa Xuất dữ liệu (gd99-dot-3)
+      await page.goto('/xuat-du-lieu');
+      await expect(page.getByTestId('export-datasets')).toBeVisible({ timeout: 30_000 });
+      expect(await noSideScroll(page)).toBe(true);
+      await page.screenshot({ path: `${SHOTS}/${size.name}-xuat-du-lieu.png`, fullPage: true });
+    }
     await page.goto('/tro-ly-ai');
     await expect(page.getByTestId('capture-form')).toBeVisible();
     expect(await noSideScroll(page)).toBe(true);

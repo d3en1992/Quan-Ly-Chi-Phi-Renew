@@ -38,28 +38,28 @@ async function form(page: Page, step: string, title: string, files: Record<strin
 }
 const job = async (title: string) => (await admin.from('drawing_jobs').select('*').eq('title', title).single()).data!;
 
-test('điện thoại: vẽ mặt tiền từ bản phác + ảnh 3D, xem ảnh, tải DWG', async ({ page }) => {
+test('máy tính bảng: vẽ mặt tiền từ bản phác + ảnh 3D, xem ảnh, tải DWG', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await open(page, 390, 844);
+  await open(page, 820, 1180);
   const title = 'E2E BV Nhà anh Nguyễn Ngọc Sơn';
   await form(page, 'mat-tien', title, { 'ban-ve': join(DIR, 'phac.dwg') });
   await expect(page.getByRole('button', { name: 'Chưa chọn Ảnh 3D mặt tiền' })).toBeDisabled();
   await page.getByTestId('file-anh').locator('input').setInputFiles(join(DIR, 'anh.webp'));
   await page.getByText('Phần nhô ra trước chỉ cao tầng trệt').click();
-  await page.screenshot({ path: `${SHOTS}/ban-ve-gui-390.png` });
+  await page.screenshot({ path: `${SHOTS}/ban-ve-gui-820.png` });
   await page.getByRole('button', { name: 'Gửi cho máy làm' }).click();
   await expect(page).toHaveURL(/ban-ve\/viec/, { timeout: 30_000 });
-  const card = page.locator('[data-mobile-card]', { hasText: title });
+  const card = page.locator('tr', { hasText: title });
   await expect(card).toContainText('Đang làm', { timeout: 60_000 });
-  await page.screenshot({ path: `${SHOTS}/ban-ve-dang-lam-390.png` });
+  await page.screenshot({ path: `${SHOTS}/ban-ve-dang-lam-820.png` });
   await expect(card).toContainText('Xong', { timeout: 300_000 });
   await card.click();
   const dl = page.getByTestId('download-dwg');
   await expect(dl).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('img', { name: 'Tờ KT-08' })).toBeVisible();
   await noSideScroll(page);
-  await page.screenshot({ path: `${SHOTS}/ban-ve-xong-390.png` });
+  await page.screenshot({ path: `${SHOTS}/ban-ve-xong-820.png` });
   const [d] = await Promise.all([page.waitForEvent('download'), dl.click()]);
   const b = readFileSync((await d.path())!);
   expect(b.subarray(0, 6).toString()).toBe('AC1021'); // DWG 2007
@@ -94,7 +94,7 @@ test('máy tính: chuẩn hóa, hủy việc đang chờ', async ({ page }) => {
   expect((await job('E2E BV hủy')).status).toBe('canceled');
 });
 
-for (const [step, label, w, h] of [['nuoc-tu-dong', 'Tự tạo bản vẽ nước', 390, 844], ['nuoc-chi-tiet', 'Vẽ chi tiết theo ống đã bố trí', 1440, 900]] as const) {
+for (const [step, label, w, h] of [['nuoc-tu-dong', 'Tự tạo bản vẽ nước', 820, 1180], ['nuoc-chi-tiet', 'Vẽ chi tiết theo ống đã bố trí', 1440, 900]] as const) {
   test(`cấp thoát nước: ${label} (${w}px)`, async ({ page }) => {
     await open(page, w, h);
     const title = `E2E BV ${step}`;
@@ -117,7 +117,7 @@ for (const [step, label, w, h] of [['nuoc-tu-dong', 'Tự tạo bản vẽ nư�
   });
 }
 
-for (const [step, feature, label, w, h] of [['dien-tu-dong', '04', 'Tự tạo bản vẽ điện', 390, 844], ['dien-chi-tiet', '03', 'Vẽ chi tiết theo điện đã bố trí', 1440, 900]] as const) {
+for (const [step, feature, label, w, h] of [['dien-tu-dong', '04', 'Tự tạo bản vẽ điện', 820, 1180], ['dien-chi-tiet', '03', 'Vẽ chi tiết theo điện đã bố trí', 1440, 900]] as const) {
   test(`điện: ${label} (${w}px)`, async ({ page }) => {
     await open(page, w, h);
     const title = `E2E BV ${step}`;
@@ -141,22 +141,22 @@ for (const [step, feature, label, w, h] of [['dien-tu-dong', '04', 'Tự tạo b
   });
 }
 
-test('bản vẽ cửa: tự tạo từ bản kiến trúc (390px)', async ({ page }) => {
-  await open(page, 390, 844);
+test('bản vẽ cửa: tự tạo từ bản kiến trúc (820px)', async ({ page }) => {
+  await open(page, 820, 1180);
   const title = 'E2E BV cua-tu-dong';
   await form(page, 'cua-tu-dong', title, { 'ban-ve': join(DIR, 'nuoc.dwg') }, '02');
   await noSideScroll(page);
-  await page.screenshot({ path: `${SHOTS}/cua-gui-390.png` });
+  await page.screenshot({ path: `${SHOTS}/cua-gui-820.png` });
   await page.getByRole('button', { name: 'Gửi cho máy làm' }).click();
   await expect(page).toHaveURL(/ban-ve\/viec/, { timeout: 30_000 });
-  const row = page.locator('[data-mobile-card]', { hasText: title });
+  const row = page.locator('tr', { hasText: title });
   await expect(row).toContainText('Xong', { timeout: 300_000 });
   await row.click();
   const dl = page.getByTestId('download-dwg');
   await expect(dl).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('img', { name: 'Tờ KT-09' })).toBeVisible();
   await noSideScroll(page);
-  await page.screenshot({ path: `${SHOTS}/cua-xong-390.png` });
+  await page.screenshot({ path: `${SHOTS}/cua-xong-820.png` });
   const [d] = await Promise.all([page.waitForEvent('download'), dl.click()]);
   expect(readFileSync((await d.path())!).subarray(0, 6).toString()).toBe('AC1021');
   expect(await job(title)).toMatchObject({ feature: '02', step: 'cua-tu-dong', status: 'done', gemini_vnd: 0 });
@@ -191,7 +191,7 @@ test('người không có quyền không gọi được máy chủ, khách lạ 
 });
 
 // cần thêm trong BAN_VE_MAU: ket-cau.dwg (bản kết cấu cùng nhà với nuoc.dwg), kien-truc.dwg (bộ kiến trúc CHƯA có mặt bằng chiếu sáng)
-for (const [step, w, h, kc] of [['tran-theo-den', 390, 844, true], ['tran-tu-dong', 1440, 900, false]] as const) {
+for (const [step, w, h, kc] of [['tran-theo-den', 820, 1180, true], ['tran-tu-dong', 1440, 900, false]] as const) {
   test(`trần la phông: ${step} (${w}px)`, async ({ page }) => {
     await open(page, w, h);
     const title = `E2E BV ${step}`;

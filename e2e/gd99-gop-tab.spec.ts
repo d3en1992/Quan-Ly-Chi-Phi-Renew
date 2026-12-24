@@ -116,11 +116,11 @@ test('Bảng Phân quyền xếp theo tab, có nút cả nhóm', async ({ page }
   await page.screenshot({ path: `${SHOTS}/phan-quyen-1440.png`, fullPage: true });
 });
 
-test('Điện thoại: mục Thêm 7 tab, dải tab con cuộn trong khung', async ({ page }) => {
+test('Điện thoại: mục Thêm 6 ô, dải tab con cuộn trong khung', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'e2e.admin');
   await page.locator('[data-bottom="more"]').click();
-  await expect(page.getByTestId('phone-more').locator('[data-more]')).toHaveCount(7);
+  await expect(page.getByTestId('phone-more').locator('[data-more]')).toHaveCount(6);
   await page.screenshot({ path: `${SHOTS}/them-390.png` });
   await page.locator('[data-more="thulai"]').click();
   await expect(page).toHaveURL(/\/thu-lai\/thu-tien$/); // điện thoại mở Thu tiền trước

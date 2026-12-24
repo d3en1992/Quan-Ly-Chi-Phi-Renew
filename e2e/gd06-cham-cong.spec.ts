@@ -183,6 +183,21 @@ test('Điện thoại: chạm ô ngày đổi 1 → ½ → 0', async ({ page }) 
   await cell.click();
   await expect(cell).toContainText('·');
   await expect(page.getByTestId('cc-net-total')).toHaveText('2.500.000'); // 5,5 công × 500.000 + 50.000 − 300.000 (dòng Trả của tuần)
+  // Ô có công lẻ (1,3): chạm thì mở ô gõ số, KHÔNG nhảy về ½ làm mất số
+  await cell.click(); // 0 → 1
+  await page.getByRole('button', { name: 'Sửa chi tiết' }).first().click();
+  const t2 = page.getByLabel(`Số công T2 ${WORKER}`);
+  await t2.fill('1,3');
+  await t2.blur();
+  await page.getByRole('button', { name: 'Sửa chi tiết' }).first().click(); // đóng lại
+  await expect(cell).toContainText('1,3');
+  await cell.click();
+  await expect(t2).toBeFocused();
+  await expect(cell).toContainText('1,3');
+  await t2.fill('0');
+  await t2.blur();
+  await page.getByRole('button', { name: 'Sửa chi tiết' }).first().click();
+  await expect(page.getByTestId('cc-net-total')).toHaveText('2.500.000');
   await page.screenshot({ path: `${SHOTS}/dien-thoai-cham-cong.png`, fullPage: true });
   // 13/11/2026: hàng nút điện thoại = Thêm thợ · Copy tuần (bỏ Zalo); copy xong thì hiện thêm Dán tuần
   await expect(page.getByRole('button', { name: 'Phiếu lương Zalo' })).toHaveCount(0);

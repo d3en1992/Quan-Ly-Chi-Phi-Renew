@@ -139,7 +139,9 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
   const [asking, setAsking] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
 
-  const editable = hasLevel(access.permissions, 'settlements', 'add') && canEditRow(access, 'settlements', server.created_by);
+  // Điện thoại chỉ xem (anh chốt 25/12/2026). Đang sửa dở mà gập máy lại thì phần đã gõ vẫn tự lưu nốt.
+  const canWrite = hasLevel(access.permissions, 'settlements', 'add') && !phone;
+  const editable = canWrite && canEditRow(access, 'settlements', server.created_by);
   const locked = !editable || doc.status === 'sent';
   const projectName = report.projectById.get(doc.project_id)?.name ?? '—';
   const projectKind = report.projectById.get(doc.project_id)?.kind;
@@ -268,8 +270,8 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
           <DropdownItem onSelect={() => setFilesOpen(true)}><Icon name="folder_open" />Xem hợp đồng, dự toán</DropdownItem>
           {locked ? null : <DropdownItem onSelect={openRefresh}><Icon name="sync" />Lấy lại số từ chi phí</DropdownItem>}
           {editable ? <DropdownItem onSelect={() => set('status', doc.status === 'sent' ? 'draft' : 'sent')}><Icon name={doc.status === 'sent' ? 'lock_open' : 'send'} />{doc.status === 'sent' ? 'Mở khóa để sửa' : 'Đánh dấu đã gửi (khóa)'}</DropdownItem> : null}
-          {hasLevel(access.permissions, 'settlements', 'add') ? <DropdownItem onSelect={() => void duplicate()}><Icon name="content_copy" />Nhân bản</DropdownItem> : null}
-          {hasLevel(access.permissions, 'settlements', 'add') ? <DropdownItem onSelect={() => void toLedger()}><Icon name="fact_check" />Ghi vào sổ Quyết toán…</DropdownItem> : null}
+          {canWrite ? <DropdownItem onSelect={() => void duplicate()}><Icon name="content_copy" />Nhân bản</DropdownItem> : null}
+          {canWrite ? <DropdownItem onSelect={() => void toLedger()}><Icon name="fact_check" />Ghi vào sổ Quyết toán…</DropdownItem> : null}
           {editable ? <DropdownItem danger onSelect={() => setAsking(true)}><Icon name="delete" />Xóa</DropdownItem> : null}
         </DropdownContent>
       </DropdownMenu>
@@ -278,7 +280,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
   const status = (
     <span className="inline-flex flex-wrap items-center gap-2">
       {doc.status === 'sent' ? <Pill tone="good">Đã gửi, đang khóa</Pill> : <Pill>Nháp</Pill>}
-      <span data-testid="doc-save-state" className={state === 'error' || state === 'conflict' ? 'text-bad' : ''}>{editable ? SAVE_TEXT[state] : 'Chỉ xem'}</span>
+      <span data-testid="doc-save-state" className={state === 'error' || state === 'conflict' ? 'text-bad' : ''}>{editable || state !== 'saved' ? SAVE_TEXT[state] : 'Chỉ xem'}</span>
       {state === 'error' ? <Button size="sm" onClick={() => void flush()}>Thử lại</Button> : null}
       {state === 'conflict' ? <><Button size="sm" onClick={reloadDoc}>Tải bản mới (bỏ phần đang sửa)</Button><Button size="sm" variant="ghost" onClick={() => { discard(); onClose(); }}>Thoát, bỏ phần đang sửa</Button></> : null}
     </span>
@@ -288,7 +290,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
     <>
       <button type="button" className="inline-flex items-center gap-1 justify-self-start text-[12.5px] text-accent" onClick={() => void flush().then((ok) => { if (ok) onClose(); })}><Icon name="arrow_back" className="!text-[16px]" />Danh sách bảng quyết toán</button>
       <PageHeader title={projectName} sub={<>{KIND_NAME[doc.kind]} · {status}</>} actions={actions} />
-      <div><Segmented value={view} onChange={setView} options={[{ value: 'edit', label: 'Sửa' }, { value: 'paper', label: 'Xem tờ gửi khách' }]} /></div>
+      <div><Segmented value={view} onChange={setView} options={[{ value: 'edit', label: editable ? 'Sửa' : 'Chi tiết' }, { value: 'paper', label: 'Xem tờ gửi khách' }]} /></div>
       {view === 'paper' ? (
         <div className="overflow-x-auto rounded-[var(--r)] border border-line bg-surface-2 p-3 sm:p-6"><div className="mx-auto w-[210mm] [&_.qt-page]:mb-4 [&_.qt-page]:shadow-card"><Paper doc={paper} /></div></div>
       ) : (

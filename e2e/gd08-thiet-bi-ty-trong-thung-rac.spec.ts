@@ -69,6 +69,7 @@ for (const size of [{ name: '1440', width: 1440, height: 900 }, { name: '820', w
     const errors = watchConsole(page);
     await login(page, 'e2e.admin');
     for (const [path, shot, ready] of [['/thiet-bi', 'thiet-bi', '[data-testid="tb-add"]'], ['/ti-trong', 'ti-trong', size.width < 640 ? 'select[aria-label="Công trình"]' : '[data-testid="tyt-kpis"]'], ['/thung-rac', 'thung-rac', size.width < 640 ? '[data-testid="trash-count"]' : '[role="tablist"]']] as const) {
+      if (size.width < 640 && path !== '/thiet-bi') continue; // điện thoại khóa Tỉ trọng, Thùng rác (gd99-dot-3)
       await page.goto(path);
       await page.locator(ready).first().waitFor();
       expect(await noSideScroll(page), `${path} kéo ngang ở ${size.name}`).toBe(true);
@@ -164,7 +165,7 @@ test('Tỉ trọng: tổng chi / m² / rổ của công trình, lưu làm địn
   await expect(total).toContainText('70.000');
   await expect(total).toContainText('bằng A');
   await expect(page.locator('[data-compare-row="2"]')).toContainText('50.000');
-  for (const [w, h, n] of [[1440, 900, 'may-tinh'], [820, 1180, 'may-bang'], [390, 844, 'dien-thoai']] as const) {
+  for (const [w, h, n] of [[1440, 900, 'may-tinh'], [820, 1180, 'may-bang']] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(400);
     await expect(page.getByTestId('tyt-compare')).toBeVisible();

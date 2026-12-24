@@ -120,7 +120,7 @@ export function PayslipSheet({ text, title, onClose }: { text: string | null; ti
 }
 
 /** Điện thoại (MP.cc): ô gõ số công một ngày — bàn phím số, nhận khi rời ô; sai thì báo lỗi và trả lại số cũ */
-export function PhoneDayInput({ value, onChange, disabled, label }: { value: number; onChange: (v: number) => void; disabled?: boolean; label: string }) {
+export function PhoneDayInput({ value, onChange, disabled, label, day }: { value: number; onChange: (v: number) => void; disabled?: boolean; label: string; day?: number }) {
   const toast = useToast();
   const shown = value ? cDay(value) : '';
   const [text, setText] = useState(shown);
@@ -129,6 +129,7 @@ export function PhoneDayInput({ value, onChange, disabled, label }: { value: num
   return (
     <input
       aria-label={label}
+      data-day-input={day}
       inputMode="decimal"
       disabled={disabled}
       value={text}

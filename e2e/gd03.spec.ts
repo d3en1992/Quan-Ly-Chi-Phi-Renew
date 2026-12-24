@@ -139,6 +139,16 @@ test('Thống Kê CP/HĐ: bỏ dải số, Tổng tiền góc phải, Lọc nân
     await page.goto('/thong-ke-cp-hd');
     await expect(page.getByTestId('stats-total')).toContainText('Tổng tiền');
     for (const t of ['Số khoản chi', 'Mua nợ (chưa tích', 'Nhập từ ảnh', 'Loại chi nhiều nhất']) await expect(page.getByText(t)).toHaveCount(0);
+    if (size.w < 640) { // điện thoại (25/12/2026): 1 ô tìm + nút Lọc, bấm mới xổ mọi ô lọc
+      await expect(page.getByLabel('Công trình', { exact: true })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Bộ lọc' }).click();
+      for (const l of ['Công trình', 'Loại', 'NCC', 'Tháng', 'Người lập phiếu', 'Thanh toán']) await expect(page.getByLabel(l, { exact: true })).toBeVisible();
+      await page.getByLabel('Thanh toán', { exact: true }).selectOption('credit');
+      await expect(page.getByRole('button', { name: 'Bộ lọc' })).toContainText('Lọc (1)');
+      await page.screenshot({ path: `${SHOTS}/thong-ke-loc-nang-cao-${size.w}.png` });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
+      continue;
+    }
     await expect(page.getByLabel('Công trình', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Loại chi phí', { exact: true })).toBeVisible();
     await expect(page.getByLabel('NCC', { exact: true })).toBeVisible();

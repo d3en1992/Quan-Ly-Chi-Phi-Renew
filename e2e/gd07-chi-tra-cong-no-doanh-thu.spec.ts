@@ -102,7 +102,7 @@ for (const size of [{ name: '1440', width: 1440, height: 900 }, { name: '800', w
     await shot('doanh-thu-thu-tien');
 
     await page.goto('/quyet-toan/so');
-    await expect(page.getByText(phone ? /lần quyết toán/ : 'Lịch sử quyết toán')).toBeVisible();
+    await expect(page.getByText(phone ? /\d+ lần quyết toán/ : 'Lịch sử quyết toán')).toBeVisible();
     await shot('quyet-toan');
     expect(errors).toEqual([]);
   });

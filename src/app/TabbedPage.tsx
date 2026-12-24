@@ -4,7 +4,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { SubTabs } from '@/components/ui/misc';
-import { BlockedPage, NotFoundPage } from '@/features/placeholder/pages';
+import { BlockedPage, DesktopOnlyPage, NotFoundPage } from '@/features/placeholder/pages';
 import { useAccess } from './auth';
 import { canSeeModule, defaultSub, subPath, visibleSubs, type NavItem } from './nav';
 import { useLayoutMode } from './useLayoutMode';
@@ -39,16 +39,19 @@ export function TabIndexRedirect({ item }: { item: NavItem }) {
 export function TabbedPage({ item, render }: { item: NavItem; render: (subKey: string, go: (subKey: string) => void) => ReactNode }) {
   const access = useAccess();
   const navigate = useNavigate();
+  const phone = useLayoutMode() === 'phone';
   const { sub: slug } = useParams();
   const sub = item.subs?.find((s) => s.slug === slug);
   const allowed = !!sub && canSeeModule(access.permissions, sub.module);
+  const locked = phone && !!sub?.desktopOnly;
   useEffect(() => {
-    if (sub && allowed) writeSub(item.key, sub.key);
-  }, [item.key, sub, allowed]);
+    if (sub && allowed && !locked) writeSub(item.key, sub.key);
+  }, [item.key, sub, allowed, locked]);
 
   if (!sub) return <NotFoundPage />;
   if (!allowed) return <BlockedPage />;
-  const subs = visibleSubs(access.permissions, item);
+  if (locked) return <DesktopOnlyPage name={sub.label} />;
+  const subs = visibleSubs(access.permissions, item, phone);
   const go = (key: string) => {
     const to = subs.find((s) => s.key === key);
     if (to) navigate(subPath(item, to));

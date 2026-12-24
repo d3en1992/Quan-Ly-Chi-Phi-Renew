@@ -95,6 +95,9 @@ export function sheetTotals(rows: readonly SheetRowInput[]): SheetTotals {
   return t;
 }
 
+/** Công lẻ (khác 0, ½, 1): điện thoại chạm vào thì mở ô gõ số, không bấm vòng 1 → ½ → 0 */
+export const isOddUnit = (v: number): boolean => v !== 0 && v !== 0.5 && v !== 1;
+
 /** Ô ngày công: chạm đổi 1 → ½ → 0 → 1 (điện thoại, MP.cc) */
 export function cycleDayUnit(v: number): number {
   if (v >= 1) return 0.5;

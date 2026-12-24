@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { transformSnapshot } from '../../../../scripts/legacy/transform.ts';
 import {
-  buildPayrollIndex, calcSheetRow, currentDebt, cycleDayUnit, debtBefore, debtUpTo, ledgerRows, monthRange, netPayLedgerAdj,
+  buildPayrollIndex, calcSheetRow, currentDebt, cycleDayUnit, debtBefore, debtUpTo, isOddUnit, ledgerRows, monthRange, netPayLedgerAdj,
   parseDayUnit, payslipData, payslipText, sheetTotals, shiftWeek, weekHistory, weekLabel, weekRangeLabel, weeklyPayroll,
   workerLedger, type PayrollLine, type PayWeek, type WageAdvance,
 } from '../payroll';
@@ -57,6 +57,7 @@ describe('một dòng sổ chấm công (calcCCRow + Trừ nợ)', () => {
     expect(cycleDayUnit(1)).toBe(0.5);
     expect(cycleDayUnit(0.5)).toBe(0);
     expect(cycleDayUnit(0)).toBe(1);
+    expect([0, 0.5, 1, 1.3, 0.75, 2].map(isOddUnit)).toEqual([false, false, false, true, true, true]);
     expect(parseDayUnit('0,5')).toBe(0.5);
     expect(parseDayUnit('1')).toBe(1);
   });

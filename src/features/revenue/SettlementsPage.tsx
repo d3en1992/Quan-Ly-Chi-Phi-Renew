@@ -15,6 +15,7 @@ import { useToast } from '@/components/ui/toast';
 import { inYearLoose, projectRevenue, remainingAfterSettlement, settlementHistory, moneyDiff, toYearFilter } from '@/lib/calc';
 import { formatDate, formatMoney } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
+import { PhoneViewOnlyNote } from '@/features/placeholder/pages';
 import { canEditRow } from '@/features/payments/shared';
 import { matchesSearch, todayIso } from '@/features/reports/shared';
 import { useProjectIdsInYear } from '@/features/reports/api';
@@ -47,7 +48,7 @@ export function SettlementsPage() {
   const phone = useLayoutMode() === 'phone';
   const access = useAccess();
   const toast = useToast();
-  const canAdd = hasLevel(access.permissions, 'settlements', 'add');
+  const canAdd = hasLevel(access.permissions, 'settlements', 'add') && !phone; // điện thoại chỉ xem (anh chốt 25/12/2026)
   const { years: yearSel } = useYears();
   const years = useMemo(() => toYearFilter(yearSel), [yearSel]);
   const query = useRevData();
@@ -81,6 +82,7 @@ export function SettlementsPage() {
   useEffect(() => {
     const project = params.get('ct');
     if (!data || !project) return;
+    if (phone) { setParams({}, { replace: true }); return; }
     const cur = of(data.settlements, project).sort((a, b) => b.date.localeCompare(a.date) || (b.created_at ?? '').localeCompare(a.created_at ?? ''))[0];
     setDraft({
       id: cur?.id ?? null, project, date: params.get('ngay') || todayIso(), kind: 'replace', amount: Math.round(Number(params.get('tong'))) || 0, note: params.get('nd') ?? cur?.note ?? '',
@@ -88,7 +90,7 @@ export function SettlementsPage() {
     });
     setFormOpen(true);
     setParams({}, { replace: true });
-  }, [data, params, setParams]);
+  }, [data, params, setParams, phone]);
 
   const header = <PageHeader title={phone ? 'Quyết toán' : 'Quyết Toán'} sub={phone ? `${rows.length} lần quyết toán` : 'Điều chỉnh giá trị hợp đồng khi quyết toán'} />;
   if (query.isPending) return <>{header}<Card><LoadingState label="Đang tải quyết toán…" /></Card></>;
@@ -199,7 +201,7 @@ export function SettlementsPage() {
     return (
       <>
         {header}
-        {canAdd ? <Button variant="primary" size="lg" data-testid="qt-add" onClick={() => { setDraft(blank()); setFormOpen(true); }}><Icon name="add" />Thêm quyết toán</Button> : null}
+        <PhoneViewOnlyNote what="sổ quyết toán" />
         {rows.length === 0 ? <Card><EmptyState icon="fact_check" title="Chưa có quyết toán trong kỳ này" /></Card> : (
           <div className="grid gap-2">
             {rows.map(({ s }) => (
@@ -210,7 +212,7 @@ export function SettlementsPage() {
             ))}
           </div>
         )}
-        <Sheet open={formOpen} onOpenChange={(o) => { if (!o) reset(); }} title={draft.id ? 'Sửa quyết toán' : 'Thêm quyết toán'}><div className="-m-4">{form}</div></Sheet>
+        <Sheet open={formOpen} onOpenChange={(o) => { if (!o) reset(); }} title="Quyết toán"><div className="-m-4">{form}</div></Sheet>
         {dialogs}
       </>
     );

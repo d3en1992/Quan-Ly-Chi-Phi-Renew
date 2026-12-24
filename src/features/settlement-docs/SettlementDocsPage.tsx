@@ -14,6 +14,7 @@ import { useToast } from '@/components/ui/toast';
 import { buildRepairLines, docAdvance, docTotals, DOC_DEFAULTS, docItem, inYearLoose, ledgerCheck, mainContractTotal, toYearFilter, type DocKind, type DocNames, type LedgerCheck } from '@/lib/calc';
 import { formatDate, formatMoney } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
+import { PhoneViewOnlyNote } from '@/features/placeholder/pages';
 import { useCustomersLite, useProjectsFull, type CustomerLite, type ProjectFull } from '@/features/projects/api';
 import { useProjectIdsInYear, useReportData, type ReportData } from '@/features/reports/api';
 import { matchesSearch, todayIso } from '@/features/reports/shared';
@@ -62,7 +63,7 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
   const { years } = useYears();
   const yearIds = useProjectIdsInYear();
   const create = useCreateDoc();
-  const canAdd = hasLevel(access.permissions, 'settlements', 'add');
+  const canAdd = hasLevel(access.permissions, 'settlements', 'add') && !phone; // điện thoại chỉ xem (anh chốt 25/12/2026)
   const [q, setQ] = useState('');
   const [adding, setAdding] = useState(false);
   const [projectId, setProjectId] = useState('');
@@ -113,6 +114,7 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
         actions={canAdd ? <Button variant="primary" data-testid="doc-new" onClick={() => { setProjectId(''); setAdding(true); }}><Icon name="add" />Lập quyết toán</Button> : undefined} />
       {phone ? (
         <>
+          <PhoneViewOnlyNote what="bảng quyết toán" />
           <SearchBox value={q} onChange={setQ} />
           {rows.length === 0 ? <Card><EmptyState icon="request_quote" title="Chưa có bảng quyết toán trong kỳ này" /></Card> : (
             <div className="grid gap-2">

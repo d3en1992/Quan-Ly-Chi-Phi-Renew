@@ -6,7 +6,7 @@ import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
 import { HasPhotoMark, ReceiptPhoto } from '@/features/scan/ReceiptPhoto';
-import { FilterSelect, MiniList, MobileCard, MobileRow, Money, Pager, SearchBox, usePaged, type Option } from '@/components/ui/data';
+import { FilterSelect, MiniList, MobileCard, MobileRow, Money, Pager, PhoneFilters, SearchBox, usePaged, type Option } from '@/components/ui/data';
 import { FilterCombo } from '@/components/ui/combo';
 import { matchFilterText } from '@/features/expenses/logic';
 import { Card, EmptyState, ErrorState, LoadingState, PageHeader, Pill } from '@/components/ui/misc';
@@ -163,6 +163,9 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
   const advCount = [month, buyer, paid].filter(Boolean).length;
   // Điện thoại: ô lọc giãn đủ ngang trong lưới 2 cột; máy tính bảng / máy tính: một hàng
   const fill = 'max-sm:w-full max-sm:max-w-none max-sm:[&_select]:max-w-none max-sm:[&_select]:flex-1';
+  const monthSel = <FilterSelect label="Tháng" value={month} onChange={setMonth} options={Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1).padStart(2, '0'), label: String(i + 1) }))} className={fill} />;
+  const paidSel = <FilterSelect label="Thanh toán" value={paid} onChange={setPaid} options={PAID_OPTIONS} className={fill} />;
+  const buyerSel = <FilterSelect label="Người lập phiếu" value={buyer} onChange={setBuyer} options={options.buyers} className={fill} />;
   const filters = (
     <div className="grid shrink-0 gap-2" data-testid="stats-filters">
       {/* 28/11/2026: máy tính (≥1024) 1 hàng: Tìm · Công trình · Loại · NCC · Lọc nâng cao; máy tính bảng 2 hàng (Tìm + Công trình / Loại · NCC · nút);
@@ -179,12 +182,24 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
       </div>
       {advOpen ? (
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" data-testid="stats-adv-panel">
-          <FilterSelect label="Tháng" value={month} onChange={setMonth} options={Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1).padStart(2, '0'), label: String(i + 1) }))} className={fill} />
-          <FilterSelect label="Thanh toán" value={paid} onChange={setPaid} options={PAID_OPTIONS} className={fill} />
-          <FilterSelect label="Người lập phiếu" value={buyer} onChange={setBuyer} options={options.buyers} className={fill} />
+          {monthSel}{paidSel}{buyerSel}
           {advCount ? <Button variant="ghost" className={`h-9 ${fill}`} onClick={() => { setMonth(''); setPaid(''); setBuyer(''); }}><Icon name="close" />Bỏ lọc nâng cao</Button> : null}
         </div>
       ) : null}
+    </div>
+  );
+  // Điện thoại (25/12/2026): 1 ô tìm + nút Lọc (n), bấm mới xổ các ô lọc → danh sách lên cao hơn
+  const phoneCount = [project, type, supplier, month, paid, buyer].filter(Boolean).length;
+  const phoneFilters = (
+    <div data-testid="stats-filters">
+      <PhoneFilters active={phoneCount} search={<SearchBox value={search} onChange={setSearch} placeholder="Tìm nội dung…" className="min-w-0" />}>
+        <FilterCombo label="Công trình" value={project} onChange={setProject} items={options.projects} className="col-span-2" />
+        <FilterCombo label="Loại" value={type} onChange={setType} items={options.types} />
+        <FilterCombo label="NCC" value={supplier} onChange={setSupplier} items={options.suppliers} />
+        {monthSel}{paidSel}
+        <div className="col-span-2 grid">{buyerSel}</div>
+        {phoneCount ? <Button variant="ghost" className="col-span-2 h-9" onClick={() => { setProject(''); setType(''); setSupplier(''); setMonth(''); setPaid(''); setBuyer(''); }}><Icon name="close" />Bỏ lọc</Button> : null}
+      </PhoneFilters>
     </div>
   );
   /** Tổng tiền của các khoản đang lọc — góc phải ngang tiêu đề (điện thoại: một dòng dưới thanh trên) */
@@ -205,7 +220,7 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
           <span className="text-[12.5px] text-muted">Tổng tiền{month ? ` · tháng ${Number(month)}` : ''}</span>
           <b className="num text-[18px] font-bold">{formatMoney(summary.total)} <span className="text-[12px] font-normal text-muted">đ</span></b>
         </div>
-        {filters}
+        {phoneFilters}
         {empty}
         {paged.slice.map((r) => (
           <MobileCard key={r.id} onClick={() => setOpen(r)}>

@@ -6,16 +6,17 @@ import { useAccess } from './auth';
 import { OfflineBanner } from './connection';
 import { CommandPalette, useGlobalSearchState } from './CommandPalette';
 import { useSearchFocus } from './search-intent';
-import { canSeeItem, findByPath, pathOfSub, PHONE_CAPTURE, PHONE_HOME, PHONE_MORE_PATH } from './nav';
+import type { ModuleKey } from '@/lib/permissions';
+import { canSeeItem, canSeeModule, findByPath, pathOfSub, PHONE_CAPTURE, PHONE_HOME, PHONE_MORE_PATH } from './nav';
 import { ReadOnlyBanner } from './ReadOnlyBanner';
 import { YearPicker } from './TopBarParts';
 
 // Nhập tay nằm trong mục Thêm (Chi Phí) + nút "Nhập tay" trên màn Trợ lý AI
-const BOTTOM = [
+const BOTTOM: { key: string; path: string; icon: string; label: string; module?: ModuleKey }[] = [
   { key: 'home', path: PHONE_HOME.path, icon: 'home', label: 'Tổng quan' },
-  { key: 'ct', path: '/cong-trinh', icon: 'construction', label: 'Công trình' },
+  { key: 'ct', path: '/cong-trinh', icon: 'construction', label: 'Công trình', module: 'projects' },
   { key: 'ai', path: PHONE_CAPTURE.path, icon: 'auto_awesome', label: 'Trợ lý AI' },
-  { key: 'cc', path: '/cham-cong', icon: 'calendar_month', label: 'Chấm công' },
+  { key: 'cc', path: '/cham-cong', icon: 'calendar_month', label: 'Chấm công', module: 'timesheets' },
   { key: 'more', path: PHONE_MORE_PATH, icon: 'apps', label: 'Thêm' },
 ];
 const MAIN_PATHS = BOTTOM.map((b) => b.path);
@@ -30,7 +31,7 @@ function activeBottomKey(pathname: string): string {
 
 export function PhoneShell() {
   const access = useAccess();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation() as { pathname: string; state: { back?: string } | null };
   const navigate = useNavigate();
   const search = useGlobalSearchState(false);
   useSearchFocus();
@@ -38,12 +39,14 @@ export function PhoneShell() {
   const found = findByPath(pathname);
   // Tab con "Nhập" ở thanh dưới: tiêu đề là "Nhập chi phí"; các tab con khác: tên tab (dải tab con nằm ngay dưới)
   const title = pathname === PHONE_MORE_PATH ? 'Thêm' : pathname === '/doi-mat-khau' ? 'Đổi mật khẩu'
-    : found?.sub?.key === 'nhap' ? 'Nhập chi phí' : (found?.item.label ?? '');
+    : found?.sub?.key === 'nhap' ? 'Nhập chi phí'
+    // Danh bạ, Thiết bị mở thẳng từ trang Thêm nên lấy tên của chính nó, không phải "Cài Đặt"
+    : found?.item.key === 'caidat' && found.sub ? found.sub.label : (found?.item.label ?? '');
   // Trang Thêm: tên + vai trò; trang khác: ô chọn năm ngay trên đầu (điện thoại trước đây không đổi được năm)
   const isMore = pathname === PHONE_MORE_PATH;
   const isMain = MAIN_PATHS.includes(pathname);
   // Nhập tay mở từ màn AI → quay lại màn AI
-  const backTo = pathname.startsWith('/cong-trinh/') ? '/cong-trinh' : pathname === pathOfSub('nhap') ? PHONE_CAPTURE.path : PHONE_MORE_PATH;
+  const backTo = state?.back ?? (pathname.startsWith('/cong-trinh/') ? '/cong-trinh' : pathname === pathOfSub('nhap') ? PHONE_CAPTURE.path : PHONE_MORE_PATH);
   const canAi = canSeeItem(access.permissions, PHONE_CAPTURE);
   const current = activeBottomKey(pathname);
 
@@ -57,7 +60,6 @@ export function PhoneShell() {
         )}
         <div className="min-w-0 flex-1">
           <h1 className="m-0 truncate text-[17px] leading-tight font-bold">{title}</h1>
-          {isMore ? <small className="block truncate text-xs font-medium text-muted">{access.profile.display_name} · {access.role.name}</small> : null}
         </div>
         {isMore ? null : <YearPicker compact tiny />}
         <Button size="icon" aria-label="Tìm" onClick={() => search.onOpenChange(true)} data-testid="open-search">
@@ -67,7 +69,8 @@ export function PhoneShell() {
 
       {/* [&>*]:shrink-0 — khung là cột co giãn có cuộn: không có dòng này thì nút / khối cao cố định (h-12…) bị bóp
           còn bằng chiều cao chữ khi trang dài (nút "Lưu chi phí" từng bị dẹp vì vậy) */}
-      <main className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto px-3.5 pt-3 pb-24 [&>*]:shrink-0">
+      {/* [&>label]:flex-none — ô tìm đứng riêng một hàng không bị kéo cao khi trang ngắn */}
+      <main className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto px-3.5 pt-3 pb-24 [&>*]:shrink-0 [&>label]:flex-none">
         <OfflineBanner />
         <ReadOnlyBanner />
         <Outlet />
@@ -92,7 +95,7 @@ export function PhoneShell() {
               {b.label}
             </NavLink>
           ) : <span key={b.key} />
-        ) : (
+        ) : b.module && !canSeeModule(access.permissions, b.module) ? <span key={b.key} /> : (
           <NavLink
             key={b.key}
             to={b.path}

@@ -197,8 +197,8 @@ test('2 máy cùng sửa: máy sau được báo, không ghi đè', async ({ pag
   await expect(page.getByLabel('Địa chỉ')).toHaveValue('Máy khác sửa');
 });
 
-test('điện thoại 390: sửa dòng bằng thẻ, có hợp đồng + phát sinh', async ({ page }) => {
-  await open(page, 390, 844);
+test('có hợp đồng + phát sinh lập ở máy bảng; điện thoại 390 chỉ xem, không sửa được', async ({ page }) => {
+  await open(page, 820, 1180);
   await page.goto(`/quyet-toan/bang?moi=${pid}`);
   await page.getByRole('button', { name: 'Hợp đồng + phát sinh' }).click();
   await page.getByTestId('doc-create').click();
@@ -207,13 +207,27 @@ test('điện thoại 390: sửa dòng bằng thẻ, có hợp đồng + phát s
   await page.getByRole('dialog').getByRole('checkbox', { name: /E2E Hóa Đơn Lẻ/ }).check();
   await page.getByTestId('pick-add').click();
   await expect(page.getByTestId('doc-total')).toHaveText('108.630.000');
-  await page.getByTestId('doc-up').getByText('E2E Hóa Đơn Lẻ').click();
-  await page.getByRole('dialog').getByLabel('Khối lượng').fill('0,5');
-  await page.getByRole('dialog').getByRole('button', { name: 'Xong' }).click();
-  await expect(page.getByTestId('doc-total')).toHaveText('104.315.000');
   await saved(page);
+  const count = (await docs()).length;
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId('doc-save-state')).toHaveText('Chỉ xem');
+  await expect(page.getByLabel('Giá trị hợp đồng')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Thêm dòng' })).toHaveCount(0);
+  await page.getByTestId('doc-up').getByText('E2E Hóa Đơn Lẻ').click();
+  await expect(page.getByRole('dialog').getByLabel('Khối lượng')).toBeDisabled();
+  await page.getByRole('dialog').getByRole('button', { name: 'Đóng' }).click();
+  await page.getByTestId('doc-more').click();
+  await expect(page.getByRole('menuitem', { name: 'Xem hợp đồng, dự toán' })).toBeVisible();
+  for (const name of [/Nhân bản/, /Ghi vào sổ/, /Xóa/, /Đánh dấu/]) await expect(page.getByRole('menuitem', { name })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await noSideScroll(page);
   await page.screenshot({ path: `${SHOTS}/bang-qt-390.png`, fullPage: true });
+  // Link "Lập quyết toán" mở trên điện thoại: không ra ô lập mới
+  await page.goto(`/quyet-toan/bang?moi=${pid}`);
+  await expect(page.getByTestId('phone-view-only')).toBeVisible();
+  await expect(page.getByTestId('doc-create')).toHaveCount(0);
+  expect((await docs()).length).toBe(count);
 });
 
 test('quyền: Kế toán không thấy tab, không đọc / không thêm được', async ({ page }) => {

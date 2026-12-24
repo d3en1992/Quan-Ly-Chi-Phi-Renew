@@ -118,7 +118,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function RenameSheet({ open, onOpenChange, current }: { open: boolean; onOpenChange: (v: boolean) => void; current: string }) {
+export function RenameSheet({ open, onOpenChange, current }: { open: boolean; onOpenChange: (v: boolean) => void; current: string }) {
   const [name, setName] = useState(current);
   const [busy, setBusy] = useState(false);
   const toast = useToast();

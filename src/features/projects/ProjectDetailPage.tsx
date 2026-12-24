@@ -133,7 +133,7 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
     <>
       {canFiles ? <Button data-testid="open-files" onClick={() => setFilesOpen(true)}><Icon name="folder_open" />Hồ sơ</Button> : null}
       {filesOpen ? <ProjectFilesSheet projectId={project.id} projectName={project.name} onClose={() => setFilesOpen(false)} /> : null}
-      {canDoc ? <Button onClick={() => navigate(`${pathOfSub('bangqt')}?moi=${project.id}`)}><Icon name="request_quote" />Lập quyết toán</Button> : null}
+      {canDoc && mode !== 'phone' ? <Button onClick={() => navigate(`${pathOfSub('bangqt')}?moi=${project.id}`)}><Icon name="request_quote" />Lập quyết toán</Button> : null}
       {canEdit ? <>
       <Button onClick={() => setEditing(true)}><Icon name="edit" />Sửa công trình</Button>
       <DropdownMenu>

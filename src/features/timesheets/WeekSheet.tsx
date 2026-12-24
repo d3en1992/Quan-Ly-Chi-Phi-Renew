@@ -1,5 +1,6 @@
 // SỔ CHẤM CÔNG (PAGES.chamcong sub 0 + MP.cc của mẫu): tuần CN → T7, chọn công trình, bảng công nhân,
 // Copy / Dán tuần, Phiếu lương Zalo (chỉ máy tính), Lưu tuần (mỗi công trình mỗi tuần 1 bản ghi). Điện thoại: mỗi thợ một thẻ.
+import { flushSync } from 'react-dom';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Icon } from '@/components/ui/button';
 import { Combo } from '@/components/ui/combo';
@@ -8,7 +9,7 @@ import { FilterBar, FilterSelect, KpiStrip, Money } from '@/components/ui/data';
 import { Input, MoneyInput } from '@/components/ui/input';
 import { Card, EmptyState, Note, PageHeader } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
-import { calcSheetRow, payslipData, payslipText, sheetTotals, shiftWeek, weekEnd, weekRangeLabel, weekStartOf, type PayrollIndex } from '@/lib/calc';
+import { calcSheetRow, cycleDayUnit, isOddUnit, payslipData, payslipText, sheetTotals, shiftWeek, weekEnd, weekRangeLabel, weekStartOf, type PayrollIndex } from '@/lib/calc';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { findByName } from '@/features/expenses/logic';
@@ -70,6 +71,13 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
   const [extras, setExtras] = useState<boolean>(loadExtras);
   const [phoneExtras, setPhoneExtras] = useState<string | null>(null);
   const toggleExtras = () => setExtras((v) => { try { localStorage.setItem(EXTRAS_KEY, v ? '0' : '1'); } catch { /* bỏ qua */ } return !v; });
+  /** Điện thoại: ô đang có công lẻ (1,3 · 0,75) → mở ô gõ số của ngày đó, không nhảy về ½ làm mất số. flushSync để bàn phím bật ngay trong cú chạm. */
+  const typeDay = (key: string, day: number) => {
+    flushSync(() => setOpenRow(key));
+    const el = document.querySelector<HTMLInputElement>(`[data-row="${CSS.escape(key)}"] [data-day-input="${day}"]`);
+    el?.focus();
+    el?.select();
+  };
   const focusKey = useRef<string | null>(null);
 
   // Nạp lại bảng khi đổi tuần / công trình hoặc sau khi lưu (updated_at đổi); tải lại dữ liệu y nguyên thì giữ bảng đang sửa.
@@ -289,7 +297,7 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
                   {r.days.map((v, i) => (
                     <button key={i} type="button" disabled={readOnly} aria-label={`${DAY_LABELS[i]} ${r.name}`}
                       className={cn('grid h-11 place-items-center rounded-lg border border-line text-[14px] font-bold', v >= 1 ? 'border-transparent bg-good-soft text-good' : v > 0 ? 'border-transparent bg-warn-soft text-warn' : 'text-faint')}
-                      onClick={() => setRow(r.key, { days: r.days.map((x, j) => (j === i ? (x >= 1 ? 0.5 : x > 0 ? 0 : 1) : x)) })}>
+                      onClick={() => { if (isOddUnit(v)) typeDay(r.key, i); else setRow(r.key, { days: r.days.map((x, j) => (j === i ? cycleDayUnit(x) : x)) }); }}>
                       <small className="text-[10px] font-medium text-muted">{DAY_LABELS[i]}</small>{dayText(v)}
                     </button>
                   ))}
@@ -299,7 +307,7 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
                     <div className="col-span-2 grid gap-1">Gõ số công (được số lẻ: 1,3 · 0,75)
                       <div className="grid grid-cols-7 gap-1">
                         {r.days.map((v, d) => (
-                          <PhoneDayInput key={d} label={`Số công ${DAY_LABELS[d]} ${r.name}`} value={v} disabled={readOnly}
+                          <PhoneDayInput key={d} day={d} label={`Số công ${DAY_LABELS[d]} ${r.name}`} value={v} disabled={readOnly}
                             onChange={(nv) => setRow(r.key, { days: r.days.map((x, j) => (j === d ? nv : x)) })} />
                         ))}
                       </div>

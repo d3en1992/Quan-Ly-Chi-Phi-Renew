@@ -120,10 +120,10 @@ export function CommandPalette({ open, onOpenChange, listen = false }: { open: b
     [plain.data, smart.data, aiOn, plainArgs?.text, access.permissions], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const pages = useMemo(() => {
-    const visible = allEntries().filter((e) => canSeeEntry(access.permissions, e));
+    const visible = allEntries().filter((e) => canSeeEntry(access.permissions, e) && !(phone && e.sub?.desktopOnly));
     const nq = searchNorm(q.trim());
     return nq ? visible.filter((i) => searchNorm(`${i.label} ${i.aka ?? ''}`).includes(nq)).slice(0, 6) : visible.slice(0, 6);
-  }, [access.permissions, q]);
+  }, [access.permissions, q, phone]);
 
   const close = () => { onOpenChange(false); };
   const reset = () => { setQ(''); setAi(null); setAiErr(null); setActive(0); };

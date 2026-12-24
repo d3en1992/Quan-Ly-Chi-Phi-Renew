@@ -20,7 +20,7 @@ export function KpiStrip({ items }: { items: (Kpi | null | false)[] }) {
   return (
     <div className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-[var(--r)] border border-line bg-line sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
       {list.map((k) => (
-        <div key={k.label} className="min-w-0 bg-surface px-3 py-3 lg:px-3.5">
+        <div key={k.label} className="min-w-0 max-sm:last:odd:col-span-2 bg-surface px-3 py-3 lg:px-3.5">
           <small className="block truncate text-[11.5px] font-medium text-muted">{k.label}</small>
           <b className={cn('num block truncate text-[16px] leading-tight font-bold lg:text-[19px]', toneText(k.tone))}>{k.value}</b>
           <span className="block min-h-[16px] truncate text-[11.5px] text-faint">{k.sub}</span>

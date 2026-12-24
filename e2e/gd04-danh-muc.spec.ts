@@ -21,7 +21,7 @@ async function login(page: Page, username: string) {
   await page.locator('[data-layout]').first().waitFor();
 }
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
-const SIZES = [{ name: '1440', width: 1440, height: 900 }, { name: '800', width: 800, height: 1000 }, { name: '390', width: 390, height: 844 }];
+const SIZES = [{ name: '1440', width: 1440, height: 900 }, { name: '800', width: 800, height: 1000 }]; // điện thoại: mục này khóa, xem gd99-dot-3
 
 for (const size of SIZES) {
   test(`Danh Mục & Sao Lưu ở ${size.name}px: 2 tab, không lỗi, không kéo ngang`, async ({ page }) => {
