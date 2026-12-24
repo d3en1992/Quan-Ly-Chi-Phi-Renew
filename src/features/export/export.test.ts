@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { transformSnapshot } from '../../../scripts/legacy/transform.ts';
-import { sumAmounts } from '@/lib/calc';
+import { ALL_YEARS, buildPayrollIndex, sumAmounts, sumNetPay, weeklyPayroll, type PayrollLine, type PayWeek, type WageAdvance } from '@/lib/calc';
 import { countAll, DEFAULT_FILTER, selectRows, timeRange, type ExportFilter, type Store } from './fetchDataset';
 import { buildBlocks, effectiveKeys, totalRows, type Block } from './joinDatasets';
 import { DATASETS, type DatasetKey } from './registry';
@@ -95,6 +95,17 @@ describe.skipIf(!ready)('Xuất dữ liệu trên snapshot thật', () => {
       const d = sel('detail'), g = sel('grouped');
       expect(g.rows.length).toBeGreaterThan(0);
       expect(net(d)).toBe(net(g));
+    }
+  });
+
+  it('chấm công: thợ làm nhiều công trình — tổng Thực lãnh cả file = Tổng lương cả công ty, phiếu ứng không bị lặp', () => {
+    const net = (b: Block) => { const i = b.columns.findIndex((c) => c.key === 'net'); return sumAmounts(b.rows.map((r) => Number(r[i]) || 0)); };
+    for (const time of [{ mode: 'all' as const }, { mode: 'year' as const, year: 2025 }, { mode: 'year' as const, year: 2026 }]) {
+      const f = { ...DEFAULT_FILTER, time };
+      const ix = buildPayrollIndex(selectRows('timesheet_weeks', store, f) as unknown as PayWeek[], selectRows('timesheet_lines', store, f) as unknown as PayrollLine[], live('wage_advances') as unknown as WageAdvance[]);
+      const whole = sumNetPay(weeklyPayroll(ix, { years: ALL_YEARS }));
+      const file = (ids?: string[]) => net(buildBlocks({ keys: ['timesheet_lines'], timesheetMode: 'grouped', includePrivate: false }, store, ids ? { ...f, projectMode: 'selected', projectIds: ids } : f).find((b) => b.dataset === 'timesheet_lines')!);
+      expect(file()).toBe(whole);
     }
   });
 

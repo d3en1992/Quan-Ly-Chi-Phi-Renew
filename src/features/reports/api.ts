@@ -49,14 +49,15 @@ const cols = (s: z.ZodObject<z.ZodRawShape>) => Object.keys(s.shape).join(',');
 
 /** Đọc hết bản ghi CÒN SỐNG của 1 bảng (PostgREST trả tối đa 1000 dòng / lần), kiểm tra bằng Zod. */
 export async function fetchLive<S extends z.ZodObject<z.ZodRawShape>>(table: string, schema: S, softDelete = true): Promise<z.infer<S>[]> {
-  const orderBy = 'id' in schema.shape ? 'id' : Object.keys(schema.shape)[0]!;
+  // LUÔN xếp theo khóa chính `id` (không cần có trong danh sách cột): xếp theo cột có giá trị trùng (week_id, payment_id…)
+  // thì các trang tải song song bị lặp / sót dòng ở ranh giới 1000 → sai tiền (lỗi C-03, 25/12/2026)
   // Các trang 1000 dòng tải cùng lúc (lib/fetch-pages.ts)
   const data = await fetchAllPages<unknown>((withCount) => {
     // Tên bảng là chuỗi động nên bỏ kiểm tra kiểu của supabase-js ở đây; dữ liệu trả về được Zod kiểm tra ngay bên dưới.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let q = (supabase as any).from(table).select(cols(schema), withCount ? { count: 'exact' } : undefined);
     if (softDelete) q = q.is('deleted_at', null);
-    return q.order(orderBy);
+    return q.order('id');
   }).catch((e: Error) => { throw new Error(`Không đọc được bảng ${table}: ${e.message}`); });
   return z.array(schema).parse(data);
 }

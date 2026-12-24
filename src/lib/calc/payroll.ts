@@ -433,3 +433,40 @@ export function netPayLedgerItems(ix: PayrollIndex, workerId: string, start: Iso
   }
   return out;
 }
+
+/**
+ * Xuất chấm công TÁCH THEO CÔNG TRÌNH: mỗi phiếu ứng / trả "tính vào Thực lãnh" chỉ vào ĐÚNG MỘT công trình, để cộng mọi công
+ * trình lại = `weeklyPayroll` cả công ty (trước đây thợ làm N công trình thì phiếu bị tính N lần — lỗi C-04, 25/12/2026).
+ * Chọn công trình: tuần gốc của phiếu → công trình ghi trên phiếu (tuần gần ngày phiếu nhất) → tuần gần ngày phiếu nhất.
+ *
+ * `selected` = tuần + dòng đang xuất. `all` = mọi tuần còn sống, để lọc riêng công trình A không kéo phiếu của công trình B vào.
+ * Trả về: công trình → công nhân → các phiếu (ứng +, trả −).
+ */
+export function netPayItemsByProject(selected: PayrollIndex, all: PayrollIndex): Map<string, Map<string, { advance: WageAdvance; amount: number }[]>> {
+  const out = new Map<string, Map<string, { advance: WageAdvance; amount: number }[]>>();
+  const starts = [...selected.weekById.values()].map((w) => w.week_start).sort();
+  const first = starts[0], last = starts.at(-1);
+  if (!first || !last) return out;
+  for (const [workerId, mine] of selected.linesByWorker) {
+    const ws = mine.map((x) => x.week.week_start).sort();
+    const from = ws[0]!, to = weekEnd(ws.at(-1)!);
+    const chosen = new Set(mine.map((x) => x.week.project_id));
+    // Chỉ xét các tuần trong khoảng thời gian đang xuất
+    const weeks = (all.linesByWorker.get(workerId) ?? []).map((x) => x.week).filter((w) => w.week_start >= first && w.week_start <= last);
+    for (const { advance: a, amount } of netPayLedgerItems(selected, workerId, from, to)) {
+      const gap = (w: PayWeek) => (a.date < w.week_start ? daysApart(a.date, w.week_start) : a.date > weekEnd(w.week_start) ? daysApart(weekEnd(w.week_start), a.date) : 0);
+      const nearest = (xs: PayWeek[]) => xs.reduce<PayWeek | null>((b, w) => {
+        if (!b) return w;
+        const d = gap(w) - gap(b);
+        return d < 0 || (d === 0 && (w.week_start > b.week_start || (w.week_start === b.week_start && w.project_id < b.project_id))) ? w : b;
+      }, null);
+      const home = weeks.find((w) => w.id === a.source_week_id) ?? nearest(weeks.filter((w) => w.project_id === a.project_id)) ?? nearest(weeks);
+      if (!home || !chosen.has(home.project_id)) continue;
+      const byWorker = out.get(home.project_id) ?? new Map<string, { advance: WageAdvance; amount: number }[]>();
+      out.set(home.project_id, byWorker);
+      push(byWorker, workerId, { advance: a, amount });
+    }
+  }
+  return out;
+}
+const daysApart = (a: IsoDate, b: IsoDate) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);

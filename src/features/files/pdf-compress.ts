@@ -43,12 +43,22 @@ async function toJpeg(src: CanvasImageSource, w: number, h: number, side: number
   return blob ? { bytes: new Uint8Array(await blob.arrayBuffer()), w: cw, h: ch } : null;
 }
 
-async function shrinkImage(s: PDFRawStream, side: number, quality: number): Promise<PDFRawStream | null> {
+/** Ảnh Flate có bộ lọc PNG / TIFF (Predictor > 1): pdf-lib giải nén nhưng KHÔNG gỡ bộ lọc → đọc thẳng là ra ảnh nhiễu */
+export function hasPredictor(d: PDFDict): boolean {
+  const parms = d.lookup(N('DecodeParms'));
+  const list = parms instanceof PDFArray ? parms.asArray().map((_, i) => parms.lookup(i)) : [parms];
+  return list.some((x) => {
+    const v = x instanceof PDFDict ? x.lookup(N('Predictor')) : undefined;
+    return v instanceof PDFNumber && v.asNumber() > 1;
+  });
+}
+
+export async function shrinkImage(s: PDFRawStream, side: number, quality: number): Promise<PDFRawStream | null> {
   const d = s.dict;
   const num = (k: string) => { const v = d.lookup(N(k)); return v instanceof PDFNumber ? v.asNumber() : 0; };
   const w = num('Width'), h = num('Height');
   const ch = channels(d.lookup(N('ColorSpace')));
-  if (!w || !h || !ch || num('BitsPerComponent') !== 8 || d.has(N('Decode')) || d.has(N('ImageMask')) || d.get(N('Mask')) instanceof PDFArray) return null;
+  if (!w || !h || !ch || num('BitsPerComponent') !== 8 || d.has(N('Decode')) || d.has(N('ImageMask')) || d.lookup(N('Mask')) instanceof PDFArray) return null;
   const smask = d.lookup(N('SMask'));
   if (smask instanceof PDFStream && smask.dict.has(N('Matte'))) return null;
   if (s.contents.length < 20_000) return null;
@@ -57,18 +67,18 @@ async function shrinkImage(s: PDFRawStream, side: number, quality: number): Prom
   let out: Awaited<ReturnType<typeof toJpeg>> = null;
   if (names.length === 1 && names[0] === N('DCTDecode')) {
     const bmp = await createImageBitmap(new Blob([s.contents as BlobPart], { type: 'image/jpeg' }));
-    out = await toJpeg(bmp, w, h, side, quality);
-    bmp.close();
+    try { out = await toJpeg(bmp, w, h, side, quality); } finally { bmp.close(); }
   } else if (names.length === 0 || (names.length === 1 && names[0] === N('FlateDecode'))) {
+    if (names.length && hasPredictor(d)) return null;
     const raw = names.length ? decodePDFRawStream(s).decode() : s.contents;
-    if (raw.length < w * h * ch) return null;
+    // Độ dài phải khớp (cho dư vài byte xuống dòng cuối luồng); lệch là dữ liệu lạ → để nguyên ảnh gốc
+    if (raw.length < w * h * ch || raw.length > w * h * ch + 2) return null;
     const px = new Uint8ClampedArray(w * h * 4);
     for (let i = 0, j = 0; i < w * h; i++, j += ch) {
       px[i * 4] = raw[j]!; px[i * 4 + 1] = raw[ch === 3 ? j + 1 : j]!; px[i * 4 + 2] = raw[ch === 3 ? j + 2 : j]!; px[i * 4 + 3] = 255;
     }
     const bmp = await createImageBitmap(new ImageData(px, w, h));
-    out = await toJpeg(bmp, w, h, side, quality);
-    bmp.close();
+    try { out = await toJpeg(bmp, w, h, side, quality); } finally { bmp.close(); }
   }
   if (!out || out.bytes.length > s.contents.length * 0.9) return null;
   const nd = d.clone();

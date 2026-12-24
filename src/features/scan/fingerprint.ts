@@ -60,7 +60,7 @@ export function useImageWarnings(fp: Fingerprint | null) {
     staleTime: 0,
     queryFn: async (): Promise<ImageWarning[]> => {
       const raw = await fetchAllPages<unknown>((withCount) => sb.from('image_fingerprints')
-        .select('sha,dhash,target_table,target_id', withCount ? { count: 'exact' } : undefined).order('created_at', { ascending: false }) as never);
+        .select('sha,dhash,target_table,target_id', withCount ? { count: 'exact' } : undefined).order('created_at', { ascending: false }).order('id') as never);
       const hits = matchFingerprint(fp!, z.array(fpSchema).parse(raw));
       const found = await Promise.all(hits.map(async (h): Promise<ImageWarning | null> => {
         const t = h.target_table, money = MONEY_COL[t];

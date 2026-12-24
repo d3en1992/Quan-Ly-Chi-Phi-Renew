@@ -2,7 +2,7 @@
 // chấm công 2 kiểu: CHI TIẾT (tuần × công nhân) / GỘP (mỗi công nhân 1 dòng, số của Tổng lương tuần — src/lib/calc/payroll.ts).
 // Mỗi dòng của khối nhớ công trình + ngày để buildWorkbook chia sheet / sắp xếp.
 import {
-  ALL_YEARS, buildPayrollIndex, calcSheetRow, exportLineNetPay, netPayLedgerItems, sheetTotals, weeklyPayroll,
+  ALL_YEARS, buildPayrollIndex, calcSheetRow, exportLineNetPay, netPayItemsByProject, sheetTotals, sumAmounts, weeklyPayroll,
   type PayrollLine, type PayWeek, type WageAdvance,
 } from '@/lib/calc';
 import { DATASET, DATASETS, EXPENSE_HEAD_COLS, GROUPS, type Cell, type ColType, type Column, type Ctx, type DatasetKey, type Row } from './registry';
@@ -121,13 +121,14 @@ const DETAIL_COLS: BlockCol[] = [col('week', 'TUẦN (CN)', 11, 'date'), col('wo
   col('loan', 'ỨNG (SỔ CŨ)', 12, 'money'), col('deduct', 'TRỪ NỢ (SỔ CŨ)', 12, 'money'), col('net', 'THỰC LÃNH', 15, 'money'), col('note', 'GHI CHÚ', 26, 'text')];
 
 /**
- * Chấm công. Mỗi công trình tính riêng (như tab Tổng lương lọc theo công trình) để cả 3 kiểu gom file cho cùng số.
+ * Chấm công. Mỗi công trình tính riêng để cả 3 kiểu gom file cho cùng số; phiếu ứng / trả chỉ vào đúng 1 công trình.
  * CHI TIẾT: mỗi (tuần, công nhân) 1 dòng + dòng phiếu ứng / trả "tính vào Thực lãnh" → Σ Thực lãnh = kiểu GỘP (test).
  */
 function timesheetBlock(mode: TimesheetMode, withLines: boolean, weeks: Row[], lines: Row[], store: Store, ctx: Ctx): Block {
   const advances = (store.wage_advances ?? []).filter((a) => !a.deleted_at).map((a) => ({
     id: String(a.id), worker_id: String(a.worker_id), project_id: (a.project_id as string | null) ?? null, date: String(a.date ?? ''),
     direction: String(a.direction), amount: num(a.amount), counts_in_net_pay: !!a.counts_in_net_pay, note: (a.note as string | null) ?? null,
+    source_week_id: (a.source_week_id as string | null) ?? null,
   })) satisfies WageAdvance[];
   // Vai trò T/P/C lấy theo Danh Bạ (dòng cũ nhập từ app cũ để trống) — 27/11/2026
   const roleOf = new Map((store.workers ?? []).map((w) => [String(w.id), (w.role as string | null) ?? null]));
@@ -150,6 +151,11 @@ function timesheetBlock(mode: TimesheetMode, withLines: boolean, weeks: Row[], l
   }
   const worker = (id: unknown) => ctx.name('workers', id);
   const rows: Built[] = [];
+  const toWeek = (w: Row): PayWeek => ({ id: String(w.id), project_id: String(w.project_id), week_start: String(w.week_start) });
+  const liveRows = (t: string) => (store[t] ?? []).filter((r) => !r.deleted_at);
+  const ledger = mode === 'grouped' || withLines
+    ? netPayItemsByProject(buildPayrollIndex(weeks.map(toWeek), lines.map(toLine), advances), buildPayrollIndex(liveRows('timesheet_weeks').map(toWeek), liveRows('timesheet_lines').map(toLine), advances))
+    : new Map<string, never>();
 
   if (mode === 'detail' && !withLines) {
     // Chỉ tick "Tuần chấm công": mỗi tuần 1 dòng, tổng của sổ
@@ -165,10 +171,11 @@ function timesheetBlock(mode: TimesheetMode, withLines: boolean, weeks: Row[], l
 
   if (mode === 'grouped') {
     for (const [p, g] of byProject) {
-      const pix = buildPayrollIndex(g.weeks, g.lines, advances);
+      const pix = buildPayrollIndex(g.weeks, g.lines, []);
       for (const r of weeklyPayroll(pix, { years: ALL_YEARS })) {
+        const adj = sumAmounts((ledger.get(p)?.get(r.workerId) ?? []).map((x) => x.amount));
         rows.push({
-          cells: [worker(r.workerId), r.role, r.from, r.to, r.dayUnits, r.wage, r.allowance, r.retail, r.legacyLoan, r.legacyDeduction, r.ledgerAdj, r.avgDaily, r.netPay],
+          cells: [worker(r.workerId), r.role, r.from, r.to, r.dayUnits, r.wage, r.allowance, r.retail, r.legacyLoan, r.legacyDeduction, adj, r.avgDaily, r.netPay + adj],
           project: p, date: r.from,
         });
       }
@@ -191,12 +198,11 @@ function timesheetBlock(mode: TimesheetMode, withLines: boolean, weeks: Row[], l
         project: p, date: w.week_start,
       });
     }
-    // Phiếu ứng / trả "tính vào Thực lãnh" trong khoảng làm việc của từng người ở công trình này
-    const pix = buildPayrollIndex(g.weeks, g.lines, advances);
-    for (const r of weeklyPayroll(pix, { years: ALL_YEARS })) {
-      for (const it of netPayLedgerItems(pix, r.workerId, r.from, r.to)) {
+    // Phiếu ứng / trả "tính vào Thực lãnh" thuộc công trình này
+    for (const [workerId, items] of ledger.get(p) ?? []) {
+      for (const it of items) {
         const cells: Cell[] = new Array<Cell>(DETAIL_COLS.length).fill(null);
-        cells[0] = it.advance.date; cells[1] = worker(r.workerId);
+        cells[0] = it.advance.date; cells[1] = worker(workerId);
         cells[DETAIL_COLS.length - 2] = it.amount;
         cells[DETAIL_COLS.length - 1] = `${it.advance.direction === 'repay' ? 'Trả' : 'Ứng'} tính vào thực lãnh${it.advance.note ? ` · ${it.advance.note}` : ''}`;
         rows.push({ cells, project: p, date: it.advance.date });
