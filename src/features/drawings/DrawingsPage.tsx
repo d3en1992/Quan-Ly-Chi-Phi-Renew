@@ -1,6 +1,6 @@
 // Tab chính "Tối Ưu Bản Vẽ" (ngay trên Trợ lý AI): 3 tab con Chức năng · Việc đã gửi · Chi phí AI.
 // 3 khổ: máy tính lưới thẻ 5 cột / bảng · máy tính bảng lưới 3 cột · điện thoại lưới 2 cột, việc dạng thẻ.
-// Chức năng 1 (19/12/2026), 2, 3, 4, 5, 6 (24/12/2026) gửi việc được: chọn phần → chọn file → máy chủ Cloud Run làm → tải DWG, xem ảnh ở Việc đã gửi. Còn lại mới có bảng mô tả.
+// Chức năng 1 (19/12/2026), 2, 3, 4, 5, 6 (24/12/2026), 7 (25/12/2026) gửi việc được: chọn phần → chọn file → máy chủ Cloud Run làm → tải DWG, xem ảnh ở Việc đã gửi. Còn lại mới có bảng mô tả.
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { pathOfSub } from '@/app/nav';
@@ -63,7 +63,7 @@ export function DrawingFeaturesPage() {
           );
         })}
       </div>
-      <Note>Gửi việc được rồi: chức năng 1 (chuẩn hóa, làm sạch bản phác, mặt tiền từ ảnh 3D), 2 (bản vẽ cửa), 3 và 4 (điện), 5 (cấp thoát nước), 6 (trần la phông). Các chức năng khác làm lần lượt sau.</Note>
+      <Note>Gửi việc được rồi: chức năng 1 (chuẩn hóa, làm sạch bản phác, mặt tiền từ ảnh 3D), 2 (bản vẽ cửa), 3 và 4 (điện), 5 (cấp thoát nước), 6 (trần la phông), 7 (ốp lát gạch). Các chức năng khác làm lần lượt sau.</Note>
       <FeatureSheet feature={open} onClose={() => setOpen(null)} />
     </>
   );
@@ -145,7 +145,7 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
   const step = steps.find((s) => s.key === stepKey)!;
   const electric = step.key.startsWith('dien-');
   const askLift = electric || step.key === 'tran-tu-dong'; // tự tạo đèn thì ra kèm bộ điện
-  const plain = askLift || ['02', '05', '06'].includes(f.code); // chỉ cần file, không dặn thêm
+  const plain = askLift || ['02', '05', '06', '07'].includes(f.code); // chỉ cần file, không dặn thêm
   const projects = data.data?.projects ?? [];
   const picked = findByName(project, projects);
   const busy = send.isPending;
@@ -206,6 +206,8 @@ function SendSheet({ feature: f, onClose }: { feature: DrawingFeature; onClose: 
         </>
       ) : f.code === '06' ? (
         <Note>Trần vẽ theo đúng đèn trong file: muốn đổi trần thì sửa bản đèn trước. Phòng ngủ trần phẳng, khách và bếp giật một cấp có LED hắt, vệ sinh chống ẩm cao 2700, 2100 hoặc 1800. Quạt hút đặt sát hộp gen. Không đóng trần ở sân, ban công. Đo lại đáy đà trước khi đóng khung.</Note>
+      ) : f.code === '07' ? (
+        <Note>Kết quả là bản nháp. Nền trong nhà gạch 600x600; sân, mái, nền WC 300x600; tường WC ốp cao bằng trần; cầu thang, ngạch cửa đá hoa cương. Số viên mua đã cộng 5% dự phòng. Chưa tính bếp, mặt tiền, tam cấp. Đọc các dòng "Cần sửa tay", "Cần xem lại" trước khi đặt gạch.</Note>
       ) : f.code === '02' ? (
         <Note>Kết quả là bản nháp. Mặt bằng chỉ có bề rộng nên chiều cao, cách sàn, vật liệu là máy đặt theo chuẩn công ty: đối chiếu mặt đứng rồi mới đặt cửa. Đếm lại số cửa từng tầng, máy có thể sót cửa cuốn, cửa lùa treo ngoài tường, cổng.</Note>
       ) : f.code === '05' ? (

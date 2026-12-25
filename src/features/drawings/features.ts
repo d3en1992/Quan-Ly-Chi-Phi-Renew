@@ -110,9 +110,12 @@ export const DRAWING_FEATURES: DrawingFeature[] = [
   },
   {
     code: '07', folder: '07-op-lat-gach', name: 'Xuất bản vẽ ốp lát gạch', short: 'Ốp lát gạch', icon: 'grid_on',
-    input: BASE_INPUT,
-    output: 'Mặt bằng lát gạch từng tầng, khai triển ốp tường WC, bảng diện tích và số viên',
-    status: 'planned',
+    input: 'Bộ kiến trúc DWG có mặt bằng các tầng; gửi kèm bản kết cấu nếu có',
+    output: 'Mặt bằng lát gạch từng tầng và mái, khai triển ốp tường từng WC, chi tiết ngạch cửa và cầu thang, bảng khối lượng gạch, len, đá hoa cương; số bản vẽ tổng LG-T',
+    status: 'trial',
+    steps: [
+      { key: 'gach-tu-dong', label: 'Tự tạo bản vẽ ốp lát gạch', hint: 'Bản kiến trúc → máy chia khu lát, đếm viên, ốp WC cao bằng trần, vẽ trọn bộ kèm khối lượng', time: '1 đến 8 phút, không tốn tiền AI', files: [{ role: 'ban-ve', label: 'Bản kiến trúc DWG', accept: ['.dwg'], hint: 'Có mặt bằng các tầng, ghi tên phòng, WC có bồn cầu, lavabo' }, { ...structure, hint: 'Không bắt buộc. Có mặt bằng dầm sàn thì gạch WC ốp đúng cao trần' }] },
+    ],
   },
   {
     code: '08', folder: '08-mong', name: 'Xuất bản vẽ móng', short: 'Móng', icon: 'foundation',
