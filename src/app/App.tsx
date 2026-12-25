@@ -30,7 +30,6 @@ import { RevenuePage } from '@/features/revenue/RevenuePage';
 import { ProjectFilesPage } from '@/features/project-files/ProjectFilesPage';
 import { SettlementsPage } from '@/features/revenue/SettlementsPage';
 import { SettlementDocsPage } from '@/features/settlement-docs/SettlementDocsPage';
-import { SubcontractorDocsPage } from '@/features/subcontractor-docs/SubcontractorDocsPage';
 import {
   BlockedPage,
   NotFoundPage,
@@ -80,7 +79,6 @@ const SUB_PAGES: Record<string, (go: (subKey: string) => void) => ReactNode> = {
   thutien: () => <RevenuePage tab="receipts" />,
   quyettoan: () => <SettlementsPage />,
   bangqt: () => <SettlementDocsPage />,
-  qtthauphu: () => <SubcontractorDocsPage />,
   hoso: () => <ProjectFilesPage />,
   loinhuan: () => <ProfitPage />,
   tiendo: () => <SchedulePage />,

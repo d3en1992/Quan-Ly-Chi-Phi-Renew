@@ -58,6 +58,8 @@ function addSheet(wb: Workbook, d: SubDoc, name: string) {
   const G = { bold: true, shade: true } as const;
 
   text(1, 3, d.company, { bold: true, align: 'center' });
+  ws.unMergeCells(r, 1, r, 3);
+  ws.mergeCells(r, 1, r + 1, 3); // tên công ty dài, cần 2 dòng
   text(4, LAST, 'Cộng hòa xã hội chủ nghĩa Việt Nam', { bold: true, align: 'center' });
   r++;
   text(4, LAST, 'Độc lập - Tự do - Hạnh phúc', { bold: true, align: 'center' });

@@ -31,8 +31,8 @@ async function subTabs(page: Page) {
 const CASES: { user: string; tabs: string[]; subs: Record<string, string[]>; blocked: string[] }[] = [
   {
     user: 'e2e.kt',
-    tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'quyettoan_tab', 'trolyai', 'caidat'],
-    subs: { '/quyet-toan': [], '/cai-dat': ['DANH BẠ', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'], '/chi-phi': ['NHẬP', 'TRA CỨU'] },
+    tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'trolyai', 'caidat'],
+    subs: { '/cai-dat': ['DANH BẠ', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'], '/chi-phi': ['NHẬP', 'TRA CỨU'] },
     blocked: ['/ke-hoach/dinh-muc', '/thu-lai/loi-nhuan', '/cai-dat/phan-quyen', '/dashboard'],
   },
   {
@@ -44,7 +44,7 @@ const CASES: { user: string; tabs: string[]; subs: Record<string, string[]>; blo
   {
     user: 'e2e.gd',
     tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'thulai', 'quyettoan_tab', 'kehoach', 'dashboard', 'banve', 'trolyai', 'caidat'],
-    subs: { '/thu-lai': ['HỢP ĐỒNG CHÍNH', 'THU TIỀN', 'HỒ SƠ', 'LỢI NHUẬN'], '/quyet-toan': ['BẢNG QUYẾT TOÁN', 'SỔ QUYẾT TOÁN', 'THẦU PHỤ'], '/cai-dat': ['DANH BẠ', 'DANH MỤC', 'THIẾT BỊ', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'] },
+    subs: { '/thu-lai': ['HỢP ĐỒNG CHÍNH', 'THU TIỀN', 'HỒ SƠ', 'LỢI NHUẬN'], '/quyet-toan': ['BẢNG QUYẾT TOÁN', 'SỔ QUYẾT TOÁN'], '/cai-dat': ['DANH BẠ', 'DANH MỤC', 'THIẾT BỊ', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'] },
     blocked: ['/cai-dat/tai-khoan', '/cai-dat/phan-quyen'],
   },
 ];
