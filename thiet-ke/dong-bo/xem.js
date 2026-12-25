@@ -3,9 +3,9 @@
 const $=(q,r=document)=>r.querySelector(q),$$=(q,r=document)=>[...r.querySelectorAll(q)];
 const SZ={pc:[1280,800],tab:[820,1100],phone:[390,800]},DN={pc:'Máy tính',tab:'Máy tính bảng',phone:'Điện thoại',all:'Cả ba khổ'};
 window.st={dev:innerWidth>=900?'pc':'phone',scr:'hdtp',q:'',fl:{},seg:{},pq:{},sheet:null,big:false,view:'ban-mau',toast:''};
-const box=(k,d)=>{const s=SC[k];return s.ph&&d!=='phone'?(k==='home'?'dash':'danhba'):k};
-const KEYS=['login','home',...TABS.flatMap(t=>t.k==='ct'?['ct','ctd']:t.k==='qt'?['bangqt','qtsua','soqt','qttp']:t.s),'them'];
-const grp=k=>k==='login'||k==='home'||k==='them'?'Chung':TABS.find(t=>t.k===SC[k].tab).l;
+const box=(k,d)=>{const s=SC[k];return s.ph&&d!=='phone'?'danhba':k};
+const KEYS=['login',...TABS.flatMap(t=>t.k==='ct'?['ct','ctd']:t.k==='qt'?['bangqt','qtsua','soqt','qttp']:t.s),'them'];
+const grp=k=>k==='login'||k==='them'?'Chung':TABS.find(t=>t.k===SC[k].tab).l;
 /* Vẽ 1 màn vào khung app */
 function app(k,d,live=1){
   k=box(k,d);const s=SC[k],[w,h]=SZ[d],tab=TABS.find(t=>t.k===s.tab),x=s.lock&&d==='phone'?{body:LOCK(s.l)}:s.f(d);
@@ -18,8 +18,8 @@ function app(k,d,live=1){
   const main=`<div class="main" data-main="${k}">${d==='phone'?'':x.nohd?'':`<div class="hd">${back}<h2>${esc(title)}</h2>${x.act||''}${pr}</div>`}${sub}${x.bar||''}${x.k||''}${x.body}</div>`;
   let inn;
   if(s.bare)inn=`<div class="col">${x.body}</div>`;
-  else if(d==='phone'){const on=k==='home'?0:k==='ct'||k==='ctd'?1:k==='ai'?2:SC[k].tab==='cc'?3:4,top=['home','ct','ai','them'].includes(k)||s.tab==='cc';
-    inn=`<div class="top">${top?'':back||`<button type="button" class="b i g" data-go="them" aria-label="Quay lại">${I('arrow_back')}</button>`}<h2>${esc(title)}</h2>${x.act||''}${s.back||s.lock?'':`<button type="button" class="b" data-sheet="nam">${YR}</button>`}<button type="button" class="b i g" data-sheet="tim" aria-label="Tìm mọi thứ">${I('search')}</button></div>${main}${pr?`<div class="pa">${pr}</div>`:''}<nav class="bn" aria-label="Thanh dưới">${[['home','Tổng quan','home'],['construction','Công trình','ct'],['auto_awesome','Trợ lý AI','ai'],['calendar_month','Chấm công','ccso'],['apps','Thêm','them']].map(([i,l,go],j)=>`<button type="button" class="${j===2?'ai':''}" data-go="${go}" ${j===on?'aria-current="page"':''}>${I(i)}${l}</button>`).join('')}</nav>`}
+  else if(d==='phone'){const on={ct:0,cc:1,ai:2,cp:3}[s.tab]??4,top=on<4||k==='them';
+    inn=`<div class="top">${top&&!back?'':back||`<button type="button" class="b i g" data-go="them" aria-label="Quay lại">${I('arrow_back')}</button>`}<h2>${esc(title)}</h2>${x.act||''}${s.back||s.lock?'':`<button type="button" class="b" data-sheet="nam">${YR}</button>`}<button type="button" class="b i g" data-sheet="tim" aria-label="Tìm mọi thứ">${I('search')}</button></div>${main}${pr?`<div class="pa">${pr}</div>`:''}<nav class="bn" aria-label="Thanh dưới">${[['construction','Công trình','ct'],['calendar_month','Chấm công','ccso'],['auto_awesome','Trợ lý AI','ai'],['payments','Chi phí','nhap'],['apps','Thêm','them']].map(([i,l,go],j)=>`<button type="button" class="${j===2?'ai':''}" data-go="${go}" ${j===on?'aria-current="page"':''}>${I(i)}${l}</button>`).join('')}</nav>`}
   else inn=`<nav class="nav" aria-label="Menu"><div class="logo"><i>${I('foundation')}</i><span><b>QLCP</b><small>Chi phí công trình</small></span></div>${NAV.map(t=>!t?'<hr>':t==='sp'?'<span class="sp"></span>':`<button type="button" data-go="${t.s[0]}" ${t.k===s.tab?'aria-current="page"':''}>${I(t.i)}<span>${d==='tab'?t.r||t.l:t.l}</span></button>`).join('')}</nav><div class="col"><div class="top"><button type="button" class="c" data-sheet="tim" style="cursor:pointer">${I('search')}<span class="dim">Tìm công trình, hóa đơn, công nhân</span></button><span class="sp"></span><span class="net">${d==='pc'?'Đang nối mạng':'Có mạng'}</span><button type="button" class="b" data-sheet="nam">${I('calendar_today')}${YR}</button><button type="button" class="b" data-toast="Tài khoản: đổi tên, mật khẩu, sáng / tối">${I('account_circle')}${d==='pc'?'Quản trị':''}</button></div>${main}</div>`;
   return `<div class="app ${d}" style="width:${w}px;height:${h}px" data-d="${d}" ${live?'':'inert aria-hidden="true"'}>${inn}${sh}${to}</div>`}
 /* Bảng trượt: đầu, thân, chân giống nhau ở mọi phiếu */
@@ -47,7 +47,7 @@ function filt(){$$('#fr .app').forEach(a=>{const q=nod(st.q),fs=Object.entries(s
 const LS='qlcp-dong-bo-v1';let fb={};try{fb=JSON.parse(localStorage.getItem(LS)||'{}')}catch{}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(fb))}catch{}};
 const why=k=>{const n=SC[k].n,b=(t,i,a)=>a.length?`<div><h3>${I(i)}${t}</h3><ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul></div>`:'',f=fb[k]||{};
- return `<div class="why"><h2>${esc(SC[k].l)}</h2><div class="w3">${b('Đổi','edit',n.d)}${b('Giữ nguyên','lock',n.g)}${b('Lấy từ Anti','lightbulb',n.a)}</div><div class="fb"><div class="ro"><button type="button" data-fb="ok" aria-pressed="${f.v==='ok'}">Được</button><button type="button" data-fb="sua" aria-pressed="${f.v==='sua'}">Cần sửa</button><button type="button" id="cpy">Chép mọi nhận xét</button></div><textarea id="nx" aria-label="Nhận xét màn này" placeholder="Anh ghi chỗ muốn sửa ở màn này">${esc(f.t||'')}</textarea><small id="fbs">Đã xem ${Object.values(fb).filter(x=>x.v).length}/${KEYS.length} màn. Nhận xét chỉ lưu trên máy này: bấm Chép rồi dán vào khung chat cho em.</small></div></div>`};
+ return `<div class="why"><h2>${esc(SC[k].l)}</h2><div class="w3">${b('Đổi','edit',n.d)}${b('Giữ nguyên','lock',n.g)}${b('Lấy từ Anti','lightbulb',n.a)}</div><div class="fb"><div class="ro"><button type="button" data-fb="ok" aria-pressed="${f.v==='ok'}">Được</button><button type="button" data-fb="sua" aria-pressed="${f.v==='sua'}">Cần sửa</button><button type="button" id="cpy">Chép mọi nhận xét</button></div><textarea id="nx" aria-label="Nhận xét màn này" placeholder="Anh ghi chỗ muốn sửa ở màn này">${esc(f.t||'')}</textarea><small id="fbs">Đã xem ${KEYS.filter(k=>fb[k]?.v).length}/${KEYS.length} màn. Nhận xét chỉ lưu trên máy này: bấm Chép rồi dán vào khung chat cho em.</small></div></div>`};
 function stage(keep){
   const sc=keep?$$('#fr [data-main]').map(e=>e.scrollTop):[],tx=keep?$$('#fr .tw').map(e=>e.scrollLeft):[],sb=$('#fr .sh .bd')?.scrollTop||0;
   const ds=st.dev==='all'?['pc','tab','phone']:[st.dev],W=$('#sgw').clientWidth,side=innerWidth>=1040&&(st.dev==='phone'||st.dev==='tab');
