@@ -210,3 +210,23 @@ for (const [step, w, h, kc] of [['tran-theo-den', 820, 1180, true], ['tran-tu-do
     expect(await job(title)).toMatchObject({ feature: '06', step, status: 'done', gemini_vnd: 0 });
   });
 }
+
+for (const [w, h, kc] of [[820, 1180, true], [1440, 900, false]] as const) {
+  test(`ốp lát gạch: gach-tu-dong ${kc ? 'kèm kết cấu' : 'chỉ kiến trúc'} (${w}px)`, async ({ page }) => {
+    await open(page, w, h);
+    const title = `E2E BV gạch ${w}`;
+    await form(page, 'gach-tu-dong', title, { 'ban-ve': join(DIR, kc ? 'nuoc.dwg' : 'kien-truc.dwg'), ...(kc ? { 'ket-cau': join(DIR, 'ket-cau.dwg') } : {}) }, '07');
+    await noSideScroll(page);
+    await page.screenshot({ path: `${SHOTS}/gach-gui-${w}.png` });
+    await page.getByRole('button', { name: 'Gửi cho máy làm' }).click();
+    await expect(page).toHaveURL(/ban-ve\/viec/, { timeout: 30_000 });
+    const row = page.locator('tr', { hasText: title });
+    await expect(row).toContainText('Xong', { timeout: 390_000 });
+    await row.click();
+    await expect(page.getByTestId('download-dwg')).toHaveCount(1, { timeout: 20_000 });
+    await expect(page.getByRole('img', { name: 'Tờ LG-01' })).toBeVisible();
+    await noSideScroll(page);
+    await page.screenshot({ path: `${SHOTS}/gach-xong-${w}.png` });
+    expect(await job(title)).toMatchObject({ feature: '07', step: 'gach-tu-dong', status: 'done', gemini_vnd: 0 });
+  });
+}
