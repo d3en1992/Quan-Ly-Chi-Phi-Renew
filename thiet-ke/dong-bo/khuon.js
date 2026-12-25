@@ -9,26 +9,30 @@ const I=n=>`<span class="ms" aria-hidden="true">${n}</span>`;
 const P=(t,l)=>`<span class="pl ${t}">${esc(l)}</span>`;
 const sum=(a,f)=>a.reduce((x,y)=>x+f(y),0);
 // Nút: B('Thêm phiếu chi',{i:'add',p:1,sh:'phieuchi'})
-const B=(l,o={})=>`<button type="button" class="b ${o.p?'p':''} ${o.g?'g':''} ${o.d?'d':''} ${o.r?'row':''} ${o.x?'i':''}" ${o.sh?`data-sheet="${o.sh}"`:''} ${o.go?`data-go="${o.go}"`:''} ${o.t?`data-toast="${esc(o.t)}"`:''} ${o.a||''} ${o.x?`aria-label="${esc(l)}" title="${esc(l)}"`:''}>${o.i?I(o.i):''}${o.x?'':esc(l)}</button>`;
+const B=(l,o={})=>(o.sh&&!okSh(o.sh))||(o.go&&SM[o.go]&&!see(o.go))||(o.need&&!can(...o.need))||(o.w&&!can(CM,2))?hid(`nút ${l}`):`<button type="button" class="b ${o.p?'p':''} ${o.g?'g':''} ${o.d?'d':''} ${o.r?'row':''} ${o.x?'i':''}" ${o.sh?`data-sheet="${o.sh}"`:''} ${o.go?`data-go="${o.go}"`:''} ${o.t?`data-toast="${esc(o.t)}"`:''} ${o.a||''} ${o.x?`aria-label="${esc(l)}" title="${esc(l)}"`:''}>${o.i?I(o.i):''}${o.x?'':esc(l)}</button>`;
 const bar=(v,c='')=>`<span class="br ${c||(v>=100?'ok':'')}" style="--v:${Math.max(0,Math.min(100,v))}%"><i></i>${v}%</span>`;
 // Cột bảng: c('Giá trị','m'). Loại: t chữ, s tên đậm, x chữ phụ, m tiền, r tiền đỏ, g tiền xanh, l lãi/lỗ, n số, p nhãn, b thanh %. h=1: ẩn trên máy tính bảng
-const c=(l,t='t',h=0)=>({l,t,h});
+// p: mục quyền của cột. Không có quyền thì cột biến mất, các cột còn lại tự giãn ra
+const c=(l,t='t',h=0,p='')=>({l,t,h,p});
 const R='mrgln';
 const cell=(k,v)=>k.t==='b'?bar(v):k.t==='p'?v:R.includes(k.t)?(k.t==='n'?N1(v):`<span class="${k.t==='r'&&v>0?'red':k.t==='g'&&v>0?'grn':k.t==='l'?(v<0?'red':'grn'):''}">${k.t==='l'&&v>0?'+':''}${M(v)}</span>`):esc(v??'–');
 const strip=v=>String(v).replace(/<[^>]*>/g,' ');
 // T: 1 khuôn bảng. Điện thoại tự đổi thành danh sách 2 dòng theo o.m={a:tên,b:số,c:[dòng phụ],s:nhãn,p:thanh}
 function T(d,cols,rows,o={}){
+  rows=scope(rows);const ok=k=>!k.p||can(k.p);cols.filter(k=>!ok(k)).forEach(k=>hid('cột '+k.l));
+  if(o.act&&o.act!=='Lịch sử'&&o.sheet&&!okSh(o.sheet)){hid('nút '+o.act);o={...o,act:'',sheet:''}}if(o.acts!=null&&!o.acts.trim())o={...o,acts:''};
+  if(!rows.length)return `<div class="em">${I('inbox')}<b>Chưa có dòng nào</b></div>`;
   const paid=r=>o.act==='Trả tiền'&&r[cols.length-1]===0;
   const at=(r,i)=>`data-row="${esc(nod(r.map(strip).join(' | ')+' '+(o.tag?o.tag(r):'')))}" data-v="${esc(JSON.stringify(r.map(v=>typeof v==='number'?v:0)))}" ${o.sheet?`data-sheet="${o.sheet}"`:''} ${o.go?`data-go="${o.go}"`:''}`;
-  if(d==='phone'){const m=o.m||{a:0,b:cols.length-1,c:[1]};
+  if(d==='phone'){let m=o.m||{a:0,b:cols.length-1,c:[1]};m={...m,c:m.c.filter(i=>ok(cols[i])),b:[].concat(m.b).find(i=>i!=null&&ok(cols[i])),p:m.p!=null&&ok(cols[m.p])?m.p:null};
     const li=r=>`<button type="button" class="li" ${at(r)}><span><span class="n">${esc(strip(r[m.a]))}</span>${m.b!=null?`<span class="v">${m.sh?S(r[m.b]):cell(cols[m.b],r[m.b])}</span>`:''}</span>${m.p!=null?bar(r[m.p]):''}<span class="d"><span>${m.c.map(i=>(cols[i].t==='m'||cols[i].t==='r'||cols[i].t==='g'?cols[i].l+' ':'')+(R.includes(cols[i].t)?strip(cell(cols[i],r[i])):esc(r[i]))).join(' · ')}</span>${m.s!=null?r[m.s]:''}${o.act&&!paid(r)?`<span class="b row">${o.act}</span>`:''}</span></button>`;
     let g='';return `<div class="ls" data-t>${rows.map(r=>{let h='';if(o.gr&&g!==o.gr(r)){g=o.gr(r);h=`<div class="gh">${esc(g)}</div>`}return h+li(r)}).join('')}<div class="em" data-none hidden>${I('search_off')}<b>Không có dòng nào khớp</b>Xóa bớt chữ tìm hoặc bộ lọc.</div></div>`}
-  const V=cols.map((k,i)=>({...k,i})).filter(k=>!(d==='tab'&&k.h));let g='';
+  const V=cols.map((k,i)=>({...k,i})).filter(k=>ok(k)&&!(d==='tab'&&k.h));let g='';
   const cl=k=>R.includes(k.t)?'rt':k.t==='s'?'s':k.t==='x'?'e dim':k.t==='t'?'e':'';
   return `<div class="tw" data-t><table><thead><tr>${o.chk?'<th style="width:44px"><input type="checkbox" aria-label="Chọn tất cả" data-all></th>':''}${V.map(k=>`<th class="${R.includes(k.t)?'rt':''}">${k.l}</th>`).join('')}${o.act||o.acts?'<th></th>':''}</tr></thead><tbody>${rows.map(r=>{let h='';if(o.gr&&g!==o.gr(r)){g=o.gr(r);h=`<tr class="gr"><td colspan="20">${esc(g)}</td></tr>`}
     return h+`<tr ${at(r)}>${o.chk?`<td><input type="checkbox" data-one aria-label="Chọn ${esc(strip(r[0]))}"></td>`:''}${V.map(k=>`<td class="${cl(k)}">${cell(k,r[k.i])}</td>`).join('')}${o.act?`<td class="rt">${paid(r)?'':B(o.act,{r:1})}</td>`:o.acts?`<td class="rt">${o.acts}</td>`:''}</tr>`}).join('')}<tr data-none hidden><td colspan="20"><div class="em">${I('search_off')}<b>Không có dòng nào khớp</b>Xóa bớt chữ tìm hoặc bộ lọc.</div></td></tr></tbody>${o.foot?`<tfoot><tr>${o.chk?'<td></td>':''}${V.map((k,j)=>j===0?`<td><span data-cnt>${rows.length}</span> dòng</td>`:o.foot.includes(k.i)?`<td class="rt" data-s="${k.i}">${M(sum(rows,r=>r[k.i]))}</td>`:'<td></td>').join('')}${o.act||o.acts?'<td></td>':''}</tr></tfoot>`:''}</table></div>`}
-// Ô số tổng. [nhãn, giá trị, màu, chú thích]; giá trị {s:cột,rows} thì tự tính lại khi lọc
-const K=(d,a)=>`<div class="kp k${a.length}">${a.map(([l,v,t,n])=>`<div><small>${l}</small><b class="${t||''}" ${v&&v.rows?`data-ks="${v.s}"`:''}>${v&&v.rows?M(sum(v.rows,r=>r[v.s])):v}</b>${n?`<small>${n}</small>`:''}</div>`).join('')}</div>`;
+// Ô số tổng. [nhãn, giá trị, màu, chú thích, mục quyền]. Ẩn ô nào thì các ô còn lại chia đều; hết ô thì cả dải biến mất; giá trị {s:cột,rows} thì tự tính lại khi lọc
+const K=(d,a)=>{a=a.filter(x=>!x[4]||can(x[4])||hid('ô '+x[0])).map(x=>x[1]&&x[1].rows?[x[0],{...x[1],rows:scope(x[1].rows)},...x.slice(2)]:x);return !a.length?'':`<div class="kp k${a.length}">${a.map(([l,v,t,n])=>`<div><small>${l}</small><b class="${t||''}" ${v&&v.rows?`data-ks="${v.s}"`:''}>${v&&v.rows?M(sum(v.rows,r=>r[v.s])):v}</b>${n?`<small>${n}</small>`:''}</div>`).join('')}</div>`};
 const sel=(l,op,cur)=>`<label class="c sel"><span>${l}</span><select data-f="${esc(l)}" aria-label="${l}">${op.map(x=>`<option ${x===cur?'selected':''}>${esc(x)}</option>`).join('')}</select>${I('expand_more')}</label>`;
 // Thanh lọc: ô tìm luôn đứng đầu, rồi bộ lọc, rồi nút phụ. Điện thoại: ô tìm + nút Lọc
 function TB(d,ph,fs=[],ex=''){
