@@ -15,7 +15,7 @@ function app(k,d,live=1){
   const pr=x.prim?B(x.prim.l,{p:1,i:x.prim.i,sh:x.prim.sh,go:x.prim.go,t:x.prim.t,a:x.prim.seg?`data-seg="${x.prim.seg}" data-val="${x.prim.val}"`:''}):'';
   const title=s.title?s.title():tab&&!(d==='phone'&&s.lock)?tab.l:s.l,back=s.back?`<button type="button" class="b i g" data-go="${s.back}" aria-label="Quay lại">${I('arrow_back')}</button>`:'';
   const sh=live&&st.sheet?sheet(st.sheet,k,d):'',to=live&&st.toast?`<div class="to" role="status">${esc(st.toast)}${/xóa/i.test(st.toast)?'<b>Hoàn tác</b>':''}</div>`:'';
-  const main=`<div class="main" data-main="${k}">${d==='phone'?'':x.nohd?'':`<div class="hd">${back}<h2>${esc(title)}</h2>${x.act||''}${pr}</div>`}${sub}${x.bar||''}${x.k||''}${x.body}</div>`;
+  const main=`<div class="main" data-main="${k}">${d==='phone'?'':x.nohd?'':`<div class="hd">${back}<h2>${esc(title)}</h2>${x.act||''}${pr}</div>`}${x.info?`<div class="kh">${x.info}</div>`:''}${sub}${x.bar||''}${x.k||''}${x.body}</div>`;
   let inn;
   if(s.bare)inn=`<div class="col">${x.body}</div>`;
   else if(d==='phone'){const on={ct:0,cc:1,ai:2,cp:3}[s.tab]??4,top=on<4||k==='them';
@@ -28,11 +28,12 @@ function sheet(id,k,d){
   if(id==='loc'){const fs=FS[k]||[];return wrap('Lọc',fs.map(([l,o])=>`<label class="f"><span>${l}</span><div class="c"><select data-f="${l}" aria-label="${l}">${o.map(z=>`<option ${st.fl[l]===z?'selected':''}>${esc(z)}</option>`).join('')}</select>${I('expand_more')}</div></label>`).join(''),`<button type="button" class="b" data-unf="*">Xóa lọc</button><span class="sp"></span><button type="button" class="b p" data-close>Xem kết quả</button>`)}
   if(id==='nam')return wrap('Năm làm việc',['2026','2025','2024','Tất cả năm'].map((y,i)=>`<button type="button" class="ln2" data-close>${i?I('radio_button_unchecked'):I('radio_button_checked')}<span>${y}</span></button>`).join(''));
   if(id==='tim')return wrap('Tìm mọi thứ',`<label class="c">${I('search')}<input placeholder="Gõ tên, số tiền, ngày" aria-label="Tìm mọi thứ" value="phong"></label><div class="cd">${[['construction',pn[2],'Công trình','ctd'],['payments','Xi măng 60 bao, 9.240.000','Hóa đơn 24/12/2026','tracuu'],['engineering','TP Điện Hòa, còn 66.000.000','Thầu phụ','hdtp']].map(([i,a,b,go])=>`<button type="button" class="ln2" data-go="${go}">${I(i)}<span>${esc(a)}<small>${b}</small></span></button>`).join('')}</div>${B('Hỏi AI khi không tìm thấy',{i:'auto_awesome',go:'ai'})}`);
+  if(id==='tbviec')return wrap(TB_[st.tb??0][0],[['edit','Sửa số lượng, tình trạng','suatb'],['swap_horiz','Chuyển đi nơi khác','chuyentb']].map(([i,l,s])=>`<button type="button" class="ln2" data-sheet="${s}">${I(i)}<span>${l}</span>${I('chevron_right')}</button>`).join(''));
   if(id==='zalo')return wrap('Phiếu lương Zalo',`<div class="c a" style="height:260px"><textarea aria-label="Nội dung phiếu lương">Tuần 20/12 – 26/12/2026\n${pn[2]}\n\n${TS.map(r=>`${r[0]}: ${N1(dsum(r))} công × ${M(r[2])} = ${M(dsum(r)*r[2])}`).join('\n')}\n\nTổng: ${M(tot())} đ</textarea></div>`,`<span class="sp"></span>${B('Chép để gửi',{p:1,i:'content_copy',t:'Đã chép phiếu lương'})}`);
   if(id==='khac'||id==='khacc')return wrap('Việc khác',(id==='khac'?[['request_quote','Lập quyết toán'],['edit','Sửa công trình'],['check_circle','Đổi trạng thái'],['delete','Xóa công trình']]:[['content_copy','Chép tuần'],['content_paste','Dán tuần'],['chat','Phiếu lương Zalo'],['add_card','Phụ cấp, HĐ lẻ, nội dung']]).map(([i,l])=>`<button type="button" class="ln2 ${i==='delete'?'red':''}" data-toast="${l}">${I(i)}<span>${l}</span></button>`).join(''));
   if(id==='xoa')return wrap('Hỏi lại trước khi xóa',`<div class="em">${I('warning')}<b>Xóa hẳn dữ liệu này?</b>Không lấy lại được sau khi xóa.</div>`,`<span class="sp"></span><button type="button" class="b" data-close>Hủy</button><button type="button" class="b d" data-toast="Đã xóa (bản mẫu)">Xóa hẳn</button>`);
   if(id.startsWith('so:')){const [i,j]=id.slice(3).split(',');return wrap(`Số công: ${TS[i][0]}, ${DL[j]}`,F(['Số công (được số lẻ, ví dụ 1,3)','so',N1(TS[i][3][j])]).replace('<input','<input data-odd="'+i+','+j+'"')+`<div class="cps">${['0','0,5','0,75','1','1,3','1,5','2'].map(v=>`<button type="button" data-setodd="${v}">${v}</button>`).join('')}</div>`,`<span class="sp"></span><button type="button" class="b" data-close>Hủy</button><button type="button" class="b p" data-okodd>${I('check')}Xong</button>`)}
-  const [t,f,w,del]=SH[id];return wrap(t,f.map(F).join(''),`${del?B('Xóa',{d:1,i:'delete',t:'Đã xóa, đưa vào Thùng rác'}):''}<span class="sp"></span>${d==='phone'?'':'<button type="button" class="b" data-close>Hủy</button>'}<button type="button" class="b p" data-save>${I('save')}Lưu</button>`,w)}
+  const [t,f,w,del]=typeof SH[id]==='function'?SH[id]():SH[id];return wrap(t,f.map(F).join(''),`${del?B('Xóa',{d:1,i:'delete',t:'Đã xóa, đưa vào Thùng rác'}):''}<span class="sp"></span>${d==='phone'?'':'<button type="button" class="b" data-close>Hủy</button>'}<button type="button" class="b p" data-save>${I('save')}Lưu</button>`,w)}
 /* Bộ lọc của từng màn: ghi lại khi TB vẽ, để phiếu Lọc trên điện thoại dùng */
 const FS={},TB0=TB;let cur='';TB=(d,p,fs,ex)=>{FS[cur]=fs||[];return TB0(d,p,fs,ex)};
 const app0=app;app=(k,d,l)=>{cur=box(k,d);return app0(k,d,l)};
@@ -86,6 +87,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,[data-she
   if(x.pq){const [i,v]=x.pq.split(',').map(Number);st.pq[i]=(v+1)%4;return stage(1)}
   if('oneOf'in x){[...b.parentNode.children].forEach(y=>y.setAttribute('aria-pressed',y===b));return}
   if(x.seg){st.seg[x.seg]=x.val;if(x.seg.startsWith('f:')){[...b.parentNode.children].forEach(y=>y.setAttribute('aria-pressed',y===b));return}st.q='';st.fl={};return stage()}
+  const rw=b.closest('[data-row]')?.dataset.row||'';if(x.go==='ctd'){const i=PJ.findIndex(p=>rw.startsWith(nod(p[0])));st.ct=i<0?2:i}
+  if(['tbviec','suatb','chuyentb'].includes(x.sheet)&&!b.closest('.sh')){const i=TB_.findIndex(r=>rw.startsWith(nod(r[0])));st.tb=i<0?null:i}
   if(x.sheet){st.sheet=x.sheet;return stage(1)}if(x.go)return go(x.go);if(x.toast)return toast(x.toast)});
 document.addEventListener('submit',e=>{e.preventDefault()});
 document.addEventListener('input',e=>{const i=e.target,x=i.dataset;if(i.id==='nx'){(fb[st.scr]=fb[st.scr]||{}).t=i.value;return save()}

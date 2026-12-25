@@ -156,3 +156,4 @@ a{color:var(--ac)}
 @media(min-width:1040px){.stage.side .sgd{display:grid;grid-template-columns:auto minmax(0,1fr);gap:44px;align-items:start}.stage.side .why{color:#fff;padding:0}.stage.side .why .w3{grid-template-columns:1fr}.stage.side .fb{border-color:#ffffff44}.stage.side .fb small{color:#dbe7f8}.stage.side .fb button,.stage.side .fb textarea{color:var(--fg)}.stage.side .fb button[aria-pressed=true]{background:#0c1622;color:#fff;border-color:#fff}}
 @media(max-width:700px){.cmp>div,.ver>div{grid-template-columns:1fr}.box>.phone{outline-width:4px}}
 @media(prefers-reduced-motion:no-preference){.sh{animation:sl .18s ease-out}@keyframes sl{from{transform:translateX(30px);opacity:.4}}.phone .sh{animation-name:su}@keyframes su{from{transform:translateY(40px);opacity:.4}}}
+.kh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:14px}.kh .ms{font-size:20px}.kh b{font-weight:600}
