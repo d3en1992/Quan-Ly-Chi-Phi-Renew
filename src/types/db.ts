@@ -1289,6 +1289,11 @@ isOneToOne: false
 "sees_all_projects":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"settlement_doc_advances":
+{ Args: { "p_id"?: string }; Returns: {
+              "amount": number,"id": string
+            }[]
+                           },
 "transfer_equipment":
 { Args: { "p_condition": string,"p_date": string,"p_id": string,"p_location": string,"p_note": string,"p_project_id": string,"p_qty": number }; Returns: string
                            },

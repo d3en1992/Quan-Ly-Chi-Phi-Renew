@@ -9,8 +9,9 @@ import { canEditRow } from '@/features/payments/shared';
 import { useProjectsFull } from '@/features/projects/api';
 import { useProjectIdsInYear } from '@/features/reports/api';
 import { matchesSearch } from '@/features/reports/shared';
+import { hasLevel } from '@/lib/permissions';
 import { FILE_KIND, FILE_KINDS, sortFiles, useProjectFiles, type FileKind } from './api';
-import { AddFiles, FileRow } from './ProjectFiles';
+import { AddFiles, FileRow, HiddenSettlementNote } from './ProjectFiles';
 
 export function ProjectFilesPage() {
   const access = useAccess();
@@ -20,6 +21,7 @@ export function ProjectFilesPage() {
   const [q, setQ] = useState('');
   const [kind, setKind] = useState('');
   const [project, setProject] = useState('');
+  const seeSettlement = hasLevel(access.permissions, 'receipts');
   const header = <PageHeader title="Hồ Sơ Công Trình" sub="Hợp đồng, dự toán, quyết toán đã lưu" />;
   const groups = useMemo(() => {
     if (!filesQ.data || !projectsQ.data) return [];
@@ -38,10 +40,11 @@ export function ProjectFilesPage() {
       {header}
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox value={q} onChange={setQ} placeholder="Tìm công trình, tên tệp…" className="max-sm:w-full" />
-        <FilterSelect label="Loại" value={kind} onChange={setKind} options={FILE_KINDS.map((k) => ({ value: k, label: FILE_KIND[k] }))} />
+        <FilterSelect label="Loại" value={kind} onChange={setKind} options={FILE_KINDS.filter((k) => k !== 'settlement' || seeSettlement).map((k) => ({ value: k, label: FILE_KIND[k] }))} />
         <FilterSelect label="Công trình" value={project} onChange={setProject} options={projectsQ.data.filter((p) => !p.is_company_overhead && (!yearIds || yearIds.has(p.id) || p.id === project)).map((p) => ({ value: p.id, label: p.name }))} />
         <span className="text-[12.5px] text-muted" data-testid="hoso-count">{groups.length} công trình · {count} tệp</span>
       </div>
+      <HiddenSettlementNote />
       {groups.length ? (
         <div className="grid items-start gap-3 lg:grid-cols-2" data-testid="hoso-list">
           {groups.map(({ p, files }) => (

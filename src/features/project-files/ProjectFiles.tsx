@@ -4,7 +4,7 @@ import { useAccess } from '@/app/auth';
 import { Button, Icon } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { ImageViewer } from '@/components/ui/image-zoom';
-import { ErrorState, LoadingState } from '@/components/ui/misc';
+import { ErrorState, LoadingState, Note } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { fetchFile, FileViewer, saveBlob } from '@/features/files/FileViewer';
@@ -48,6 +48,12 @@ export function FileRow({ file, canEdit }: { file: ProjectFile; canEdit: boolean
   );
 }
 
+/** Người không có quyền Thu tiền: kho không trả tệp quyết toán (có thể ghi tiền khách đã ứng), nói rõ để khỏi tưởng mất tệp */
+export function HiddenSettlementNote() {
+  const access = useAccess();
+  return hasLevel(access.permissions, 'receipts') ? null : <Note icon="lock"><span data-testid="hoso-locked">Tệp quyết toán đang ẩn với tài khoản này.</span></Note>;
+}
+
 export function AddFiles({ projectId }: { projectId: string }) {
   const access = useAccess();
   const toast = useToast();
@@ -57,7 +63,7 @@ export function AddFiles({ projectId }: { projectId: string }) {
   if (!hasLevel(access.permissions, 'revenue', 'add')) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {FILE_KINDS.map((k) => <Button key={k} size="sm" disabled={add.isPending} onClick={() => { setKind(k); input.current?.click(); }}><Icon name="upload_file" />{add.isPending && kind === k ? 'Đang lưu…' : `Thêm ${FILE_KIND[k].toLocaleLowerCase('vi')}`}</Button>)}
+      {FILE_KINDS.filter((k) => k !== 'settlement' || hasLevel(access.permissions, 'receipts')).map((k) => <Button key={k} size="sm" disabled={add.isPending} onClick={() => { setKind(k); input.current?.click(); }}><Icon name="upload_file" />{add.isPending && kind === k ? 'Đang lưu…' : `Thêm ${FILE_KIND[k].toLocaleLowerCase('vi')}`}</Button>)}
       <input ref={input} type="file" className="hidden" data-testid="project-file-input" aria-label="Chọn tệp hồ sơ" accept="image/*,application/pdf,.pdf,.xlsx,.xls,.doc,.docx"
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -78,6 +84,7 @@ export function ProjectFilesSheet({ projectId, projectName, onClose }: { project
         <>
           {files.length ? <div className="divide-y divide-line-soft">{files.map((f) => <FileRow key={f.id} file={f} canEdit={canEditRow(access, 'revenue', f.created_by)} />)}</div>
             : <span className="text-[13px] text-muted">Chưa có hợp đồng, dự toán hay quyết toán nào.</span>}
+          <HiddenSettlementNote />
           <AddFiles projectId={projectId} />
         </>
       )}

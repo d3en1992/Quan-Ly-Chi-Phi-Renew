@@ -60,6 +60,54 @@ test('kho: Quản lý không đọc, không ghi được phiếu thu; vẫn đ�
   expect(found.map((x) => x.kind)).not.toContain('receipt');
 });
 
+test('kho: Quản lý không lấy được số đã ứng do giám đốc lập, kể cả đổi cờ; gõ đúng bằng số thật thì vẫn lưu được', async () => {
+  const ql = await signIn('e2e.ql'), gd = await signIn('e2e.gd');
+  const amount = async (c: SupabaseClient) => (await c.rpc('settlement_doc_advances', { p_id: doc })).data?.[0]?.amount;
+  const real = async () => (await admin.from('settlement_docs').select('advance_amount,header').eq('id', doc).single()).data!;
+  expect((await ql.from('settlement_docs').select('advance_amount').eq('id', doc)).error?.code).toBe('42501');
+  expect((await ql.from('settlement_docs').select('id').eq('advance_amount', 234_567_000)).error?.code).toBe('42501');
+  expect(await amount(ql)).toBeNull();
+  expect(await amount(gd)).toBe(234_567_000);
+  // Sửa thứ khác: số của giám đốc còn nguyên
+  expect((await ql.from('settlement_docs').update({ advance_amount: 0, header: { title: 'E2E AH', scope: 'x' } }).eq('id', doc)).error).toBeNull();
+  expect((await real()).advance_amount).toBe(234_567_000);
+  // Đổi cờ suông thì ra 0, không ra số thật
+  await ql.from('settlement_docs').update({ header: { title: 'E2E AH', advanceFrom: 'hand' } }).eq('id', doc);
+  expect(await amount(ql)).toBe(0);
+  await ql.from('settlement_docs').update({ header: { title: 'E2E AH', advanceFrom: 'hand', advanceHand: 234_567_000 } }).eq('id', doc);
+  expect(await amount(ql)).toBe(234_567_000);
+  expect((await real()).header).not.toHaveProperty('advanceHand');
+  // Trả về như giám đốc lập, cho các bài sau
+  await admin.from('settlement_docs').update({ advance_amount: 234_567_000, header: { title: 'E2E AH' } }).eq('id', doc);
+});
+
+test('kho: tệp quyết toán trong Hồ sơ ẩn với Quản lý (cả dòng lẫn tệp), hợp đồng và dự toán vẫn xem được', async ({ page }) => {
+  const ql = await signIn('e2e.ql'), gd = await signIn('e2e.gd'), files: Record<string, string> = {};
+  try {
+    for (const kind of ['contract', 'estimate', 'settlement']) {
+      files[kind] = `${COMPANY_ID}/2026/e2e-ah-${kind}-${Date.now()}.pdf`;
+      expect((await admin.storage.from('documents').upload(files[kind]!, Buffer.from('%PDF-1.4 e2e'), { contentType: 'application/pdf' })).error).toBeNull();
+      await ins('project_files', { project_id: pid, kind, name: `E2E AH ${kind}.pdf`, storage_path: files[kind], size_bytes: 12 });
+    }
+    const kinds = async (c: SupabaseClient) => ((await c.from('project_files').select('kind').eq('project_id', pid)).data ?? []).map((x) => x.kind).sort();
+    expect(await kinds(ql)).toEqual(['contract', 'estimate']);
+    expect(await kinds(gd)).toEqual(['contract', 'estimate', 'settlement']);
+    expect((await ql.storage.from('documents').download(files.settlement!)).error).not.toBeNull();
+    expect((await ql.storage.from('documents').createSignedUrl(files.settlement!, 60)).error).not.toBeNull();
+    expect((await ql.storage.from('documents').download(files.contract!)).error).toBeNull();
+    expect((await gd.storage.from('documents').download(files.settlement!)).error).toBeNull();
+    await open(page, 'e2e.ql');
+    await page.goto(`/cong-trinh/${pid}`);
+    await page.getByTestId('open-files').click();
+    await expect(page.getByRole('dialog')).toContainText('E2E AH contract.pdf');
+    await expect(page.getByTestId('hoso-locked')).toBeVisible();
+    await expect(page.getByRole('dialog')).not.toContainText('settlement.pdf');
+  } finally {
+    await admin.from('project_files').delete().eq('project_id', pid);
+    await admin.storage.from('documents').remove(Object.values(files));
+  }
+});
+
 test('kho: quyết toán đang kèm phiếu thu tự động thì Quản lý không đổi số, không xóa được; Giám đốc thì được', async () => {
   const ql = await signIn('e2e.ql'), gd = await signIn('e2e.gd');
   const args = { p_id: setl, p_project_id: pid, p_date: day, p_kind: 'increase', p_note: 'E2E AH', p_is_final: false, p_receipt_mode: 'keep', p_receipt_amount: 0 };
@@ -105,6 +153,10 @@ test('bảng quyết toán: Quản lý không thấy số giám đốc lấy t�
   await expect(paper.locator('[data-sum=total]')).toContainText('456.000.000');
   await expect(paper.locator('[data-sum=advance], [data-sum=remaining]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Sửa', exact: true }).click();
+  // Mở xem, chưa gõ gì mà sửa chỗ khác: số giám đốc lập không bị ghi đè
+  await page.getByLabel('Hạng mục').fill('E2E sửa hạng mục');
+  await expect(page.getByTestId('doc-save-state')).toHaveText('Đã lưu', { timeout: 10_000 });
+  expect((await admin.from('settlement_docs').select('advance_amount').eq('id', doc).single()).data!.advance_amount).toBe(234_567_000);
   await page.getByLabel('Khách đã ứng').fill('200000000');
   await expect(page.getByTestId('doc-remaining')).toHaveText('256.000.000');
   await expect(page.getByTestId('doc-save-state')).toHaveText('Đã lưu', { timeout: 10_000 });
