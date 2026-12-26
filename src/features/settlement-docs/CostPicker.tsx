@@ -5,7 +5,7 @@ import { SearchBox, Segmented } from '@/components/ui/data';
 import { Checkbox } from '@/components/ui/input';
 import { EmptyState, Note } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
-import { DOC_DEFAULTS, DOC_GROUP, docLinesTotal, expenseLine, laborLines, lumpLine, projectSubcontractCosts, weekRangeLabel, type DocLine, type DocNames, type DocPrices } from '@/lib/calc';
+import { DOC_DEFAULTS, DOC_GROUP, docLinesTotal, expenseGroup, expenseLine, laborLines, lumpLine, projectSubcontractCosts, weekRangeLabel, type DocLine, type DocNames, type DocPrices } from '@/lib/calc';
 import { formatDate, formatMoney } from '@/lib/format';
 import type { ReportData } from '@/features/reports/api';
 import { matchesSearch } from '@/features/reports/shared';
@@ -44,7 +44,12 @@ export function CostPicker({ tab, setTab, data, projectId, names, prices, used, 
     if (tab === 'labor') {
       const ids = [...picked].sort();
       onAdd(DOC_GROUP.labor, laborLines(data.timesheetLines.filter((l) => picked.has(l.week_id)), prices, names, `@${ids.join(',')}`).lines);
-    } else if (tab === 'material') onAdd(DOC_GROUP.material, data.expenses.filter((e) => picked.has(e.id)).map((e) => expenseLine(e, names.expenseType(e.expense_type_id))));
+    } else if (tab === 'material') {
+      for (const g of [DOC_GROUP.material, DOC_GROUP.sub]) {
+        const xs = data.expenses.filter((e) => picked.has(e.id) && expenseGroup(names.expenseType(e.expense_type_id)) === g);
+        if (xs.length) onAdd(g, xs.map((e) => expenseLine(e, names.expenseType(e.expense_type_id))));
+      }
+    }
     else onAdd(DOC_GROUP.sub, rows.filter((r) => picked.has(r.id)).map((r) => lumpLine(r.title, r.amount, DOC_DEFAULTS.subcontractFactor, `sub:${r.id}`)));
     close();
   };

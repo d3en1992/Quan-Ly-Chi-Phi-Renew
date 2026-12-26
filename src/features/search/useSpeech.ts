@@ -29,7 +29,9 @@ export function useSpeech(onText: (text: string, final: boolean) => void) {
   const start = useCallback(() => {
     const C = ctor();
     if (!C) return;
-    rec.current?.abort();
+    // Gỡ phiên cũ trước: nó báo "đã tắt" trễ, không gỡ thì tắt nhầm phiên mới
+    const old = rec.current;
+    if (old) { old.onresult = null; old.onerror = null; old.onend = null; old.abort(); }
     const r = new C();
     r.lang = 'vi-VN';
     r.interimResults = true;

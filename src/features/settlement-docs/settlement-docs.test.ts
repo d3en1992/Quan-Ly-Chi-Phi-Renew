@@ -74,6 +74,10 @@ describe('file Excel gửi khách', () => {
       expect(text).not.toContain(String(d.advance_amount));
     }
   });
+  it('mục cuối cao hơn cả trang thì không vỡ', () => {
+    expect(paginate([{ kind: 'block', h: 100 }, { kind: 'sign', h: 900 }], 300, 10).every((i) => i < 2)).toBe(true);
+    expect(paginate([{ kind: 'sign', h: 900 }], 300, 10)).toEqual([0]);
+  });
   it('sửa chữa làm tròn lên 100.000 và ứng dư', async () => {
     const d = phuong();
     d.lines.up[1] = docItem({ name: 'Thợ', unit: 'Công', qty: 1, price: 743_210 });

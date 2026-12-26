@@ -93,7 +93,8 @@ export function docTotals(d: DocMoney): DocTotals {
 
 /** Lời dự kiến trên các dòng, sau làm tròn; `unknown` = số dòng có tiền mà chưa có giá gốc; `overhead` = chi phí chung đã nằm trong giá gốc */
 export function docProfit(d: DocMoney): { cost: number; profit: number; unknown: number; overhead: number } {
-  const items = d.lines.up.filter((l) => l.type === 'item' && docLineAmount(l) !== 0);
+  // Dòng làm tặng khách (đơn giá 0) mà có giá gốc thì vẫn là tiền mình bỏ ra
+  const items = d.lines.up.filter((l) => l.type === 'item' && (docLineAmount(l) !== 0 || (l.base ?? 0) > 0));
   const cost = items.reduce((s, l) => s + (l.base ?? 0), 0);
   const t = docTotals(d);
   return { cost, profit: (d.kind === 'repair' ? t.total : t.rounded) - cost, unknown: items.filter((l) => l.base === null).length,
@@ -238,9 +239,12 @@ export function buildRepairLines(projectId: string, src: DocSource, prices: DocP
 
 /** 1 hóa đơn → 1 dòng "mua giúp" */
 export function expenseLine(e: Pick<CalcExpense, 'id' | 'amount' | 'description'>, typeName: string): DocLine {
-  const factor = classifyExpense(typeName) === 'sub' ? DOC_DEFAULTS.subcontractFactor : DOC_DEFAULTS.materialFactor;
-  return lumpLine(e.description?.trim() || costLabel(typeName), e.amount, factor, `expense:${e.id}`, 'HĐ đính kèm');
+  const factor = expenseGroup(typeName) === DOC_GROUP.sub ? DOC_DEFAULTS.subcontractFactor : DOC_DEFAULTS.materialFactor;
+  // Tính khách cao hơn hóa đơn thì không ghi "HĐ đính kèm": khách so với hóa đơn sẽ thấy lệch số
+  return lumpLine(e.description?.trim() || costLabel(typeName), e.amount, factor, `expense:${e.id}`, factor === 1 ? 'HĐ đính kèm' : '');
 }
+/** Hóa đơn thuê thi công (ốp lát, thi công…) nằm ở nhóm Thầu phụ, còn lại ở nhóm Vật tư — như khi lập bảng tự động */
+export const expenseGroup = (typeName: string): string => (classifyExpense(typeName) === 'sub' ? DOC_GROUP.sub : DOC_GROUP.material);
 
 /** Khách đã ứng = mọi phiếu thu, trừ phiếu tự động "tiền còn lại" của sổ Quyết toán (chưa thu lúc lập bảng) */
 export function docAdvance(receipts: readonly (Pick<CalcReceipt, 'project_id' | 'amount'> & { is_auto: boolean })[], projectId: string): number {

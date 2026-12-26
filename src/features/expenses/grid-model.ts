@@ -139,7 +139,8 @@ export function checkRow(row: GridRow, date: string | null, lists: GridLists): R
 
 /** Ô gõ sai ngay lúc này (tô đỏ dù chưa bấm Lưu): có chữ nhưng không khớp danh mục / không phải ngày */
 export function isCellWrong(row: GridRow, col: Col, lists: GridLists, year: number): boolean {
-  if (col === 'paid' || col === 'amount' || col === 'description') return false;
+  // Người lập phiếu gõ tên mới vẫn lưu được (tự thêm vào danh mục) nên không tô đỏ
+  if (col === 'paid' || col === 'amount' || col === 'description' || col === 'buyer') return false;
   const v = row[col].trim();
   if (!v) return false;
   if (col === 'date') return !parseDateInput(v, year);

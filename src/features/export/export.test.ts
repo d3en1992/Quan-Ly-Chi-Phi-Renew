@@ -28,6 +28,24 @@ describe('timeRange — lọc thời gian (mục 4.4)', () => {
   });
 });
 
+describe('lọc năm: công trình khởi công năm trước, năm nay còn làm', () => {
+  const p = (id: string, start: string | null, customer_id: string) => ({ id, name: id, start_date: start, customer_id, deleted_at: null });
+  const store: Store = {
+    projects: [p('cu-con-lam', '2025-03-01', 'k1'), p('cu-da-nghi', '2025-03-01', 'k2'), p('khong-ngay', null, 'k3'), p('moi', '2026-02-01', 'k4')],
+    customers: ['k1', 'k2', 'k3', 'k4'].map((id) => ({ id, name: id, deleted_at: null })),
+    expenses: [{ id: 'e1', project_id: 'cu-con-lam', date: '2026-05-01', deleted_at: null }, { id: 'e2', project_id: 'cu-da-nghi', date: '2026-05-01', deleted_at: '2026-06-01' }],
+    timesheet_weeks: [{ id: 'w1', project_id: 'khong-ngay', week_start: '2026-05-03', deleted_at: null }],
+  };
+  const f: ExportFilter = { ...DEFAULT_FILTER, time: { mode: 'year', year: 2026 } };
+  it('vẫn có trong file; việc đã vào Thùng rác thì không tính', () => {
+    expect(selectRows('projects', store, f).map((r) => r.id)).toEqual(['cu-con-lam', 'khong-ngay', 'moi']);
+  });
+  it('khách hàng của công trình đó cũng có', () => {
+    const sel: ExportFilter = { ...f, projectMode: 'selected', projectIds: ['cu-con-lam'] };
+    expect(selectRows('customers', store, sel).map((r) => r.id)).toEqual(['k1']);
+  });
+});
+
 describe.skipIf(!ready)('Xuất dữ liệu trên snapshot thật', () => {
   const store = ready ? load() : ({} as Store);
   const live = (t: string) => (store[t] ?? []).filter((r) => !r.deleted_at);

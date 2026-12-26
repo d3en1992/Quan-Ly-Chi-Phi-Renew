@@ -67,9 +67,11 @@ export function selectRows(key: DatasetKey, store: Store, f: ExportFilter, memo:
     const fk = ds.link.fk;
     out = all.filter((r) => (f.includeDeleted || alive(r)) && parents.has(r[fk]));
   } else {
+    // Công trình khởi công năm trước nhưng năm nay vẫn làm thì vẫn thuộc năm nay (như danh sách ở tab Công Trình)
+    const activeProjects = range && key === 'projects' ? projectsWithActivity(store, f, range) : null;
     out = all.filter((r) => {
       if (!f.includeDeleted && !alive(r)) return false;
-      if (range && ds.dateField) {
+      if (range && ds.dateField && !activeProjects?.has(r.id)) {
         const d = day(r[ds.dateField]);
         if (!d || d < range[0] || d > range[1]) return false;
       }
@@ -83,6 +85,18 @@ export function selectRows(key: DatasetKey, store: Store, f: ExportFilter, memo:
     if (ds.link.kind === 'related') out = filterRelated(key, out, store, f, memo);
   }
   memo.set(key, out);
+  return out;
+}
+
+/** Công trình có hóa đơn, chấm công, phiếu chi, phiếu thu hoặc hợp đồng trong khoảng ngày */
+function projectsWithActivity(store: Store, f: ExportFilter, range: [string, string]): Set<unknown> {
+  const out = new Set<unknown>();
+  for (const [table, field] of [['expenses', 'date'], ['timesheet_weeks', 'week_start'], ['payments', 'date'], ['receipts', 'date'], ['main_contracts', 'date'], ['subcontracts', 'date']] as const) {
+    for (const r of store[table] ?? []) {
+      const d = day(r[field]);
+      if (r.project_id && d >= range[0] && d <= range[1] && (f.includeDeleted || alive(r))) out.add(r.project_id);
+    }
+  }
   return out;
 }
 

@@ -23,6 +23,7 @@ export function paginate(units: readonly PageUnit[], pageH: number, headH: numbe
     let at = i - 1;
     while (at > from && !canBreak(at)) at--;
     if (at <= from) at = Math.max(from + 1, i - 1); // 1 mục cao hơn cả trang
+    if (at >= units.length) break; // mục cuối cao hơn cả trang: để nó tràn, không mở trang trống
     starts.push(at);
     i = at;
   }

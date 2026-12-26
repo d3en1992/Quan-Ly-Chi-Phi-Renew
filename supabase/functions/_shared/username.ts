@@ -17,7 +17,8 @@ export function normalizeUsername(input: string): string {
     .replace(/[^a-z0-9._-]/g, '');
 }
 
-export const USERNAME_PATTERN = /^[a-z0-9._-]{2,32}$/;
+/** Dấu chấm không đứng đầu, đứng cuối, không 2 dấu liền nhau: máy chủ đăng nhập từ chối email dạng đó */
+export const USERNAME_PATTERN = /^(?!\.)(?!.*\.\.)(?!.*\.$)[a-z0-9._-]{2,32}$/;
 
 export function isValidUsername(username: string): boolean {
   return USERNAME_PATTERN.test(username);

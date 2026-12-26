@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { moneyWords } from '../../money-words';
 import {
-  applyChanges, buildRepairLines, classifyExpense, customerTable, diffFromCosts, docAdvance, docItem, docLineAmount, docProfit, docTotals,
+  applyChanges, buildRepairLines, classifyExpense, customerTable, diffFromCosts, docAdvance, docItem, docLineAmount, docProfit, docTotals, expenseGroup, expenseLine, DOC_GROUP,
   insertIntoGroup, overheadFees, projectOverheadLifetime, suggestFees, type DocLine, type DocNames, type CalcData, type DocSource,
 } from '../index';
 
@@ -121,6 +121,24 @@ describe('quy tắc lẻ', () => {
   });
   it('đã ứng bỏ phiếu thu tự động', () => {
     expect(docAdvance([{ project_id: 'p', amount: 40, is_auto: false }, { project_id: 'p', amount: 9, is_auto: true }, { project_id: 'q', amount: 7, is_auto: false }], 'p')).toBe(40);
+  });
+});
+
+describe('chọn hóa đơn đưa vào bảng', () => {
+  const e = { id: 'x', amount: 10_000_000, description: 'Ốp gạch WC' };
+  it('thuê thi công: vào nhóm Thầu phụ, tính ×1,15, KHÔNG ghi "HĐ đính kèm" (khách so hóa đơn sẽ thấy lệch)', () => {
+    expect(expenseGroup('Ốp Lát Gạch')).toBe(DOC_GROUP.sub);
+    const l = expenseLine(e, 'Ốp Lát Gạch');
+    expect([docLineAmount(l), l.base, l.note]).toEqual([11_500_000, 10_000_000, '']);
+  });
+  it('vật tư: đúng số hóa đơn, có ghi "HĐ đính kèm"', () => {
+    expect(expenseGroup('Sắt Thép')).toBe(DOC_GROUP.material);
+    const l = expenseLine(e, 'Sắt Thép');
+    expect([docLineAmount(l), l.note]).toEqual([10_000_000, 'HĐ đính kèm']);
+  });
+  it('dòng làm tặng khách vẫn trừ giá gốc vào lời', () => {
+    const up = [docItem({ name: 'A', qty: 1, price: 5_000_000, base: 3_000_000 }), docItem({ name: 'Tặng', qty: 1, price: 0, base: 1_000_000 })];
+    expect(docProfit({ kind: 'repair', lines: { up, down: [] }, rounding: { mode: 'none', value: 0 }, contractValue: 0, advance: 0, warranty: 0 })).toMatchObject({ cost: 4_000_000, profit: 1_000_000, unknown: 0 });
   });
 });
 

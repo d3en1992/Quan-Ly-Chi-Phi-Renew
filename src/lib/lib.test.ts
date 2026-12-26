@@ -26,6 +26,8 @@ describe('tên đăng nhập → email ẩn', () => {
     expect(isValidUsername('gs.ahuynh')).toBe(true);
     expect(isValidUsername('a')).toBe(false);
     expect(isValidUsername('có dấu')).toBe(false);
+    for (const bad of ['.abc', 'abc.', 'a..b']) expect(isValidUsername(bad), bad).toBe(false);
+    for (const ok of ['ab', 'gs.a_huynh-2', 'e2e.tao1']) expect(isValidUsername(ok), ok).toBe(true);
   });
   it('mật khẩu tạm dạng Xxxx-xxxx, dài 9', () => {
     let i = 0;
