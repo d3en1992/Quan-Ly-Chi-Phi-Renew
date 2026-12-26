@@ -418,12 +418,12 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
                         <td key={d} className="!px-0.5 text-center"><DayCell value={v} disabled={readOnly} label={`${DAY_LABELS[d]} dòng ${i + 1}`} onChange={(nv) => setRow(r.key, { days: r.days.map((x, j) => (j === d ? nv : x)) })} /></td>
                       ))}
                       <td className={num}>{cDay(c.dayUnits)}</td>
-                      <td className="!px-2"><MoneyInput aria-label={`Lương/ngày dòng ${i + 1}`} value={r.wage} onChange={(v) => setRow(r.key, { wage: v })} disabled={readOnly} className="cc-wage w-[110px]" /></td>
+                      <td><MoneyInput aria-label={`Lương/ngày dòng ${i + 1}`} value={r.wage} onChange={(v) => setRow(r.key, { wage: v })} disabled={readOnly} className="money-cell cc-wage" /></td>
                       <td className={`${mid} col-pc`}><Money value={c.wage} /></td>
                       {extras ? (
                         <>
-                          <td className="!px-2"><MoneyInput aria-label={`Phụ cấp dòng ${i + 1}`} value={r.allowance} onChange={(v) => setRow(r.key, { allowance: v })} disabled={readOnly} className="w-[104px]" /></td>
-                          <td className="!px-2"><MoneyInput aria-label={`HĐ mua lẻ dòng ${i + 1}`} value={r.retail} onChange={(v) => setRow(r.key, { retail: v })} disabled={readOnly} className="w-[104px]" /></td>
+                          <td className="!px-2"><MoneyInput aria-label={`Phụ cấp dòng ${i + 1}`} value={r.allowance} onChange={(v) => setRow(r.key, { allowance: v })} disabled={readOnly} className="money-cell" /></td>
+                          <td className="!px-2"><MoneyInput aria-label={`HĐ mua lẻ dòng ${i + 1}`} value={r.retail} onChange={(v) => setRow(r.key, { retail: v })} disabled={readOnly} className="money-cell" /></td>
                           <td><Input aria-label={`Nội dung dòng ${i + 1}`} value={r.note} title={r.note || undefined} onChange={(e) => setRow(r.key, { note: e.target.value })} disabled={readOnly} className="w-full min-w-[230px]" placeholder="Nội dung…" /></td>
                         </>
                       ) : null}

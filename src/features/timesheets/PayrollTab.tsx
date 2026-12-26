@@ -1,8 +1,8 @@
 // TỔNG LƯƠNG & LỊCH SỬ (PAGES.chamcong sub 1): tổng lương tuần theo công nhân (mọi công trình), tick để cộng nhanh,
-// tìm tên, xuất CSV, phiếu lương Zalo cho người đã tick; lịch sử tuần, bấm để mở lại tuần trong Sổ chấm công.
+// xuất CSV, phiếu lương Zalo cho người đã tick; lịch sử tuần, bấm để mở lại tuần trong Sổ chấm công.
 import { useMemo, useState } from 'react';
 import { Button, Icon } from '@/components/ui/button';
-import { FilterBar, KpiStrip, FilterSelect, MobileCard, MobileRow, Money, Pager, PhoneFilters, PhoneKpis, SearchBox, usePaged } from '@/components/ui/data';
+import { FilterBar, KpiStrip, FilterSelect, MobileCard, MobileRow, Money, Pager, PhoneFilters, PhoneKpis, usePaged } from '@/components/ui/data';
 import { Card, CardHeader, EmptyState, PageHeader } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { MobileList, PhoneAction } from '@/components/ui/phone';
@@ -11,7 +11,6 @@ import {
   type PayrollIndex, type PayrollRow, type YearFilter,
 } from '@/lib/calc';
 import { formatMoney } from '@/lib/format';
-import { matchesSearch } from '@/features/reports/shared';
 import type { TimesheetData } from './api';
 import { cDay, PayslipSheet, RoleTag } from './shared';
 
@@ -25,7 +24,6 @@ export function PayrollTab({ data, ix, years, yearLabel, phone, onOpenWeek }: Pr
   const toast = useToast();
   const [week, setWeek] = useState('');
   const [project, setProject] = useState('');
-  const [q, setQ] = useState('');
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [slip, setSlip] = useState<string | null>(null);
 
@@ -41,9 +39,8 @@ export function PayrollTab({ data, ix, years, yearLabel, phone, onOpenWeek }: Pr
   const rows = useMemo(() => {
     const all = weeklyPayroll(ix, { years, weekStart: week || null, projectId: project || null });
     return all
-      .filter((r) => matchesSearch(q, data.workerName(r.workerId)))
       .sort((a, b) => data.workerName(a.workerId).localeCompare(data.workerName(b.workerId), 'vi'));
-  }, [ix, years, week, project, q, data]);
+  }, [ix, years, week, project, data]);
   const history = useMemo(() => weekHistory(data.weeks, data.lines, data.advances, years, project || null).filter((h) => !week || h.weekStart === week), [data, years, project, week]);
   const hp = usePaged(history, 15, `${week}|${project}|${years.join(',')}`);
 
@@ -71,7 +68,7 @@ export function PayrollTab({ data, ix, years, yearLabel, phone, onOpenWeek }: Pr
   const projSel = <FilterSelect label="Công trình" value={project} onChange={setProject} options={projOpts} />;
   const filters = phone ? (
     <>
-      <PhoneFilters active={[week, project].filter(Boolean).length} onClear={() => { setWeek(''); setProject(''); setTicked(new Set()); }} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm công nhân" />}>{weekSel}{projSel}</PhoneFilters>
+      <PhoneFilters active={[week, project].filter(Boolean).length} onClear={() => { setWeek(''); setProject(''); setTicked(new Set()); }}>{weekSel}{projSel}</PhoneFilters>
       <PhoneKpis items={[
         { label: 'Tổng công', value: (Math.round(rows.reduce((s, r) => s + r.dayUnits, 0) * 100) / 100).toLocaleString('vi-VN'), sub: `${rows.length} công nhân` },
         { label: week ? 'Thực lãnh' : 'Tổng lương', value: formatMoney(week ? sumNetPay(rows) : grand), sub: week ? weekLabel(week) : yearLabel, tone: week ? 'pos' : '' },
@@ -85,7 +82,7 @@ export function PayrollTab({ data, ix, years, yearLabel, phone, onOpenWeek }: Pr
   ) : (
     <>
       <PageHeader title="Chấm công" actions={<Button onClick={slipTicked}><Icon name="chat" />Phiếu lương Zalo{sel.length ? ` (${sel.length})` : ''}</Button>} />
-      <FilterBar><SearchBox value={q} onChange={setQ} placeholder="Tìm công nhân" />{weekSel}{projSel}</FilterBar>
+      <FilterBar>{weekSel}{projSel}</FilterBar>
       <KpiStrip items={[
         { label: 'Tổng công', value: (Math.round(rows.reduce((s, r) => s + r.dayUnits, 0) * 100) / 100).toLocaleString('vi-VN'), sub: `${rows.length} công nhân` },
         { label: 'Tổng lương', value: formatMoney(grand), sub: week ? weekLabel(week) : yearLabel },

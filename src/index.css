@@ -138,15 +138,31 @@ section > .tbl:last-child { border-bottom-left-radius: calc(var(--r) - 1px); bor
 .tbl .table-fixed td { overflow: hidden; }
 /* Bảng ma trận (Phân quyền, Tỉ trọng): nhiều cột thật sự thì cuộn ngang, cột tên đứng yên */
 .tbl-sticky th:first-child, .tbl-sticky td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+/* Ô nhập tiền trong bảng: luôn đủ chỗ cho 99.999.999 (dưới 1024 chữ ô nhập 16px nên ô rộng hơn). Đừng đặt w-[…] riêng cho từng ô tiền. */
+.money-cell { width: 112px; }
+@media (width < 64rem) { .money-cell { width: 126px; } }
 /* Sổ chấm công: màn dưới 1280 thu ô lại cho đủ 7 ngày + tiền trên một màn */
 @media (width >= 40rem) and (width < 80rem) {
   .cc-grid th, .cc-grid td { padding-left: 3px !important; padding-right: 3px !important; }
   .cc-grid th:first-child, .cc-grid td:first-child, .cc-grid .cc-name { padding-left: 12px !important; }
   .cc-grid [data-day-cell] { width: 38px; }
   .cc-grid .cc-name input { min-width: 92px; padding-inline: 8px; background-image: none; }
-  .cc-grid .cc-wage { width: 88px; padding-inline: 6px; }
+  .cc-grid .cc-wage { width: 98px; padding-inline: 6px; }
 }
+/* Bảng AI đọc phiếu nằm cạnh ảnh nên chật hơn Sổ chấm công */
+@media (width >= 80rem) {
+  .cc-narrow th, .cc-narrow td { padding-left: 3px !important; padding-right: 3px !important; }
+  .cc-narrow th:first-child, .cc-narrow td:first-child, .cc-narrow .cc-name { padding-left: 12px !important; }
+  .cc-narrow [data-day-cell] { width: 38px; }
+  .cc-narrow .cc-name input { min-width: 110px; }
+  .cc-narrow .cc-wage { width: 98px; padding-inline: 6px; }
+}
+@media (width >= 80rem) and (width < 84rem) { .cc-grid:not(.cc-narrow) th, .cc-grid:not(.cc-narrow) td { padding-left: 5px !important; padding-right: 5px !important; } }
 @media (width >= 40rem) and (width < 64rem) {
+  /* Z Fold mở (~812px): vẫn đủ 7 ngày + Thực lãnh hàng chục triệu, không phải kéo ngang */
+  .cc-grid .cc-wage { width: 106px; padding-inline: 4px; }
+  .cc-grid [data-day-cell] { width: 36px; }
+  .cc-grid .cc-name input { padding-inline: 5px; }
   .tbl td { height: 48px; padding-left: 7px; padding-right: 7px; }
   .tbl th { padding-left: 7px; padding-right: 7px; white-space: normal; line-height: 1.2; }
 }

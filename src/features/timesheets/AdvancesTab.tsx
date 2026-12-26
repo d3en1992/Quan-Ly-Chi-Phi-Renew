@@ -6,7 +6,7 @@ import { Button, Icon } from '@/components/ui/button';
 import { Combo } from '@/components/ui/combo';
 import { DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger } from '@/components/ui/dropdown';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { FilterBar, FilterSelect, KpiStrip, MiniList, MobileCard, MobileRow, Money, PhoneFilters, SearchBox } from '@/components/ui/data';
+import { FilterBar, FilterSelect, KpiStrip, MiniList, MobileCard, MobileRow, Money, PhoneFilters } from '@/components/ui/data';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Checkbox, Field, Input, MoneyInput, Select } from '@/components/ui/input';
 import { Card, EmptyState, Note, PageHeader, Pill } from '@/components/ui/misc';
@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 import { useAccess } from '@/app/auth';
 import { canEditRow } from '@/features/payments/shared';
 import { findByName } from '@/features/expenses/logic';
-import { matchesSearch, todayIso } from '@/features/reports/shared';
+import { todayIso } from '@/features/reports/shared';
 import { useDeleteAdvance, useSaveAdvance, type TimesheetData, type TsAdvance } from './api';
 import { RoleTag } from './shared';
 
@@ -171,7 +171,6 @@ function HistorySheet({ workerId, data, ix, onClose, onEdit }: { workerId: strin
 export function AdvancesTab({ data, ix, years, yearLabel, phone, canAdd }: { data: TimesheetData; ix: PayrollIndex; years: YearFilter; yearLabel: string; phone: boolean; canAdd: boolean }) {
   const [month, setMonth] = useState('');
   const [project, setProject] = useState('');
-  const [q, setQ] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [hist, setHist] = useState<string | null>(null);
   useEffect(() => setMonth(''), [years]);
@@ -194,9 +193,8 @@ export function AdvancesTab({ data, ix, years, yearLabel, phone, canAdd }: { dat
       for (const l of data.lines) if (weekIds.has(l.week_id)) inProj.add(l.worker_id);
       rs = rs.filter((r) => inProj.has(r.workerId));
     }
-    return rs.filter((r) => matchesSearch(q, data.workerName(r.workerId)))
-      .sort((a, b) => b.total - a.total || data.workerName(a.workerId).localeCompare(data.workerName(b.workerId), 'vi'));
-  }, [ix, data, start, end, project, q]);
+    return [...rs].sort((a, b) => b.total - a.total || data.workerName(a.workerId).localeCompare(data.workerName(b.workerId), 'vi'));
+  }, [ix, data, start, end, project]);
   const T = rows.reduce((s, r) => ({ before: s.before + r.before, adv: s.adv + r.advances, rep: s.rep + r.repays, total: s.total + r.total }), { before: 0, adv: 0, rep: 0, total: 0 });
   const periodLabel = month ? `Tháng ${Number(month.slice(5, 7))}/${month.slice(0, 4)}` : yearLabel;
 
@@ -209,7 +207,7 @@ export function AdvancesTab({ data, ix, years, yearLabel, phone, canAdd }: { dat
     <>
  {phone ? (
         <>
-          <PhoneFilters active={[month, project].filter(Boolean).length} onClear={() => { setMonth(''); setProject(''); }} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm công nhân" />}>
+          <PhoneFilters active={[month, project].filter(Boolean).length} onClear={() => { setMonth(''); setProject(''); }}>
             <FilterSelect label="Tháng" value={month} onChange={setMonth} options={monthOpts} allLabel={`Cả kỳ (${yearLabel})`} />
             <FilterSelect label="Công trình" value={project} onChange={setProject} options={projOpts} />
           </PhoneFilters>
@@ -219,7 +217,6 @@ export function AdvancesTab({ data, ix, years, yearLabel, phone, canAdd }: { dat
         <>
           <PageHeader title="Chấm công" actions={canAdd ? <Button variant="primary" data-testid="adv-add" onClick={() => setDraft(blank())}><Icon name="add" />Ghi tạm ứng / trả</Button> : null} />
           <FilterBar>
-            <SearchBox value={q} onChange={setQ} placeholder="Tìm công nhân" />
             <FilterSelect label="Tháng" value={month} onChange={setMonth} options={monthOpts} allLabel={`Cả kỳ (${yearLabel})`} />
             <FilterSelect label="Công trình" value={project} onChange={setProject} options={projOpts} />
           </FilterBar>

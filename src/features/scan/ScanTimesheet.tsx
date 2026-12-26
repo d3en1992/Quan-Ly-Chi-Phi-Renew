@@ -236,7 +236,7 @@ function Sheet({ scan, image, compact = false, remember, onDone, onRetake, data 
                     <div className="flex items-center gap-2 text-[12px] text-muted">
                       <span className="shrink-0">{cDay(c.dayUnits)} công ×</span>
                       <MoneyInput aria-label={`Lương/ngày dòng ${i + 1}`} value={r.wage} onChange={(v) => { touch(`${r.key}:wage`); setRow(r.key, { wage: v }); }}
-                        className={cn('h-9 w-[104px]', !r.wage && UNSURE)} />
+                        className={cn('money-cell h-9', !r.wage && UNSURE)} />
                       <div className="min-w-0 flex-1 text-right">
                         <b className="num text-[13.5px] text-fg">{c.netPay ? formatMoney(c.netPay) : '—'}</b>
                         {r.retail ? <div className="text-[12px]">gồm mua lẻ {formatMoney(r.retail)}</div> : null}
@@ -251,11 +251,11 @@ function Sheet({ scan, image, compact = false, remember, onDone, onRetake, data 
               </div>
             </div>
           ) : (
-          <div className="tbl">
+          <div className="tbl cc-grid cc-narrow -mx-4">
             <table data-testid="ts-table">
               <thead>
                 <tr>
-                  <th className="w-7">#</th><th className="min-w-[130px]">Tên CN</th><th className="!text-center">T/P</th>
+                  <th className="w-7 col-wide">#</th><th className="cc-name">Tên CN</th><th className="!text-center col-wide">T/P</th>
                   {DAY_LABELS.map((d) => <th key={d} className="w-10 !text-center">{d}</th>)}
                   <th className="!text-right">TC</th><th className="!text-right">Lương/ngày</th><th className="!text-right">Thực lãnh</th><th className="w-8" />
                 </tr>
@@ -266,29 +266,29 @@ function Sheet({ scan, image, compact = false, remember, onDone, onRetake, data 
                   const known = !!findByName(r.name, workers);
                   return (
                     <tr key={r.key} data-row={r.key} className={bad.includes(r.key) ? '[&>td]:bg-bad-soft' : undefined}>
-                      <td className="text-faint">{i + 1}</td>
-                      <td>
+                      <td className="text-faint col-wide">{i + 1}</td>
+                      <td className="cc-name">
                         <Combo aria-label={`Tên công nhân dòng ${i + 1}`} placeholder="Tên…" value={r.name} onChange={(v) => setName(r.key, v)} items={workers} groupLabel="Công nhân"
                           onCreate={createName} className={cn('h-8', (!known || nameUnsure(r.key)) && UNSURE)} />{writtenHint(r)}
                       </td>
-                      <td className="text-center"><RoleTag role={r.role} /></td>
+                      <td className="text-center col-wide"><RoleTag role={r.role} /></td>
                       {r.days.map((v, d) => (
-                        <td key={d} className={cn('text-center !px-1', unsure(`${r.key}:${d}`) && '!bg-warn-soft')}>
+                        <td key={d} className={cn('text-center', unsure(`${r.key}:${d}`) && '!bg-warn-soft')}>
                           <DayCell value={v} label={`${DAY_LABELS[d]} dòng ${i + 1}`} onChange={(nv) => { touch(`${r.key}:${d}`); setRow(r.key, { days: r.days.map((x, j) => (j === d ? nv : x)) }); }} />
                         </td>
                       ))}
                       <td className={num}>{cDay(c.dayUnits)}</td>
                       <td><MoneyInput aria-label={`Lương/ngày dòng ${i + 1}`} value={r.wage} onChange={(v) => { touch(`${r.key}:wage`); setRow(r.key, { wage: v }); }}
-                        className={cn('h-8 w-[88px]', !r.wage && UNSURE)} /></td>
-                      <td className={num}><b>{c.netPay ? formatMoney(c.netPay) : '—'}</b>{r.retail ? <div className="text-[12px] font-normal text-muted">gồm mua lẻ {formatMoney(r.retail)}</div> : null}</td>
-                      <td><Button size="icon" variant="ghost" aria-label={`Bỏ dòng ${i + 1}`} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Icon name="close" /></Button></td>
+                        className={cn('money-cell cc-wage h-8', !r.wage && UNSURE)} /></td>
+                      <td className={num}><b>{c.netPay ? formatMoney(c.netPay) : '—'}</b>{r.retail ? <div className="text-[12px] leading-tight font-normal whitespace-normal text-muted">gồm mua lẻ {formatMoney(r.retail)}</div> : null}</td>
+                      <td><Button size="icon" variant="ghost" className="max-lg:w-8" aria-label={`Bỏ dòng ${i + 1}`} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Icon name="close" /></Button></td>
                     </tr>
                   );
                 })}
               </tbody>
               <tfoot>
                 <tr className="font-bold [&>td]:bg-surface-2">
-                  <td colSpan={3}>Tổng tuần</td>
+                  <td className="col-wide" /><td className="cc-name">Tổng tuần</td><td className="col-wide" />
                   {totals.days.map((v, i) => <td key={i} className="num text-center">{v ? cDay(v) : ''}</td>)}
                   <td className={num} data-testid="ts-total-days">{cDay(totals.dayUnits)}</td><td />
                   <td className={num} data-testid="ts-net">{formatMoney(totals.netPay)}</td><td />
@@ -309,7 +309,7 @@ function Sheet({ scan, image, compact = false, remember, onDone, onRetake, data 
             {purchases.map((p, i) => (
               <div key={p.key} className="flex items-center gap-2">
                 <Input aria-label={`Khoản mua ${i + 1}`} value={p.name} onChange={(e) => setBuy(p.key, { name: e.target.value })} className="h-9 min-w-0 flex-1" placeholder="Mua gì…" />
-                <MoneyInput aria-label={`Số tiền khoản mua ${i + 1}`} value={p.amount} onChange={(v) => setBuy(p.key, { amount: v })} className={cn('h-9 shrink-0', compact ? 'w-[96px]' : 'w-[110px]', !p.amount && UNSURE)} />
+                <MoneyInput aria-label={`Số tiền khoản mua ${i + 1}`} value={p.amount} onChange={(v) => setBuy(p.key, { amount: v })} className={cn('money-cell h-9 shrink-0', !p.amount && UNSURE)} />
                 <Button size="icon" variant="ghost" aria-label={`Bỏ khoản mua ${i + 1}`} onClick={() => setPurchases((ps) => ps.filter((x) => x.key !== p.key))}><Icon name="close" /></Button>
               </div>
             ))}

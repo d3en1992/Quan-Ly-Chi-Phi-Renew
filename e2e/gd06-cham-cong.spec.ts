@@ -133,7 +133,6 @@ test('Sổ chấm công: thêm thợ, chấm ½ công → Lưu tuần; dòng "Tr
 
   // Tạm ứng lương: nợ 1.000.000 − 300.000 = 700.000
   await page.getByRole('tab', { name: 'TẠM ỨNG LƯƠNG' }).click();
-  await page.getByPlaceholder('Tìm công nhân').fill(WORKER);
   await expect(page.getByRole('row', { name: new RegExp(WORKER) })).toContainText('700.000');
   await page.getByRole('row', { name: new RegExp(WORKER) }).click();
   await expect(page.getByText('Trừ nợ CC')).toBeVisible();
@@ -142,7 +141,6 @@ test('Sổ chấm công: thêm thợ, chấm ½ công → Lưu tuần; dòng "Tr
   // Tổng lương tuần: lọc tuần → Thực lãnh 2.500.000; phiếu lương
   await page.getByRole('tab', { name: 'TỔNG LƯƠNG & LỊCH SỬ' }).click();
   await page.getByLabel('Tuần').selectOption(WEEK);
-  await page.getByPlaceholder('Tìm công nhân').fill(WORKER);
   await expect(page.getByRole('row', { name: new RegExp(WORKER) })).toContainText('2.500.000');
   await page.getByRole('row', { name: new RegExp(WORKER) }).click();
   await page.getByRole('button', { name: 'Phiếu lương Zalo' }).click();

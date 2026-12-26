@@ -7,11 +7,14 @@ Sửa / thêm / bỏ bất cứ gì (tính năng, giao diện, công thức, kho
 Mục 9 thêm 1 dòng (ngày, làm gì, file chính, mã commit) · mục 6 trạng thái (đã lên online chưa) · mục 7 việc dở / lỗi, xóa dòng đã xong · mục 8 quyết định nghiệp vụ · mục 2, 3, 5 nếu đổi tab / thư mục / cách chạy.
 Commit / đẩy / deploy xong thì sửa lại dòng "chưa lên online". Câu trả lời cuối nói rõ đã ghi info.
 
+## ⚠️ Bắt buộc: đọc `QUY-CHUAN-GIAO-DIEN.md` trước khi đụng giao diện
+Thêm tính năng, thêm / sửa / bỏ cột, đổi tên, đổi số, canh ô, thêm nút… đều phải theo file đó và kiểm theo mục 9 của nó. Anh chốt quy tắc giao diện mới thì ghi thêm vào đó ngay trong phiên.
+
 ## Đọc trước khi làm
 1. `QLCP-RENEW-INFO.md` — ngữ cảnh app, trạng thái, việc còn dở (chỉ có trên máy, không lên git).
 2. `KE-HOACH-REFACTOR.md` — chỉ đọc mục 0 (nghiệp vụ), 2 (quy tắc vàng), mục 4 liên quan.
 3. `TU-DIEN.md` — tên tiếng Việt ↔ tên trong code.
-4. `thiet-ke/giao-dien-mau.html` — bản vẽ chuẩn. Tra `tai-lieu/BAN-DO-GIAO-DIEN.md` để đọc đúng đoạn.
+4. `thiet-ke/giao-dien-mau.html` — bản vẽ cũ, chỉ để tham khảo từng màn (chuẩn hiện nay là `QUY-CHUAN-GIAO-DIEN.md` + `thiet-ke/dong-bo/`). Tra `tai-lieu/BAN-DO-GIAO-DIEN.md` để đọc đúng đoạn.
 5. App cũ: tra `tai-lieu/BAN-DO-APP-CU.md` (hàm → file:dòng) rồi chỉ đọc đúng hàm; dữ liệu cũ: `tai-lieu/DU-LIEU-CU.md`.
 
 ## Quy tắc vàng (KẾ HOẠCH mục 2)
