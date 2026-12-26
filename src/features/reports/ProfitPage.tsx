@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
-import { FilterBar, FilterSelect, HBarList, MobileCard, MobileRow, Money, ProfitPill, SearchBox, signedMoney } from '@/components/ui/data';
+import { PhoneFilters, PhoneKpis, FilterBar, FilterSelect, HBarList, MobileCard, MobileRow, Money, ProfitPill, SearchBox, signedMoney } from '@/components/ui/data';
+import { MobileList } from '@/components/ui/phone';
 import { Card, CardHeader, EmptyState, Note, PageHeader, Pill } from '@/components/ui/misc';
 import { percentOf, profitReport, sumProfitRows, type ProfitRow } from '@/lib/calc';
 import { formatMoney, formatShortMoney } from '@/lib/format';
@@ -70,10 +71,11 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
       />
     </div>
   );
+  const kindSel = <FilterSelect label="Loại" value={kind} onChange={setKind} options={Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label }))} />;
+  const statusSel = <FilterSelect label="Trạng thái" value={status} onChange={setStatus} options={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))} />;
   const filters = (
     <FilterBar>
-      <FilterSelect label="Loại" value={kind} onChange={setKind} options={Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label }))} />
-      <FilterSelect label="Trạng thái" value={status} onChange={setStatus} options={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))} />
+      {kindSel}{statusSel}
       <SearchBox value={search} onChange={setSearch} placeholder="Tìm công trình, chủ đầu tư…" />
     </FilterBar>
   );
@@ -90,23 +92,21 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
   if (mode === 'phone') {
     return (
       <>
-        {/* Số tổng xem ở Dashboard; ở đây chỉ 1 dòng lợi nhuận cộng dồn */}
-        <div className="flex items-baseline justify-between text-[12.5px] text-muted">
-          <span>{yearLabel}</span>
-          <span>Lợi nhuận <b className={t.profit >= 0 ? 'text-good' : 'text-bad'} data-testid="total-profit">{signedMoney(t.profit)} đ</b></span>
-        </div>
-        {filters}
-        {rows.length === 0 ? <Card><EmptyState icon="search_off" title="Không có công trình nào khớp" /></Card> : null}
-        {rows.map((r) => (
-          <MobileCard key={r.projectId}>
-            <MobileRow><b className="min-w-0 break-words">{r.name}</b></MobileRow>
-            <MobileRow meta>
-              <span>Chi {formatShortMoney(r.spent)} · Thu {formatShortMoney(r.received)}</span>
-              <ProfitPill value={r.profit} />
-            </MobileRow>
-            {r.mode !== 'all' ? <MobileRow meta><span>{sub(r.projectId)}</span>{modeBadge(r)}</MobileRow> : null}
-          </MobileCard>
-        ))}
+        <PhoneFilters active={[kind, status].filter(Boolean).length} onClear={() => { setKind(''); setStatus(''); }} search={<SearchBox value={search} onChange={setSearch} placeholder="Tìm công trình" />}>{kindSel}{statusSel}</PhoneFilters>
+        <PhoneKpis items={[
+          { label: 'Tổng đã thu', value: formatMoney(t.received) }, { label: 'Tổng đã chi', value: formatMoney(t.spent) },
+          { label: `Lãi / lỗ · ${yearLabel}`, value: <span data-testid="total-profit">{signedMoney(t.profit)}</span>, sub: 'đã thu − đã chi', tone: t.profit >= 0 ? 'pos' : 'neg' },
+        ]} />
+        {rows.length === 0 ? <Card><EmptyState icon="search_off" title="Không có công trình nào khớp" /></Card> : (
+          <MobileList>
+            {rows.map((r) => (
+              <MobileCard key={r.projectId} onClick={() => navigate(`/cong-trinh/${r.projectId}`)}>
+                <MobileRow><b className="min-w-0 truncate">{r.name}</b><b className={`num ${Math.round(r.profit) >= 0 ? 'text-good' : 'text-bad'}`}>{signedMoney(r.profit)}</b></MobileRow>
+                <MobileRow meta><span className="min-w-0 truncate">Thu {formatShortMoney(r.received)} · Chi {formatShortMoney(r.spent)}</span>{r.mode !== 'all' ? modeBadge(r) : null}</MobileRow>
+              </MobileCard>
+            ))}
+          </MobileList>
+        )}
       </>
     );
   }

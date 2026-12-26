@@ -16,10 +16,11 @@ const buttonVariants = cva(
         'ghost-danger': 'border-transparent bg-transparent text-bad hover:bg-bad-soft',
       },
       size: {
-        default: 'px-3 py-[7px] text-[13px]',
-        sm: 'px-2 py-1 text-xs',
+        // max-sm: điện thoại — vùng chạm 44px
+        default: 'px-3 py-[7px] text-[13px] max-sm:min-h-11 max-sm:px-3.5 max-sm:text-[14px]',
+        sm: 'px-2 py-1 text-xs max-sm:min-h-10 max-sm:px-3 max-sm:text-[13px]',
         lg: 'px-4 py-3 text-[15px] font-bold rounded-xl',
-        icon: 'size-[34px] p-0 text-muted',
+        icon: 'size-[34px] p-0 text-muted max-sm:size-11',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

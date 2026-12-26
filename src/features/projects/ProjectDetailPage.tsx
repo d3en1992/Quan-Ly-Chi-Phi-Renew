@@ -12,10 +12,11 @@ import { ProjectFilesSheet } from '@/features/project-files/ProjectFiles';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { Money, HBarList, KpiBoard, MiniList, signedMoney } from '@/components/ui/data';
+import { Money, HBarList, KpiBoard, MiniList, PhoneKpis, signedMoney } from '@/components/ui/data';
 import { DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger } from '@/components/ui/dropdown';
 import { Field, Input } from '@/components/ui/input';
 import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill, SubTabs } from '@/components/ui/misc';
+import { PhoneHeaderActions, usePhoneTitle } from '@/components/ui/phone';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { ALL_YEARS, collapseBreakdown, inYear, inYearLoose, percentOf, projectCostByType, projectCostSummary, projectDays, projectK, projectSubcontracts, projectUncontractedPayments, projectWeeks, weekEnd, type YearFilter } from '@/lib/calc';
@@ -29,7 +30,7 @@ import { buildRows, DetailSheet, PaidPill, SOURCE_LABEL, type Row } from '@/feat
 import { useReportData, type ReportData } from '@/features/reports/api';
 import { todayIso, useReport } from '@/features/reports/shared';
 import { useCustomersLite, useDeleteProject, useProjectsFull, useUpdateProject, type ProjectFull } from './api';
-import { STATUS_LABEL } from './labels';
+import { STATUS_LABEL, STATUS_TONE } from './labels';
 import { ProjectFormSheet } from './ProjectFormSheet';
 import { projectNumbers } from './numbers';
 import { ScheduleLine } from '@/features/schedule/ScheduleLine';
@@ -134,20 +135,38 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
   };
 
   const canDoc = hasLevel(access.permissions, 'settlements', 'add') && !project.is_company_overhead;
+  usePhoneTitle(mode === 'phone' ? project.name : null);
   const canFiles = (hasLevel(access.permissions, 'revenue', 'view') || canDoc) && !project.is_company_overhead;
+  const statusItems = (
+    <>
+      {project.status !== 'completed' && project.status !== 'closed' ? <DropdownItem onSelect={() => setDateAction('complete')}><Icon name="check_circle" />Hoàn thành</DropdownItem> : null}
+      {project.status !== 'closed' ? <DropdownItem onSelect={() => setDateAction('close')}><Icon name="lock" />Quyết toán (đóng)</DropdownItem> : null}
+      {canDelete ? <DropdownItem danger onSelect={() => setDeleting(true)}><Icon name="delete" />Xóa công trình</DropdownItem> : null}
+    </>
+  );
+  // Điện thoại: mọi thao tác nằm trong nút ⋮ trên đầu trang
+  const phoneMenu = mode === 'phone' && (canEdit || canFiles) ? (
+    <PhoneHeaderActions>
+      <DropdownMenu>
+        <DropdownTrigger asChild><Button size="icon" aria-label="Thao tác công trình" data-testid="project-menu" className="border-transparent bg-transparent text-fg"><Icon name="more_vert" className="!text-[22px]" /></Button></DropdownTrigger>
+        <DropdownContent>
+          {canFiles ? <DropdownItem onSelect={() => setFilesOpen(true)}><Icon name="folder_open" />Hồ sơ</DropdownItem> : null}
+          {canEdit ? <DropdownItem onSelect={() => setEditing(true)}><Icon name="edit" />Sửa công trình</DropdownItem> : null}
+          {canEdit ? statusItems : null}
+        </DropdownContent>
+      </DropdownMenu>
+    </PhoneHeaderActions>
+  ) : null;
   const actions = canEdit || canDoc || canFiles ? (
     <>
       {canFiles ? <Button data-testid="open-files" onClick={() => setFilesOpen(true)}><Icon name="folder_open" />Hồ sơ</Button> : null}
-      {filesOpen ? <ProjectFilesSheet projectId={project.id} projectName={project.name} onClose={() => setFilesOpen(false)} /> : null}
       {canDoc && mode !== 'phone' ? <Button onClick={() => navigate(`${pathOfSub('bangqt')}?moi=${project.id}`)}><Icon name="request_quote" />Lập quyết toán</Button> : null}
       {canEdit ? <>
       <Button onClick={() => setEditing(true)}><Icon name="edit" />Sửa công trình</Button>
       <DropdownMenu>
         <DropdownTrigger asChild><Button aria-label="Thêm thao tác"><Icon name="more_horiz" />Khác</Button></DropdownTrigger>
         <DropdownContent>
-          {project.status !== 'completed' && project.status !== 'closed' ? <DropdownItem onSelect={() => setDateAction('complete')}><Icon name="check_circle" />Hoàn thành</DropdownItem> : null}
-          {project.status !== 'closed' ? <DropdownItem onSelect={() => setDateAction('close')}><Icon name="lock" />Quyết toán (đóng)</DropdownItem> : null}
-          {canDelete ? <DropdownItem danger onSelect={() => setDeleting(true)}><Icon name="delete" />Xóa công trình</DropdownItem> : null}
+          {statusItems}
         </DropdownContent>
       </DropdownMenu>
       </> : null}
@@ -180,13 +199,24 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
     see.profit && { label: 'Lãi / lỗ', value: signedMoney(n.profit), sub: 'đã thu − đã chi', tone: (Math.round(n.profit) >= 0 ? 'pos' : 'neg') as 'pos' | 'neg' },
   ];
 
+  const phoneKpis = [
+    ...(see.contract ? [{ label: 'Giá trị hợp đồng', value: <span data-testid="kpi-contract">{n.revenue.contractValue > 0 ? formatMoney(n.revenue.contractValue) : 'Chưa có HĐ'}</span> }] : []),
+    ...(see.received ? [{ label: 'Đã thu', value: formatMoney(n.received), sub: see.contract && pct !== null ? `${pct}% hợp đồng` : undefined, tone: 'pos' as const }] : []),
+    ...(see.receivable ? [{ label: 'Còn phải thu', value: formatMoney(n.revenue.receivable), tone: (n.revenue.receivable > 0 ? 'neg' : '') as 'neg' | '' }] : []),
+    { label: 'Đã chi', value: formatMoney(n.spent), sub: pctSpent === null ? undefined : `${pctSpent}% đã thu` },
+    { label: 'Còn phải trả', value: formatMoney(cost.payable), sub: 'thầu phụ và NCC' },
+    { label: 'Tổng chi phí', value: <span data-testid="kpi-total-cost">{formatMoney(cost.totalCost)}</span>, sub: 'đã chi + còn phải trả' },
+    ...(see.profit ? [{ label: 'Lãi / lỗ', value: signedMoney(n.profit), sub: 'đã thu − đã chi', tone: (Math.round(n.profit) >= 0 ? 'pos' : 'neg') as 'pos' | 'neg', wide: true }] : []),
+  ];
+
   return (
     <>
+      {phoneMenu}
+      {filesOpen ? <ProjectFilesSheet projectId={project.id} projectName={project.name} onClose={() => setFilesOpen(false)} /> : null}
       {mode === 'phone' ? (
-        <div className="grid gap-1">
-          <b className="text-[16px] leading-tight break-words" data-testid="project-title">{project.name}</b>
-          <span className="text-[12.5px] text-muted">{sub}</span>
-          {actions ? <div className="flex flex-wrap gap-2 pt-1">{actions}</div> : null}
+        <div className="grid gap-1 text-[14px]">
+          <div className="flex min-w-0 items-center gap-2"><span className="min-w-0 truncate"><span className="text-muted">Khách hàng:</span> <b className="font-semibold">{customer || 'chưa gắn'}</b></span><Pill tone={STATUS_TONE[project.status] ?? 'neutral'}>{STATUS_LABEL[project.status] ?? project.status}</Pill></div>
+          <span className="text-[13px] text-muted">Bắt đầu {formatDate(project.start_date)} · {yearLabel}</span>
         </div>
       ) : (
         <PageHeader title={project.name} sub={sub} actions={actions} />
@@ -195,7 +225,7 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
       {/* Tiến độ đang ẩn khỏi menu thì ở đây cũng không hiện (nav.ts) */}
       {findSub('tiendo')?.sub.hidden ? null : <Note icon="view_timeline"><ScheduleLine projectId={project.id} /></Note>}
       <SubTabs tabs={tabs} value={tab} onChange={setTab} />
-      {tab === 'summary' ? <KpiBoard items={kpis} /> : null}
+      {tab === 'summary' ? (mode === 'phone' ? <PhoneKpis items={phoneKpis} /> : <KpiBoard items={kpis} />) : null}
 
       {tab === 'summary' ? (
         <div className="grid items-start gap-3.5 lg:grid-cols-2">
@@ -205,7 +235,7 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
           </Card>
           <Card>
             <CardHeader title="Cấu thành tổng chi" />
-            <div className="tbl">
+            <div className="tbl tbl-kv">
               <table>
                 <tbody>
                   <tr><td>A · Hóa đơn đã thanh toán + trả NCC + nhân công</td><td className="text-right"><Money value={n.A} /></td></tr>
@@ -221,7 +251,7 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
               </table>
             </div>
             {see.contract || see.received || see.profit ? (
-              <div className="tbl border-t border-line">
+              <div className="tbl tbl-kv border-t border-line">
                 <table>
                   <tbody>
                     {see.contract ? <>
@@ -389,8 +419,8 @@ function ReceiptsTab({ projectId, years }: { projectId: string; years: YearFilte
   const total = q.data.reduce((s, r) => s + r.amount, 0);
   if (phone) return (
     <MiniList items={q.data.map((r) => ({
-      key: r.id, title: <span className="flex flex-wrap items-center gap-1.5"><span className="num">{formatDate(r.date)}</span><Pill tone={r.kind === 'advance' ? 'warn' : r.kind === 'settlement' ? 'accent' : 'good'}>{RECEIPT_KIND[r.kind] ?? r.kind}</Pill></span>,
-      sub: r.note || undefined,
+      key: r.id, title: <span className="num">{formatDate(r.date)}</span>,
+      sub: [RECEIPT_KIND[r.kind] ?? r.kind, r.note].filter(Boolean).join(' · '),
       trail: <AttachmentsButton target={{ bucket: 'documents', table: 'receipts', id: r.id }} paths={r.attachment_paths} canEdit={false} label="Ảnh / tệp phiếu thu" />,
       value: formatMoney(r.amount),
     }))} footer={{ label: `Tổng ${q.data.length} lần thu`, value: formatMoney(total) }} />

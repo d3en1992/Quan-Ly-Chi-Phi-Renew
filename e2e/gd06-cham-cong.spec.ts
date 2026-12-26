@@ -70,7 +70,7 @@ for (const size of [{ name: '1440', width: 1440, height: 900 }, { name: '800', w
     expect(await noSideScroll(page)).toBe(true);
     await page.screenshot({ path: `${SHOTS}/so-cham-cong-${size.name}.png`, fullPage: true });
     await page.getByRole('tab', { name: 'TỔNG LƯƠNG & LỊCH SỬ' }).click();
-    await expect(page.getByText('Lịch sử chấm công')).toBeVisible();
+    await expect(page.getByText(size.width < 640 ? 'Tuần đã chấm' : 'Lịch sử chấm công')).toBeVisible();
     expect(await noSideScroll(page)).toBe(true);
     await page.screenshot({ path: `${SHOTS}/tong-luong-${size.name}.png`, fullPage: true });
     await page.getByRole('tab', { name: 'TẠM ỨNG LƯƠNG' }).click();
@@ -181,7 +181,7 @@ test('Điện thoại: chạm ô ngày đổi 1 → ½ → 0', async ({ page }) 
   await cell.click();
   await expect(cell).toContainText('½');
   await cell.click();
-  await expect(cell).toContainText('·');
+  await expect(cell).toContainText('–');
   await expect(page.getByTestId('cc-net-total')).toHaveText('2.500.000'); // 5,5 công × 500.000 + 50.000 − 300.000 (dòng Trả của tuần)
   // Ô có công lẻ (1,3): chạm thì mở ô gõ số, KHÔNG nhảy về ½ làm mất số
   await cell.click(); // 0 → 1
@@ -199,11 +199,12 @@ test('Điện thoại: chạm ô ngày đổi 1 → ½ → 0', async ({ page }) 
   await page.getByRole('button', { name: 'Sửa chi tiết' }).first().click();
   await expect(page.getByTestId('cc-net-total')).toHaveText('2.500.000');
   await page.screenshot({ path: `${SHOTS}/dien-thoai-cham-cong.png`, fullPage: true });
-  // 13/11/2026: hàng nút điện thoại = Thêm thợ · Copy tuần (bỏ Zalo); copy xong thì hiện thêm Dán tuần
-  await expect(page.getByRole('button', { name: 'Phiếu lương Zalo' })).toHaveCount(0);
-  await page.getByTestId('cc-copy-phone').click();
-  await expect(page.getByRole('button', { name: 'Dán tuần' })).toBeVisible();
-  await expect(page.getByTestId('cc-copy-phone')).toBeVisible();
+  // 26/12/2026: Copy / Dán tuần, Phiếu lương nằm trong ⋮ góc phải đầu trang; copy xong thì ⋮ có thêm Dán tuần
+  await page.getByTestId('cc-menu').click();
+  await page.getByRole('menuitem', { name: 'Copy tuần' }).click();
+  await page.getByTestId('cc-menu').click();
+  await expect(page.getByRole('menuitem', { name: 'Dán tuần' })).toBeVisible();
+  await page.keyboard.press('Escape');
   expect(await noSideScroll(page)).toBe(true);
   expect(errors).toEqual([]);
   void projectName;

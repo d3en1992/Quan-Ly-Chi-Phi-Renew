@@ -10,6 +10,7 @@ import { Segmented, signedMoney } from '@/components/ui/data';
 import { DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger } from '@/components/ui/dropdown';
 import { Checkbox, Field, Input, MoneyInput } from '@/components/ui/input';
 import { Card, CardHeader, Note, PageHeader, Pill } from '@/components/ui/misc';
+import { PhoneAction, PhoneHeaderActions, usePhoneTitle } from '@/components/ui/phone';
 import { Sheet } from '@/components/ui/sheet';
 import { SheetKeysHint } from '@/components/ui/sheet-grid';
 import { useToast } from '@/components/ui/toast';
@@ -146,6 +147,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
   const editable = canWrite && canEditRow(access, 'settlements', server.created_by);
   const locked = !editable || doc.status === 'sent';
   const projectName = report.projectById.get(doc.project_id)?.name ?? '—';
+  usePhoneTitle(projectName);
   const projectKind = report.projectById.get(doc.project_id)?.kind;
   const others = useMemo(() => docs.filter((d) => d.id !== server.id), [docs, server.id]);
   const hints = useMemo(() => priceHints(others), [others]);
@@ -266,12 +268,13 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
     </Card>
   );
 
-  const actions = (
-    <>
-      <Button variant="primary" data-testid="doc-excel" onClick={() => void download()}><Icon name="table_view" />Tải Excel</Button>
-      <Button onClick={() => printDoc(fileName)}><Icon name="print" />In / PDF</Button>
+  const excelBtn = <Button variant="primary" data-testid="doc-excel" onClick={() => void download()}><Icon name="table_view" />Tải Excel</Button>;
+  const printBtn = <Button onClick={() => printDoc(fileName)}><Icon name="print" />In / PDF</Button>;
+  const more = (
       <DropdownMenu>
-        <DropdownTrigger asChild><Button aria-label="Thao tác khác" data-testid="doc-more"><Icon name="more_horiz" />Khác</Button></DropdownTrigger>
+        <DropdownTrigger asChild>{phone
+          ? <Button size="icon" aria-label="Thao tác khác" data-testid="doc-more" className="border-transparent bg-transparent text-fg"><Icon name="more_vert" className="!text-[22px]" /></Button>
+          : <Button aria-label="Thao tác khác" data-testid="doc-more"><Icon name="more_horiz" />Khác</Button>}</DropdownTrigger>
         <DropdownContent>
           <DropdownItem onSelect={() => setFilesOpen(true)}><Icon name="folder_open" />Xem hợp đồng, dự toán</DropdownItem>
           {locked ? null : <DropdownItem onSelect={openRefresh}><Icon name="sync" />Lấy lại số từ chi phí</DropdownItem>}
@@ -281,7 +284,6 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
           {editable ? <DropdownItem danger onSelect={() => setAsking(true)}><Icon name="delete" />Xóa</DropdownItem> : null}
         </DropdownContent>
       </DropdownMenu>
-    </>
   );
   const status = (
     <span className="inline-flex flex-wrap items-center gap-2">
@@ -294,15 +296,22 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
 
   return (
     <>
-      <button type="button" className="inline-flex items-center gap-1 justify-self-start text-[12.5px] text-accent" onClick={() => void flush().then((ok) => { if (ok) onClose(); })}><Icon name="arrow_back" className="!text-[16px]" />Danh sách bảng quyết toán</button>
-      <PageHeader title={projectName} sub={<>{KIND_NAME[doc.kind]} · {status}</>} actions={actions} />
+      <button type="button" className="inline-flex items-center gap-1 justify-self-start text-[12.5px] text-accent max-sm:-my-1 max-sm:min-h-10 max-sm:text-[14px]" onClick={() => void flush().then((ok) => { if (ok) onClose(); })}><Icon name="arrow_back" className="!text-[16px]" />Danh sách bảng quyết toán</button>
+      {phone ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2 text-[14px] text-muted">{KIND_NAME[doc.kind]} · {status}</div>
+          <PhoneHeaderActions>{more}</PhoneHeaderActions>
+          <PhoneAction>{printBtn}{excelBtn}</PhoneAction>
+        </>
+      ) : <PageHeader title={projectName} sub={<>{KIND_NAME[doc.kind]} · {status}</>} actions={<>{excelBtn}{printBtn}{more}</>} />}
       <div><Segmented value={view} onChange={setView} options={[{ value: 'edit', label: editable ? 'Sửa' : 'Chi tiết' }, { value: 'paper', label: 'Xem tờ gửi khách' }]} /></div>
       {view === 'paper' ? (
-        <div className="overflow-x-auto rounded-[var(--r)] border border-line bg-surface-2 p-3 sm:p-6"><div className="mx-auto w-[210mm] [&_.qt-page]:mb-4 [&_.qt-page]:shadow-card"><Paper doc={paper} /></div></div>
+        <div className="overflow-x-auto rounded-[var(--r)] border border-line bg-surface-2 p-3 sm:p-6"><div className="mx-auto w-[210mm] max-sm:[zoom:.6] [&_.qt-page]:mb-4 [&_.qt-page]:shadow-card"><Paper doc={paper} /></div></div>
       ) : (
         <>
           <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-            <Card>
+            {/* Điện thoại chỉ xem: số tổng lên trước, thông tin trên tờ xuống sau */}
+            <Card className="max-sm:order-last">
               <CardHeader title="Thông tin trên tờ" />
               <fieldset disabled={locked} className="grid min-w-0 grid-cols-2 gap-3 p-4">
                 {field('Tiêu đề', 'title', 'col-span-2', DOC_TITLE[doc.kind])}

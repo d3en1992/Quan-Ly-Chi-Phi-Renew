@@ -8,7 +8,7 @@ const SHOTS = 'anh-chup/GD03';
 mkdirSync(SHOTS, { recursive: true });
 
 const PAGES = [
-  { key: 'loi-nhuan', path: '/loi-nhuan', ready: '[data-testid="profit-table"]', phoneText: 'Lợi nhuận' },
+  { key: 'loi-nhuan', path: '/loi-nhuan', ready: '[data-testid="profit-table"]', phoneText: 'Tổng đã thu' },
   { key: 'dashboard', path: '/dashboard', ready: 'svg[role="img"]', phoneText: 'Chi 6 tuần gần nhất' },
   { key: 'thong-ke', path: '/thong-ke-cp-hd', ready: '[data-testid="expense-table"]', phoneText: 'Tổng tiền' },
 ];
@@ -148,14 +148,15 @@ test('Thống Kê CP/HĐ: bỏ dải số, Tổng tiền góc phải, Lọc nân
     if (size.w === 1440) await login(page, 'e2e.admin');
     await page.goto('/thong-ke-cp-hd');
     await expect(page.getByTestId('stats-total')).toContainText('Tổng tiền');
-    for (const t of ['Số khoản chi', 'Mua nợ (chưa tích', 'Nhập từ ảnh', 'Loại chi nhiều nhất']) await expect(page.getByText(t)).toHaveCount(0);
+    for (const t of [...(size.w < 640 ? [] : ['Số khoản chi']), 'Mua nợ (chưa tích', 'Nhập từ ảnh', 'Loại chi nhiều nhất']) await expect(page.getByText(t)).toHaveCount(0);
     if (size.w < 640) { // điện thoại (25/12/2026): 1 ô tìm + nút Lọc, bấm mới xổ mọi ô lọc
       await expect(page.getByLabel('Công trình', { exact: true })).toHaveCount(0);
       await page.getByRole('button', { name: 'Bộ lọc' }).click();
-      for (const l of ['Công trình', 'Loại', 'NCC', 'Tháng', 'Người lập phiếu', 'Thanh toán']) await expect(page.getByLabel(l, { exact: true })).toBeVisible();
+      for (const l of ['Công trình', 'Loại chi phí', 'NCC', 'Tháng', 'Người lập phiếu', 'Thanh toán']) await expect(page.getByLabel(l, { exact: true })).toBeVisible();
       await page.getByLabel('Thanh toán', { exact: true }).selectOption('credit');
-      await expect(page.getByRole('button', { name: 'Bộ lọc' })).toContainText('Lọc (1)');
       await page.screenshot({ path: `${SHOTS}/thong-ke-loc-nang-cao-${size.w}.png` });
+      await page.getByRole('button', { name: 'Xem kết quả' }).click();
+      await expect(page.getByRole('button', { name: 'Bộ lọc' })).toContainText('Lọc (1)');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
       continue;
     }

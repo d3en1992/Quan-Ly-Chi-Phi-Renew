@@ -7,10 +7,11 @@ import { useLayoutMode } from '@/app/useLayoutMode';
 import { useYears } from '@/app/year';
 import { Button, Icon } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { FilterSelect, HBar, MobileCard, MobileRow, Pager, SearchBox, Segmented, usePaged } from '@/components/ui/data';
+import { PhoneFilters, PhoneKpis, FilterSelect, HBar, MobileCard, MobileRow, Pager, SearchBox, Segmented, usePaged } from '@/components/ui/data';
+import { MobileList, PhoneAction } from '@/components/ui/phone';
 import { Field, Input, MoneyInput, Select } from '@/components/ui/input';
 import { Card, CardHeader, EmptyState, ErrorState, LoadingState, PageHeader, Pill } from '@/components/ui/misc';
-import { Sheet } from '@/components/ui/sheet';
+import { FormActions, Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { contractItemsTotal, inYearLoose, mainContractTotal, percentOf, projectRevenue, sumOf, toYearFilter, type ContractItem, type YearFilter } from '@/lib/calc';
 import { formatDate, formatMoney, formatShortMoney } from '@/lib/format';
@@ -87,40 +88,43 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
         <Field label="Phát sinh"><MoneyInput aria-label="Phát sinh" value={draft.variation} onChange={(v) => set('variation', v)} /></Field>
         <Field label="Giữ bảo hành"><MoneyInput aria-label="Giữ bảo hành" value={draft.warranty} onChange={(v) => set('warranty', v)} /></Field>
         <Field label="Nội dung" className="col-span-2"><Input aria-label="Nội dung hợp đồng" value={draft.description} onChange={(e) => set('description', e.target.value)} placeholder="Thi công trọn gói phần thô + hoàn thiện" /></Field>
-        <div className="col-span-2">
+        <div className={editable || draft.items.length ? 'col-span-2' : 'hidden'}>
           <ItemsEditor items={draft.items} onChange={(v) => set('items', v)} disabled={!editable} />
           {draft.items.length && editable ? <Button size="sm" className="mt-1.5" onClick={() => set('value', contractItemsTotal(draft.items))}>Lấy tổng hạng mục làm Giá trị HĐ chính</Button> : null}
         </div>
-        <div className="col-span-2 text-[13px] text-muted">Tổng hợp đồng: <b className="num text-fg" data-testid="hdc-total">{formatMoney(total)}</b> đ{draft.id ? <Pill tone="accent">Đang sửa hợp đồng đã có</Pill> : null}</div>
+        <div className="col-span-2 text-[13px] text-muted">Tổng hợp đồng: <b className="num text-fg" data-testid="hdc-total">{formatMoney(total)}</b> đ{draft.id && editable ? <Pill tone="accent">Đang sửa hợp đồng đã có</Pill> : null}</div>
       </fieldset>
       {existing ? <div className="px-4 pb-3"><AttachmentList target={{ bucket: 'documents', table: 'main_contracts', id: existing.id }} paths={existing.attachment_paths} canEdit={editable} label="Ảnh / tệp hợp đồng" /></div> : null}
       {editable ? (
-        <div className="flex flex-wrap justify-end gap-2 border-t border-line-soft px-4 py-3">
+        <FormActions>
           {draft.id ? <Button variant="ghost-danger" onClick={() => setConfirm(true)}><Icon name="delete" />Xóa</Button> : null}
           <div className="flex-1" />
           <Button onClick={reset}>Hủy</Button>
           <Button variant="primary" data-testid="hdc-save" disabled={save.isPending} onClick={submit}><Icon name="save" />{save.isPending ? 'Đang lưu…' : 'Lưu hợp đồng'}</Button>
-        </div>
-      ) : canAdd ? <div className="flex justify-end border-t border-line-soft px-4 py-3"><Button onClick={reset}><Icon name="close" />Đóng, nhập mới</Button></div> : null}
+        </FormActions>
+      ) : canAdd ? <FormActions><Button onClick={reset}><Icon name="close" />Đóng, nhập mới</Button></FormActions> : null}
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Xóa hợp đồng chính?" danger busy={del.isPending} confirmLabel="Xóa"
         message={<>Xóa hợp đồng {formatMoney(total)} của {data.projectName(draft.project)}. Phiếu thu đã ghi vẫn giữ nguyên. Hợp đồng vào Thùng rác.</>}
         onConfirm={() => { if (!draft.id) return; del.mutate(draft.id, { onSuccess: () => { setConfirm(false); toast('Đã xóa hợp đồng'); reset(); }, onError: (e) => { setConfirm(false); toast(`Chưa xóa được: ${e.message}`, 'error'); } }); }} />
     </>
   );
+  // Điện thoại có ô tìm; máy tính chưa có nên q luôn trống
+  const [q, setQ] = useState('');
+  const phoneRows = rows.filter((c) => matchesSearch(q, data.projectName(c.project_id), data.ownerOf(c.project_id), c.description));
   const open = (c: MainContract) => { setDraft(draftOfContract(c)); setFormOpen(true); };
 
   const list = (
     <Card>
-      <CardHeader title="Danh sách hợp đồng" sub={`${rows.length} hợp đồng`} />
+      {phone ? null : <CardHeader title="Danh sách hợp đồng" sub={`${rows.length} hợp đồng`} />}
       {rows.length === 0 ? <EmptyState icon="description" title="Chưa có hợp đồng chính trong kỳ này" /> : phone ? (
-        <div className="grid gap-2 p-2">
-          {rows.map((c) => (
+        <MobileList bare title="Hợp đồng chính" count={`${phoneRows.length} hợp đồng`}>
+          {phoneRows.map((c) => (
             <MobileCard key={c.id} onClick={() => open(c)}>
               <MobileRow><b className="truncate">{data.projectName(c.project_id)}</b><span className="flex items-center gap-1"><AttachmentsButton target={{ bucket: 'documents', table: 'main_contracts', id: c.id }} paths={c.attachment_paths} canEdit={false} label="Ảnh / tệp hợp đồng" /><b className="num">{formatShortMoney(mainContractTotal(c))}</b></span></MobileRow>
               <MobileRow meta><span className="truncate">{formatDate(c.date)} · {data.ownerOf(c.project_id) || '—'}</span></MobileRow>
             </MobileCard>
           ))}
-        </div>
+        </MobileList>
       ) : (
         <div className="tbl">
           <table data-testid="hdc-table">
@@ -146,6 +150,12 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
   if (phone) {
     return (
       <>
+        <PhoneFilters active={0} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm công trình, chủ đầu tư" />} />
+        <PhoneKpis items={[
+          { label: 'Hợp đồng gốc', value: formatMoney(sumOf(phoneRows, (c) => c.value)) },
+          { label: 'Phụ, phát sinh', value: formatMoney(sumOf(phoneRows, (c) => mainContractTotal(c) - c.value)) },
+          { label: 'Tổng giá trị', value: formatMoney(sumOf(phoneRows, mainContractTotal)) },
+        ]} />
         <PhoneViewOnlyNote what="hợp đồng chính" />
         {list}
         <Sheet wide open={formOpen} onOpenChange={(o) => { if (!o) reset(); }} title="Hợp đồng chính"><div className="-m-4">{form}</div></Sheet>
@@ -238,44 +248,56 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
         {after && seeContract ? <div className="col-span-2 text-[13px] text-muted">Còn phải thu công trình này sau phiếu: <b className={`num ${after.receivable < 0 ? 'text-warn' : 'text-fg'}`} data-testid="thu-after">{formatMoney(after.receivable)}</b>{after.receivable < 0 ? ' (thu vượt giá trị hợp đồng)' : ''}</div> : null}
         {draft.id ? <div className="col-span-2"><AttachmentList target={{ bucket: 'documents', table: 'receipts', id: draft.id }} paths={data.receipts.find((r) => r.id === draft.id)?.attachment_paths} canEdit label="Ảnh / tệp phiếu thu" /></div> : null}
       </div>
-      <div className="flex flex-wrap justify-end gap-2 border-t border-line-soft px-4 py-3">
+      <FormActions>
         {draft.id ? <Button variant="ghost-danger" onClick={() => setConfirm(true)}><Icon name="delete" />Xóa</Button> : null}
         <div className="flex-1" />
         {draft.id ? <Button onClick={reset}>Hủy sửa</Button> : null}
         <Button variant="primary" data-testid="thu-save" disabled={save.isPending} onClick={submit}><Icon name="save" />{save.isPending ? 'Đang lưu…' : 'Lưu phiếu thu'}</Button>
-      </div>
+      </FormActions>
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Xóa phiếu thu?" danger busy={del.isPending} confirmLabel="Xóa"
         message={<>Xóa phiếu thu {formatMoney(draft.amount)} ngày {formatDate(draft.date)} của {data.projectName(draft.project)}. Phiếu vào Thùng rác.</>}
         onConfirm={() => { if (!draft.id) return; del.mutate({ id: draft.id, is_auto: false }, { onSuccess: () => { setConfirm(false); toast('Đã xóa phiếu thu'); reset(); }, onError: (e) => { setConfirm(false); toast(`Chưa xóa được: ${e.message}`, 'error'); } }); }} />
     </>
   );
   const kindPill = (r: Receipt) => <><Pill tone={RECEIPT_KIND[r.kind]?.tone ?? 'neutral'}>{RECEIPT_KIND[r.kind]?.label ?? r.kind}</Pill>{r.method ? <> <Pill>{METHOD_LABEL[r.method]}</Pill></> : null}{r.is_auto ? <> <Pill>Tự động</Pill></> : null}</>;
+  const [more, setMore] = useState(false);
   const pick = (id: string) => { if (!canAdd) return; setDraft({ ...blankReceipt(id), date: draft.date }); setFormOpen(true); };
 
   if (phone) {
     return (
       <>
-        {canAdd ? <Button variant="primary" size="lg" data-testid="thu-add" onClick={() => { setDraft(blankReceipt()); setFormOpen(true); }}><Icon name="add" />Phiếu thu mới</Button> : null}
+        <PhoneFilters active={project ? 1 : 0} onClear={() => setProject('')} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm công trình" />}>
+          <FilterSelect label="Công trình" value={project} onChange={setProject} options={yearOpts(ctx, project).map((p) => ({ value: p.id, label: p.name }))} />
+        </PhoneFilters>
+        {canAdd ? <PhoneAction><Button variant="primary" data-testid="thu-add" onClick={() => { setDraft(blankReceipt()); setFormOpen(true); }}><Icon name="add" />Phiếu thu mới</Button></PhoneAction> : null}
         {!seeContract ? null : progress.length === 0 ? <Card><EmptyState icon="attach_money" title="Chưa có hợp đồng / phiếu thu trong kỳ này" /></Card> : (
-          <div className="grid gap-2">
-            {progress.slice(0, 30).map(({ p, rev }) => (
-              <MobileCard key={p.id} onClick={() => pick(p.id)}>
-                <MobileRow><b className="truncate">{p.name}</b></MobileRow>
-                <HBar percent={pct(rev.received, rev.contractValue)} tone="good" />
-                <MobileRow meta><span>Đã thu {formatShortMoney(rev.received)} / {formatShortMoney(rev.contractValue)}</span>{rev.receivable > 0 ? <b className="num text-bad">còn {formatShortMoney(rev.receivable)}</b> : <Pill tone="good">Thu đủ</Pill>}</MobileRow>
-              </MobileCard>
-            ))}
-          </div>
+          <>
+            <PhoneKpis items={[
+              { label: 'Tổng giá trị', value: formatMoney(sumOf(progress, (x) => x.rev.contractValue)) },
+              { label: 'Đã thu', value: formatMoney(sumOf(progress, (x) => x.rev.received)), tone: 'pos' },
+              { label: 'Còn phải thu', value: formatMoney(sumOf(progress, (x) => Math.max(0, x.rev.receivable))), tone: 'neg' },
+            ]} />
+            <MobileList title="Tiến độ thu theo công trình" count={progress.length}>
+              {progress.filter((x) => matchesSearch(q, x.p.name)).slice(0, more ? undefined : 8).map(({ p, rev }) => (
+                <MobileCard key={p.id} onClick={() => pick(p.id)}>
+                  <MobileRow><b className="truncate">{p.name}</b>{rev.receivable > 0 ? <b className="num text-bad">{formatShortMoney(rev.receivable)}</b> : <Pill tone="good">Thu đủ</Pill>}</MobileRow>
+                  <div className="flex items-center gap-2 text-[13px] text-muted"><span className="min-w-0 flex-1"><HBar percent={pct(rev.received, rev.contractValue)} tone="good" /></span><span className="num">{pct(rev.received, rev.contractValue)}%</span></div>
+                  <MobileRow meta><span>Đã thu {formatShortMoney(rev.received)} / {formatShortMoney(rev.contractValue)}</span></MobileRow>
+                </MobileCard>
+              ))}
+              {!more && progress.length > 8 && !q ? <button type="button" className="h-12 w-full text-[14px] font-medium text-accent" onClick={() => setMore(true)}>Xem đủ {progress.length} công trình</button> : null}
+            </MobileList>
+          </>
         )}
-        <div className="text-xs font-semibold text-muted">Phiếu thu gần đây</div>
-        <div className="grid gap-2">
+        <MobileList title="Phiếu thu gần đây" count={`${ledger.length} phiếu`}>
+          {ledger.length === 0 ? <div className="px-3.5 py-4 text-center text-[14px] text-muted">Chưa có phiếu thu.</div> : null}
           {ledger.slice(0, 20).map((r) => (
             <MobileCard key={r.id} onClick={() => open(r)}>
-              <MobileRow><b className="num">{formatMoney(r.amount)}</b><span className="flex items-center gap-1"><AttachmentsButton target={{ bucket: 'documents', table: 'receipts', id: r.id }} paths={r.attachment_paths} canEdit={!r.is_auto && canEditRow(access, 'receipts', r.created_by)} label="Ảnh / tệp phiếu thu" />{kindPill(r)}</span></MobileRow>
-              <MobileRow meta><span className="truncate">{formatDate(r.date)} · {data.projectName(r.project_id)}{r.note ? ` · ${r.note}` : ''}</span></MobileRow>
+              <MobileRow><b className="min-w-0 truncate">{data.projectName(r.project_id)}</b><b className="num">{formatMoney(r.amount)}</b></MobileRow>
+              <MobileRow meta><span className="min-w-0 truncate">{formatDate(r.date)}{r.note ? ` · ${r.note}` : ''}</span><span className="flex shrink-0 items-center gap-1"><AttachmentsButton target={{ bucket: 'documents', table: 'receipts', id: r.id }} paths={r.attachment_paths} canEdit={!r.is_auto && canEditRow(access, 'receipts', r.created_by)} label="Ảnh / tệp phiếu thu" />{kindPill(r)}</span></MobileRow>
             </MobileCard>
           ))}
-        </div>
+        </MobileList>
         <Sheet open={formOpen} onOpenChange={(o) => { if (!o) reset(); }} title={draft.id ? 'Sửa phiếu thu' : 'Phiếu thu mới'}><div className="-m-4">{form}</div></Sheet>
       </>
     );

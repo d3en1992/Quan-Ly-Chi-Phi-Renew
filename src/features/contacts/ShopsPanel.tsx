@@ -6,7 +6,8 @@ import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { FilterBar, FilterSelect, SearchBox } from '@/components/ui/data';
+import { PhoneFilters, FilterBar, FilterSelect, SearchBox } from '@/components/ui/data';
+import { PhoneAction } from '@/components/ui/phone';
 import { ZoomableImage } from '@/components/ui/image-zoom';
 import { Card, EmptyState, ErrorState, LoadingState, Pill } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
@@ -56,16 +57,28 @@ export function ShopsPanel() {
 
   return (
     <>
-      <FilterBar>
+      {mode === 'phone' ? (
+        <>
+          <PhoneFilters active={area ? 1 : 0} onClear={() => setArea('')} search={<SearchBox value={search} onChange={setSearch} placeholder="Tìm tên, mặt hàng, khu vực" />}>
+            {areas.length ? <FilterSelect label="Khu vực" value={area} onChange={setArea} options={areas.map((a) => ({ value: a, label: a }))} /> : null}
+          </PhoneFilters>
+          {canEdit ? (
+            <PhoneAction>
+              <Button onClick={() => setScanOpen(true)} aria-label="Chụp bảng hiệu cửa hàng"><Icon name="add_a_photo" />Chụp</Button>
+              <Button variant="primary" onClick={() => setEditing({ id: null })} aria-label="Thêm cửa hàng"><Icon name="add_business" />Thêm cửa hàng</Button>
+            </PhoneAction>
+          ) : null}
+        </>
+      ) : <FilterBar>
         <SearchBox value={search} onChange={setSearch} placeholder="Tìm tên, mặt hàng (tôn lá, chống thấm…), khu vực…" className="basis-full sm:basis-auto sm:max-w-[420px]" />
-        {areas.length ? <FilterSelect label="Khu vực" value={area} onChange={setArea} options={areas.map((a) => ({ value: a, label: a }))} selectClassName={mode === 'phone' ? 'max-w-[120px]' : undefined} /> : null}
+        {areas.length ? <FilterSelect label="Khu vực" value={area} onChange={setArea} options={areas.map((a) => ({ value: a, label: a }))} /> : null}
         {canEdit ? (
           <>
-            <Button onClick={() => setScanOpen(true)} aria-label="Chụp bảng hiệu cửa hàng"><Icon name="add_a_photo" />{mode === 'phone' ? 'Chụp' : 'Chụp bảng hiệu'}</Button>
-            <Button variant="primary" onClick={() => setEditing({ id: null })} aria-label="Thêm cửa hàng"><Icon name="add_business" />{mode === 'phone' ? null : 'Thêm cửa hàng'}</Button>
+            <Button onClick={() => setScanOpen(true)} aria-label="Chụp bảng hiệu cửa hàng"><Icon name="add_a_photo" />Chụp bảng hiệu</Button>
+            <Button variant="primary" onClick={() => setEditing({ id: null })} aria-label="Thêm cửa hàng"><Icon name="add_business" />Thêm cửa hàng</Button>
           </>
         ) : null}
-      </FilterBar>
+      </FilterBar>}
       {list.length === 0 ? (
         <Card><EmptyState icon="storefront" title={q.data.length === 0 ? 'Chưa có cửa hàng nào' : 'Không có cửa hàng khớp'}>
           {q.data.length === 0 && canEdit ? 'Bấm "Chụp bảng hiệu": AI đọc tên, địa chỉ, SĐT, mặt hàng — anh kiểm tra rồi lưu.' : null}
@@ -111,7 +124,7 @@ function ShopCard({ shop, supplier, onOpen }: { shop: Shop; supplier: string; on
       <button type="button" onClick={onOpen} className="grid w-full grid-cols-[96px_minmax(0,1fr)] gap-3 p-2.5 text-left hover:bg-surface-2/60" data-testid="shop-card">
         <ShopThumb path={shop.photo_path} className="h-24 w-24 rounded-lg" />
         <div className="grid min-w-0 content-start gap-1 text-[13px]">
-          <b className="truncate text-[14px]">{shop.name}</b>
+          <b className="truncate text-[14px] max-sm:text-[16px] max-sm:font-semibold">{shop.name}</b>
           {shop.area || shop.address ? <span className="line-clamp-1 text-muted"><Icon name="location_on" className="mr-0.5 align-[-3px] text-[15px]" />{shop.area || shop.address}</span> : null}
           {lines.length ? <span className="line-clamp-2 text-[12.5px] text-fg/80">{lines.join(' · ')}</span> : null}
           <div className="flex flex-wrap gap-1">

@@ -13,6 +13,7 @@ import { askSearchAssist, useGlobalSearch, type SearchArgs, type SearchHit } fro
 import { groupTarget, KIND_META, KIND_ORDER, targetOf, yearOf, type Target } from '@/features/search/targets';
 import { useSpeech } from '@/features/search/useSpeech';
 import { formatDate, formatMoney } from '@/lib/format';
+import { pageLabel } from '@/components/ui/misc';
 import { cn } from '@/lib/utils';
 import { useAccess } from './auth';
 import { allEntries, canSeeEntry, canSeeModule, pathOfSub, type NavEntry } from './nav';
@@ -224,10 +225,10 @@ export function CommandPalette({ open, onOpenChange, listen = false }: { open: b
               value={q}
               onChange={(e) => { setQ(e.target.value); setActive(0); setAiErr(null); }}
               onKeyDown={onKeyDown}
-              placeholder={speech.listening ? 'Đang nghe… nói điều anh cần tìm' : 'Tìm công trình, hóa đơn, công nhân…'}
+              placeholder={speech.listening ? 'Đang nghe… nói điều anh cần tìm' : phone ? 'Tìm công trình, hóa đơn…' : 'Tìm công trình, hóa đơn, công nhân…'}
               aria-label="Tìm kiếm"
               enterKeyHint="search"
-              className="h-12 min-w-0 flex-1 bg-transparent text-[15px] outline-none sm:text-sm"
+              className="h-12 min-w-0 flex-1 bg-transparent text-[16px] outline-none sm:text-sm"
             />
             {loading ? <Icon name="progress_activity" className="animate-spin text-[18px] text-faint" /> : null}
             {q ? (
@@ -303,7 +304,7 @@ export function CommandPalette({ open, onOpenChange, listen = false }: { open: b
 
             {pages.length ? (
               <Section icon="tab" title={q.trim() ? 'Đi tới trang' : 'Lối tắt'}>
-                {pages.map((p) => option(`page:${p.path}`, <><Icon name={p.icon} className="text-[19px] text-muted" /><span className="truncate">{p.label}</span></>))}
+                {pages.map((p) => option(`page:${p.path}`, <><Icon name={p.icon} className="text-[19px] text-muted" /><span className="truncate">{phone ? p.label.split(' · ').map(pageLabel).join(' · ') : p.label}</span></>))}
               </Section>
             ) : null}
           </div>

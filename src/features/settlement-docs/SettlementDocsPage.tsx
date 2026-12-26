@@ -6,11 +6,12 @@ import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { useYears } from '@/app/year';
 import { Button, Icon } from '@/components/ui/button';
-import { MobileCard, MobileRow, SearchBox, Segmented, signedMoney } from '@/components/ui/data';
+import { FilterSelect, MobileCard, MobileRow, PhoneFilters, SearchBox, Segmented, signedMoney } from '@/components/ui/data';
 import { Field, MoneyInput, Select } from '@/components/ui/input';
 import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
+import { MobileList } from '@/components/ui/phone';
 import { buildRepairLines, docAdvance, docTotals, DOC_DEFAULTS, docItem, inYearLoose, ledgerCheck, mainContractTotal, toYearFilter, type DocKind, type DocNames, type LedgerCheck } from '@/lib/calc';
 import { formatDate, formatMoney } from '@/lib/format';
 import { hasLevel, moneyView } from '@/lib/permissions';
@@ -109,24 +110,28 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
   const ledgerPill = (c: LedgerCheck) => (c.status === 'match' ? <Pill tone="good">Khớp sổ</Pill> : c.status === 'none' ? <Pill>Chưa ghi sổ</Pill>
     : <span title={`Sổ quyết toán đang ghi ${formatMoney(c.ledger)}`}><Pill tone="warn">Lệch {signedMoney(c.diff)}</Pill></span>);
   const total = draftTotal(built, advance);
+  const [ledger, setLedger] = useState('');
+  const phoneRows = rows.filter((r) => !ledger || r.check.status === ledger);
   return (
     <>
       <PageHeader title="Bảng Quyết Toán" sub="Tờ quyết toán gửi khách, lập từ chi phí trong app"
         actions={canAdd ? <Button variant="primary" data-testid="doc-new" onClick={() => { setProjectId(''); setAdding(true); }}><Icon name="add" />Lập quyết toán</Button> : undefined} />
       {phone ? (
         <>
+          <PhoneFilters active={ledger ? 1 : 0} onClear={() => setLedger('')} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm công trình" />}>
+            <FilterSelect label="Đối chiếu sổ" value={ledger} onChange={setLedger} options={[{ value: 'match', label: 'Khớp sổ' }, { value: 'diff', label: 'Lệch' }, { value: 'none', label: 'Chưa ghi sổ' }]} />
+          </PhoneFilters>
           <PhoneViewOnlyNote what="bảng quyết toán" />
-          <SearchBox value={q} onChange={setQ} />
-          {rows.length === 0 ? <Card><EmptyState icon="request_quote" title="Chưa có bảng quyết toán trong kỳ này" /></Card> : (
-            <div className="grid gap-2">
-              {rows.map(({ d, t, check }) => (
+          {phoneRows.length === 0 ? <Card><EmptyState icon="request_quote" title="Chưa có bảng quyết toán trong kỳ này" /></Card> : (
+            <MobileList>
+              {phoneRows.map(({ d, t, check }) => (
                 <MobileCard key={d.id} onClick={() => open(d.id)}>
-                  <MobileRow><b className="truncate">{name(d)}</b>{pill(d)}</MobileRow>
-                  <MobileRow meta><span>{formatDate(d.date)} · {d.doc_no}</span><b className="num text-fg">{formatMoney(t.total)}</b></MobileRow>
-                  <MobileRow meta><span className="flex items-center gap-1.5">{KIND_NAME[d.kind]} {ledgerPill(check)}</span>{advanceKnown(d, seeReceived) ? <span className="num">còn lại {formatMoney(t.remaining)}</span> : null}</MobileRow>
+                  <MobileRow><b className="truncate">{name(d)}</b><b className="num">{formatMoney(t.total)}</b></MobileRow>
+                  <MobileRow meta><span>{formatDate(d.date)} · {d.doc_no}</span>{pill(d)}</MobileRow>
+                  <MobileRow meta><span className="flex min-w-0 items-center gap-1.5">{ledgerPill(check)}{advanceKnown(d, seeReceived) ? null : <span className="truncate">{KIND_NAME[d.kind]}</span>}</span>{advanceKnown(d, seeReceived) ? <span className="num">còn lại {formatMoney(t.remaining)}</span> : null}</MobileRow>
                 </MobileCard>
               ))}
-            </div>
+            </MobileList>
           )}
         </>
       ) : (

@@ -5,7 +5,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
-import { FilterBar, FilterSelect, HBar, SearchBox } from '@/components/ui/data';
+import { FilterBar, FilterSelect, HBar, PhoneFilters, SearchBox } from '@/components/ui/data';
+import { MobileList, PhoneAction } from '@/components/ui/phone';
 import { Card, EmptyState, ErrorState, LoadingState, PageHeader, Pill } from '@/components/ui/misc';
 import { projectIdsInYear, percentOf } from '@/lib/calc';
 import { formatDate, formatShortMoney } from '@/lib/format';
@@ -65,21 +66,21 @@ function PhoneProjectCard({ p, see, onOpen, customer, nums }: CardProps) {
   const cells = cardCells(nums, see);
   return (
     <button type="button" data-testid="project-card" data-project-id={p.id} onClick={onOpen}
-      className="grid min-w-0 gap-1.5 rounded-[var(--r)] border border-line bg-surface px-3 py-2.5 text-left active:bg-surface-2">
+      className="grid w-full min-w-0 gap-2 px-3.5 py-3 text-left active:bg-surface-2">
       <div className="flex min-w-0 items-start gap-2">
-        <b className="min-w-0 flex-1 truncate text-[14px]" data-testid="project-name">{p.name}</b>
+        <b className="line-clamp-2 min-w-0 flex-1 text-[16px] leading-snug font-semibold" data-testid="project-name">{p.name}</b>
         {p.status !== 'active' ? <Pill tone={STATUS_TONE[p.status] ?? 'neutral'}>{STATUS_LABEL[p.status] ?? p.status}</Pill> : null}
       </div>
-      <div className="flex min-w-0 items-center gap-2 text-[11.5px] text-muted">
+      <div className="flex min-w-0 items-center gap-2 text-[13px] text-muted">
         <span className="min-w-0 truncate">{customer || p.owner_name || 'Chưa gắn khách'} · {formatDate(p.start_date)}</span>
         {see.receivable ? <><span className="min-w-[40px] flex-1"><HBar percent={pct ?? 0} tone="good" /></span><span className="num shrink-0">thu {pct ?? 0}%</span></> : null}
       </div>
       <dl className={cn('m-0 grid gap-2', cells.length === 4 ? 'grid-cols-4' : 'grid-cols-2')}>
         {cells.map((c) => (
           <div key={c.label} className="min-w-0" data-card-cell>
-            <dt className="truncate text-[10.5px] text-muted">{c.short}</dt>
-            <dd data-testid={c.testId} className={cn('num m-0 truncate text-[13px] font-bold', c.cls)}>{c.value}</dd>
-            {c.note ? <dd className="m-0 truncate text-[10px] text-faint">{c.note}</dd> : null}
+            <dt className="truncate text-[12.5px] text-muted">{c.short}</dt>
+            <dd data-testid={c.testId} className={cn('num m-0 truncate text-[15px] font-semibold', c.cls)}>{c.value}</dd>
+            {c.note ? <dd className="m-0 text-[12px] leading-tight whitespace-nowrap text-muted">{c.note}</dd> : null}
           </div>
         ))}
       </dl>
@@ -170,13 +171,13 @@ function ProjectsPage() {
 
   const company = view.company;
   const companyCard = company ? (
-    <div className="grid min-w-0 gap-2 rounded-[var(--r)] border border-line bg-surface p-3.5" data-testid="company-card">
-      <div className="flex items-start justify-between gap-2"><b className="text-[14px]">{company.name}</b><Pill>Chi phí chung</Pill></div>
-      <div className="text-[12px] text-muted">Lương văn phòng, bảo hiểm, thuế phí, sửa máy…</div>
+    <div className="grid min-w-0 gap-2 rounded-[var(--r)] border border-line bg-surface p-3.5 max-sm:rounded-xl" data-testid="company-card">
+      <div className="flex items-start justify-between gap-2"><b className="text-[14px] max-sm:text-[16px]">{company.name}</b><Pill>Chi phí chung</Pill></div>
+      <div className="text-[12px] text-muted max-sm:text-[13px]">Lương văn phòng, bảo hiểm, thuế phí, sửa máy…</div>
       <dl className="m-0 grid grid-cols-3 gap-2">
-        <div><dt className="text-[11.5px] text-muted">Tổng chi {yearLabel.replace('Năm ', '')}</dt><dd className="num m-0 font-bold">{formatShortMoney(nums.report.overheadTotal)}</dd></div>
-        <div><dt className="text-[11.5px] text-muted">Đã phân bổ</dt><dd className="num m-0 font-bold">{nums.report.overheadTotal > 0 ? '100%' : '—'}</dd></div>
-        <div><dt className="text-[11.5px] text-muted">CT gánh</dt><dd className="num m-0 font-bold">{nums.overheadBearers}</dd></div>
+        <div><dt className="text-[11.5px] text-muted max-sm:text-[12.5px]">Tổng chi {yearLabel.replace('Năm ', '')}</dt><dd className="num m-0 font-bold">{formatShortMoney(nums.report.overheadTotal)}</dd></div>
+        <div><dt className="text-[11.5px] text-muted max-sm:text-[12.5px]">Đã phân bổ</dt><dd className="num m-0 font-bold">{nums.report.overheadTotal > 0 ? '100%' : '—'}</dd></div>
+        <div><dt className="text-[11.5px] text-muted max-sm:text-[12.5px]">CT gánh</dt><dd className="num m-0 font-bold">{nums.overheadBearers}</dd></div>
       </dl>
     </div>
   ) : null;
@@ -189,11 +190,10 @@ function ProjectsPage() {
   );
 
   const phoneFilters = (
-    <div className="grid gap-2">
-      <SearchBox value={search} onChange={setSearch} placeholder="Tìm công trình, khách…" className="w-full" />
-      <FilterSelect label="Trạng thái" value={status} onChange={setStatus} allLabel="Tất cả" className="w-full" selectClassName="max-w-none flex-1"
+    <PhoneFilters active={status === 'live' ? 0 : 1} onClear={() => setStatus('live')} search={<SearchBox value={search} onChange={setSearch} placeholder="Tìm công trình" />}>
+      <FilterSelect label="Trạng thái" value={status} onChange={setStatus} allLabel="Tất cả"
         options={[{ value: 'live', label: 'Đang chạy + Hoàn thành' }, ...PROJECT_STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))]} />
-    </div>
+    </PhoneFilters>
   );
 
   const body = rows.length === 0 ? (
@@ -203,15 +203,17 @@ function ProjectsPage() {
       </EmptyState>
     </Card>
   ) : (
-    groups.filter(([, list]) => list.length > 0).map(([label, list]) => (
+    groups.filter(([, list]) => list.length > 0).map(([label, list]) => (mode === 'phone' ? (
+      <MobileList key={label} title={label} count={list.length}>{list.map(cardOf)}</MobileList>
+    ) : (
       <section key={label} className="grid gap-2.5">
         <div className="flex items-baseline gap-2"><h3 className="m-0 text-sm font-bold">{label}</h3><span className="text-[12px] text-muted">{list.length} công trình</span></div>
         <div className="grid grid-cols-1 gap-2 sm:gap-3 md:grid-cols-2 xl:grid-cols-3">{list.map(cardOf)}</div>
       </section>
-    ))
+    )))
   );
 
-  const tail = companyCard ? (
+  const tail = companyCard && mode === 'phone' ? <div className="grid">{companyCard}</div> : companyCard ? (
     <section className="grid gap-2.5">
       <div className="flex items-baseline gap-2"><h3 className="m-0 text-sm font-bold">Công ty</h3><span className="text-[12px] text-muted">chi phí chung, phân bổ theo số ngày thi công × hệ số k</span></div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{companyCard}</div>
@@ -232,10 +234,8 @@ function ProjectsPage() {
       {mode === 'phone' ? (
         <>
           {phoneFilters}
-          <div className="flex items-center gap-2">
-            <span className="flex-1 text-[12px] whitespace-nowrap text-muted" data-testid="ct-summary">{rows.length} CT · {active} đang thi công</span>
-            {canAdd ? <Button size="sm" variant="primary" aria-label="Thêm công trình" onClick={() => setAdding(true)}><Icon name="add" />Thêm</Button> : null}
-          </div>
+          <div className="text-[13px] text-muted" data-testid="ct-summary">{rows.length} công trình · {active} đang thi công</div>
+          {canAdd ? <PhoneAction><Button variant="primary" onClick={() => setAdding(true)}><Icon name="add" />Thêm công trình</Button></PhoneAction> : null}
         </>
       ) : null}
       {body}

@@ -2,9 +2,10 @@
 // tìm tên, xuất CSV, phiếu lương Zalo cho người đã tick; lịch sử tuần, bấm để mở lại tuần trong Sổ chấm công.
 import { useMemo, useState } from 'react';
 import { Button, Icon } from '@/components/ui/button';
-import { FilterBar, FilterSelect, MobileCard, MobileRow, Money, Pager, SearchBox, usePaged } from '@/components/ui/data';
+import { FilterBar, FilterSelect, MobileCard, MobileRow, Money, Pager, PhoneFilters, PhoneKpis, SearchBox, usePaged } from '@/components/ui/data';
 import { Card, CardHeader, EmptyState } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
+import { MobileList, PhoneAction } from '@/components/ui/phone';
 import {
   inYear, payslipData, payslipText, sumNetPay, weekEnd, weekHistory, weekLabel, weekRangeLabel, weeklyPayroll,
   type PayrollIndex, type PayrollRow, type YearFilter,
@@ -66,10 +67,24 @@ export function PayrollTab({ data, ix, years, yearLabel, phone, onOpenWeek }: Pr
   };
 
   const grand = rows.reduce((s, r) => s + r.wageWithAllowance, 0);
-  const filters = (
+  const weekSel = <FilterSelect label="Tuần" value={week} onChange={(v) => { setWeek(v); setTicked(new Set()); }} options={weekOpts} allLabel={`Tất cả tuần (${yearLabel})`} />;
+  const projSel = <FilterSelect label="Công trình" value={project} onChange={setProject} options={projOpts} />;
+  const filters = phone ? (
+    <>
+      <PhoneFilters active={[week, project].filter(Boolean).length} onClear={() => { setWeek(''); setProject(''); setTicked(new Set()); }} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm công nhân" />}>{weekSel}{projSel}</PhoneFilters>
+      <PhoneKpis items={[
+        { label: 'Tổng công', value: (Math.round(rows.reduce((s, r) => s + r.dayUnits, 0) * 100) / 100).toLocaleString('vi-VN'), sub: `${rows.length} công nhân` },
+        { label: week ? 'Thực lãnh' : 'Tổng lương', value: formatMoney(week ? sumNetPay(rows) : grand), sub: week ? weekLabel(week) : yearLabel, tone: week ? 'pos' : '' },
+      ]} />
+      {sel.length ? (
+        <PhoneAction note={<>{sel.length} người: <b className="num font-semibold text-fg">{formatMoney(week ? sumNetPay(sel) : sel.reduce((s, r) => s + r.wageWithAllowance, 0))}</b></>}>
+          <Button variant="primary" onClick={slipTicked}><Icon name="chat" />Phiếu lương Zalo</Button>
+        </PhoneAction>
+      ) : null}
+    </>
+  ) : (
     <FilterBar className="sm:flex-nowrap">
-      <FilterSelect label="Tuần" value={week} onChange={(v) => { setWeek(v); setTicked(new Set()); }} options={weekOpts} allLabel={`Tất cả tuần (${yearLabel})`} />
-      <FilterSelect label="Công trình" value={project} onChange={setProject} options={projOpts} />
+      {weekSel}{projSel}
       <SearchBox value={q} onChange={setQ} placeholder="Tìm tên công nhân…" className="sm:min-w-[110px]" />
       <div className="flex-1" />
       <Button className="shrink-0" onClick={slipTicked}><Icon name="chat" />Phiếu lương Zalo</Button>
@@ -77,18 +92,18 @@ export function PayrollTab({ data, ix, years, yearLabel, phone, onOpenWeek }: Pr
   );
 
   const tltBody = rows.length === 0 ? <EmptyState icon="payments" title="Chưa có dữ liệu chấm công">Đổi tuần, công trình hoặc năm trên thanh trên.</EmptyState> : phone ? (
-    <div className="grid gap-2 p-2">
+    <MobileList bare>
       {rows.map((r) => (
         <MobileCard key={r.key} onClick={() => toggle(r.key)}>
           <MobileRow>
-            <span className="flex min-w-0 items-center gap-2"><input type="checkbox" readOnly checked={ticked.has(r.key)} aria-label={`Chọn ${data.workerName(r.workerId)}`} className="size-4 accent-[var(--accent)]" /><b className="truncate">{data.workerName(r.workerId)}</b><RoleTag role={data.workerById.get(r.workerId)?.role ?? r.role} /></span>
+            <span className="flex min-w-0 items-center gap-2"><input type="checkbox" readOnly checked={ticked.has(r.key)} aria-label={`Chọn ${data.workerName(r.workerId)}`} className="size-[22px] shrink-0 accent-[var(--accent)]" /><b className="truncate font-semibold">{data.workerName(r.workerId)}</b><RoleTag role={data.workerById.get(r.workerId)?.role ?? r.role} /></span>
             <b className="num">{formatMoney(week ? r.netPay : r.wageWithAllowance)}</b>
           </MobileRow>
           <MobileRow meta><span>{cDay(r.dayUnits)} công · TB {formatMoney(r.avgDaily)}/ngày</span>{week && r.deduction ? <span>trừ {formatMoney(r.deduction)}</span> : null}</MobileRow>
           <MobileRow meta><span className="truncate">{names(r).join(' · ')}</span></MobileRow>
         </MobileCard>
       ))}
-    </div>
+    </MobileList>
   ) : (
     <div className="tbl tbl-tight">
       <table data-testid="tlt-table">
@@ -124,14 +139,14 @@ export function PayrollTab({ data, ix, years, yearLabel, phone, onOpenWeek }: Pr
   );
 
   const histBody = history.length === 0 ? <EmptyState icon="history" title="Chưa có tuần nào" /> : phone ? (
-    <div className="grid gap-2 p-2">
+    <MobileList bare>
       {hp.slice.map((h) => (
         <MobileCard key={h.weekId} onClick={() => onOpenWeek(h.weekStart, h.projectId)}>
           <MobileRow><b className="num">{weekLabel(h.weekStart)}</b><b className="num">{formatMoney(h.netPay)}</b></MobileRow>
-          <MobileRow meta><span className="truncate">{data.projectName(h.projectId)}</span><span>{h.workers} thợ · {cDay(h.dayUnits)} công</span></MobileRow>
+          <MobileRow meta><span className="truncate">{data.projectName(h.projectId)}</span><span className="shrink-0">{h.workers} thợ · {cDay(h.dayUnits)} công</span></MobileRow>
         </MobileCard>
       ))}
-    </div>
+    </MobileList>
   ) : (
     <div className="tbl tbl-tight">
       <table data-testid="cc-history">
@@ -157,11 +172,11 @@ export function PayrollTab({ data, ix, years, yearLabel, phone, onOpenWeek }: Pr
       {filters}
       <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card>
-          <CardHeader title="Tổng lương tuần" sub="theo công nhân, mọi công trình" actions={<small className="text-muted">Tick để cộng nhanh{sel.length ? <> · <b className="num text-fg">{sel.length} người: {formatMoney(sumNetPay(sel))}</b></> : null}</small>} />
+          <CardHeader title={phone ? 'Theo công nhân' : 'Tổng lương tuần'} sub={phone ? 'tích để cộng nhanh' : 'theo công nhân, mọi công trình'} actions={phone ? undefined : <small className="text-muted">Tick để cộng nhanh{sel.length ? <> · <b className="num text-fg">{sel.length} người: {formatMoney(sumNetPay(sel))}</b></> : null}</small>} />
           {tltBody}
         </Card>
         <Card>
-          <CardHeader title="Lịch sử chấm công" sub="bấm để mở lại tuần" />
+          <CardHeader title={phone ? 'Tuần đã chấm' : 'Lịch sử chấm công'} sub="bấm để mở lại tuần" />
           {histBody}
           {history.length > 15 ? <div className="border-t border-line-soft px-3 py-2"><Pager {...hp} /></div> : null}
         </Card>

@@ -7,10 +7,11 @@ import { useLayoutMode } from '@/app/useLayoutMode';
 import { useYears } from '@/app/year';
 import { Button, Icon } from '@/components/ui/button';
 import { Combo } from '@/components/ui/combo';
-import { FilterBar, FilterSelect, MobileCard, MobileRow, Pager, SearchBox, Segmented, usePaged } from '@/components/ui/data';
+import { FilterBar, FilterSelect, MobileCard, MobileRow, Pager, PhoneFilters, PhoneKpis, SearchBox, Segmented, usePaged } from '@/components/ui/data';
 import { Input, MoneyInput, Select } from '@/components/ui/input';
 import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
+import { MobileList, PhoneAction } from '@/components/ui/phone';
 import { allocatedByPayment, inYearLoose, sumOf, toYearFilter } from '@/lib/calc';
 import { formatDate, formatMoney, formatShortMoney } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
@@ -176,10 +177,11 @@ export function PaymentsPage() {
     <PaymentSheet draft={draft} setDraft={setDraft} data={data} calc={calc} nccOnly={nccOnly} onClose={() => { setDraft(null); setNccOnly(false); }}
       readOnly={!!editing && !canEditRow(access, 'payments', editing.created_by)} />
   ) : null;
+  const kindSel = <FilterSelect label="Loại" value={kind} onChange={setKind} options={[{ value: 'tp', label: KIND_LABEL.advance! }, { value: 'supplier_payment', label: KIND_LABEL.supplier_payment! }]} />;
+  const projectSel = <FilterSelect label="Công trình" value={project} onChange={setProject} options={projOpts} />;
   const filters = (
     <FilterBar>
-      <FilterSelect label="Loại" value={kind} onChange={setKind} options={[{ value: 'tp', label: KIND_LABEL.advance! }, { value: 'supplier_payment', label: KIND_LABEL.supplier_payment! }]} />
-      <FilterSelect label="Công trình" value={project} onChange={setProject} options={projOpts} />
+      {kindSel}{projectSel}
       <SearchBox value={q} onChange={setQ} placeholder="Tìm thầu phụ, NCC…" />
     </FilterBar>
   );
@@ -187,20 +189,23 @@ export function PaymentsPage() {
   if (phone) {
     return (
       <>
-        <PageHeader title="Phiếu chi" sub={summary} />
-        {canAdd ? <Button variant="primary" size="lg" data-testid="pay-add" onClick={() => setDraft(blankPayDraft())}><Icon name="add" />Ghi phiếu chi</Button> : null}
-        {filters}
+        <PhoneFilters active={[kind, project].filter(Boolean).length} onClear={() => { setKind(''); setProject(''); }} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm thầu phụ, NCC" />}>{kindSel}{projectSel}</PhoneFilters>
+        <PhoneKpis items={[
+          ...(kind === 'supplier_payment' ? [] : [{ label: 'Trả thầu phụ', value: formatMoney(subTotal) }]),
+          ...(kind === 'tp' ? [] : [{ label: 'Trả nhà cung cấp', value: formatMoney(nccTotal) }]),
+        ]} />
+        {canAdd ? <PhoneAction><Button variant="primary" data-testid="pay-add" onClick={() => setDraft(blankPayDraft())}><Icon name="add" />Ghi phiếu chi</Button></PhoneAction> : null}
         {rows.length === 0 ? <Card><EmptyState icon="account_balance_wallet" title="Chưa có phiếu chi trong kỳ này" /></Card> : (
-          <div className="grid gap-2">
+          <MobileList title="Phiếu chi đã lưu" count={`${rows.length} phiếu`}>
             {paged.slice.map((p) => (
               <MobileCard key={p.id} onClick={() => open(p)}>
                 <MobileRow><b className="truncate">{data.partyName(p)}</b><span className="flex items-center gap-1"><AttachmentsButton target={{ bucket: 'documents', table: 'payments', id: p.id }} paths={p.attachment_paths} canEdit={canEditRow(access, 'payments', p.created_by)} label="Ảnh / tệp phiếu chi" /><b className="num">{formatMoney(p.amount)}</b></span></MobileRow>
-                <MobileRow meta><span className="truncate">{formatDate(p.date)} · {where(p)}</span><Pill tone={p.kind === 'supplier_payment' ? 'neutral' : 'accent'}>{p.kind === 'supplier_payment' ? 'Nhà cung cấp' : 'Thầu phụ'}</Pill></MobileRow>
+                <MobileRow meta><span className="truncate">{formatDate(p.date)} · {where(p)}</span><Pill tone={p.kind === 'supplier_payment' ? 'neutral' : 'accent'}>{p.kind === 'supplier_payment' ? 'Trả NCC' : 'Trả thầu phụ'}</Pill></MobileRow>
               </MobileCard>
             ))}
-            <Pager {...paged} />
-          </div>
+          </MobileList>
         )}
+        {rows.length > 50 ? <Pager {...paged} /> : null}
         {sheet}
       </>
     );

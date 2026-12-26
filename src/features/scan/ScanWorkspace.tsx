@@ -58,7 +58,7 @@ function AiGuide({ allowed, onPick }: { allowed: Record<ScanRequestKind, boolean
             <p className="m-0 text-[12.5px] leading-snug text-muted">{g.text}</p>
             {g.examples.map((ex) => (
               <button key={ex} type="button" onClick={() => onPick(g.kind, ex)} title="Bấm để điền vào lời nhắn"
-                className="w-fit rounded-md border border-dashed border-line px-2 py-1 text-left text-[12px] text-fg hover:border-accent hover:text-accent">
+                className="w-fit rounded-md border border-dashed border-line px-2 py-1 text-left text-[12px] text-fg max-sm:px-3 max-sm:py-2 max-sm:text-[14px] hover:border-accent hover:text-accent">
                 “{ex}”
               </button>
             ))}
@@ -171,7 +171,7 @@ export function ScanWorkspace({ defaultKind = 'auto', lockKind = false, compact 
 
   return (
     <div className="grid gap-3" data-testid="scan-workspace">
-      <ol className="m-0 flex list-none flex-wrap gap-1.5 p-0 text-[12.5px]" aria-label="Các bước">
+      <ol className={cn('m-0 flex list-none flex-wrap gap-1.5 p-0 text-[12.5px]', step === 0 && 'max-sm:hidden')} aria-label="Các bước">
         {STEPS.map((s, i) => (
           <li key={s} className={cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-1', i < step ? 'border-good/40 bg-good-soft text-good' : i === step ? 'border-accent bg-accent-soft font-semibold text-accent' : 'border-line text-muted')}>
             {i < step ? <Icon name="check" className="text-[15px]" /> : null}{s}

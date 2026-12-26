@@ -83,11 +83,11 @@ for (const size of [{ name: '1440', width: 1440, height: 900 }, { name: '800', w
     const sub = (name: string) => page.getByRole('tab', { name, exact: true });
 
     await page.goto('/chi-tra');
-    await expect(page.getByTestId('pay-summary')).toBeVisible();
+    await expect(phone ? page.locator('main').getByText('Trả nhà cung cấp', { exact: true }) : page.getByTestId('pay-summary')).toBeVisible();
     await shot('chi-tra');
 
     await page.goto('/cong-no');
-    await expect(page.getByText('Tổng giá trị hợp đồng')).toBeVisible();
+    await expect(page.getByText(phone ? 'Giá trị hợp đồng' : 'Tổng giá trị hợp đồng', { exact: true })).toBeVisible();
     await shot('cong-no-thau-phu');
     await sub('NHÀ CUNG CẤP').click();
     await expect(page.getByText('Còn nợ NCC')).toBeVisible();
@@ -95,14 +95,14 @@ for (const size of [{ name: '1440', width: 1440, height: 900 }, { name: '800', w
 
     await page.goto('/doanh-thu');
     await page.getByRole('tab', { name: 'HỢP ĐỒNG CHÍNH' }).click();
-    await expect(page.getByText('Danh sách hợp đồng')).toBeVisible();
+    await expect(page.getByText(phone ? 'Hợp đồng chính' : 'Danh sách hợp đồng', { exact: true })).toBeVisible();
     await shot('doanh-thu-hop-dong');
     await page.getByRole('tab', { name: 'THU TIỀN' }).click();
     await expect(page.getByText(phone ? 'Phiếu thu gần đây' : 'Sổ thu tiền')).toBeVisible();
     await shot('doanh-thu-thu-tien');
 
     await page.goto('/quyet-toan/so');
-    await expect(page.getByText(phone ? /\d+ lần quyết toán/ : 'Lịch sử quyết toán')).toBeVisible();
+    await expect(page.getByText('Lịch sử quyết toán')).toBeVisible();
     await shot('quyet-toan');
     expect(errors).toEqual([]);
   });

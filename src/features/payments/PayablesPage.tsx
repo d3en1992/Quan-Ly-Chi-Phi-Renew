@@ -9,11 +9,12 @@ import { useYears } from '@/app/year';
 import { Button, Icon } from '@/components/ui/button';
 import { Combo } from '@/components/ui/combo';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { FilterBar, FilterSelect, HBar, KpiStrip, MiniList, MobileCard, MobileRow, SearchBox } from '@/components/ui/data';
+import { FilterBar, FilterSelect, HBar, KpiStrip, MiniList, MobileCard, MobileRow, PhoneFilters, SearchBox } from '@/components/ui/data';
 import { Field, Input, MoneyInput, Select } from '@/components/ui/input';
 import { Card, EmptyState, ErrorState, LoadingState, Note, Pill } from '@/components/ui/misc';
-import { Sheet } from '@/components/ui/sheet';
+import { FormActions, Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
+import { MobileList, PhoneAction } from '@/components/ui/phone';
 import {
   allocatedByPayment, contractItemsTotal, inYearLoose, percentOf, subcontractTotal, sumOf, supplierProjectPayables, supplierStatement, toYearFilter,
   type ContractItem, type YearFilter,
@@ -83,10 +84,10 @@ function ContractForm({ ctx, draft, setDraft, onDone }: { ctx: Ctx; draft: Contr
           {draft.items.length ? <Button size="sm" className="mt-1.5" onClick={() => set('value', contractItemsTotal(draft.items))}>Lấy tổng hạng mục làm Giá trị hợp đồng</Button> : null}
         </div>
       </div>
-      <div className="flex justify-end gap-2 border-t border-line-soft px-4 py-3">
+      <FormActions>
         {draft.id ? <Button onClick={onDone}>Hủy sửa</Button> : null}
         <Button variant="primary" data-testid="hdtp-save" disabled={save.isPending} onClick={submit}><Icon name={draft.id ? 'save' : 'add'} />{save.isPending ? 'Đang lưu…' : draft.id ? 'Lưu hợp đồng' : 'Thêm hợp đồng'}</Button>
-      </div>
+      </FormActions>
     </>
   );
 }
@@ -183,40 +184,47 @@ function ContractsTab({ ctx, onPay }: { ctx: Ctx; onPay: (h: Subcontract) => voi
   };
   // Thêm mới: lỡ đóng bảng trượt thì chữ đang gõ vẫn còn, bấm Thêm mở lại đúng chỗ. Lưu xong mới xóa trắng.
   const add = () => { if (draft.id) setDraft(blankContract()); setFormOpen(true); };
-  const addBtn = canAdd ? <Button variant="primary" size={phone ? 'lg' : undefined} data-testid="hdtp-add" onClick={add}><Icon name="add" />Thêm hợp đồng thầu phụ</Button> : null;
+  const addBtn = canAdd ? <Button variant="primary" data-testid="hdtp-add" onClick={add}><Icon name="add" />{phone ? 'Thêm hợp đồng' : 'Thêm hợp đồng thầu phụ'}</Button> : null;
+  const projectSel = <FilterSelect label="Công trình" value={project} onChange={setProject} options={projectFilterOptions(data, years, project)} />;
+  const statusSel = <FilterSelect label="Trạng thái" value={status} onChange={setStatus} options={[{ value: 'debt', label: 'Còn nợ' }, { value: 'done', label: 'Đã trả đủ' }]} />;
   const payBtn = (h: Subcontract, debt: number) => (ctx.canPay && debt > 0 ? <Button size="sm" data-testid="hdtp-row-pay" onClick={(e) => { e.stopPropagation(); onPay(h); }}>Trả tiền</Button> : null);
   const done = () => { setDraft(blankContract()); setFormOpen(false); };
   const debtCell = (debt: number) => (debt > 0 ? <b className="num text-bad">{formatMoney(debt)}</b> : debt < 0 ? <Pill tone="warn">Trả dư {formatMoney(-debt)}</Pill> : <Pill tone="good">Đã trả đủ</Pill>);
 
   return (
     <>
-      {phone ? addBtn : null}
-      <FilterBar>
-        <FilterSelect label="Công trình" value={project} onChange={setProject} options={projectFilterOptions(data, years, project)} />
-        <FilterSelect label="Trạng thái" value={status} onChange={setStatus} options={[{ value: 'debt', label: 'Còn nợ' }, { value: 'done', label: 'Đã trả đủ' }]} />
-        <SearchBox value={q} onChange={setQ} placeholder="Tìm thầu phụ…" />
-        {phone ? null : <><div className="flex-1" />{addBtn}</>}
-      </FilterBar>
+      {phone ? (
+        <>
+          <PhoneFilters active={(project ? 1 : 0) + (status === 'debt' ? 0 : 1)} onClear={() => { setProject(''); setStatus('debt'); }} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm thầu phụ" />}>{projectSel}{statusSel}</PhoneFilters>
+          {addBtn ? <PhoneAction>{addBtn}</PhoneAction> : null}
+        </>
+      ) : (
+        <FilterBar>
+          {projectSel}{statusSel}
+          <SearchBox value={q} onChange={setQ} placeholder="Tìm thầu phụ…" />
+          <div className="flex-1" />{addBtn}
+        </FilterBar>
+      )}
       <KpiStrip items={[
-        { label: 'Tổng giá trị hợp đồng', value: formatMoney(T.total), sub: `${rows.length} hợp đồng` },
+        { label: phone ? 'Giá trị hợp đồng' : 'Tổng giá trị hợp đồng', value: formatMoney(T.total), sub: `${rows.length} hợp đồng` },
         { label: 'Đã trả', value: formatMoney(T.paid), sub: `${Math.round(pct(T.paid, T.total))}%` },
         { label: 'Còn phải trả', value: <span data-testid="hdtp-debt-total">{formatMoney(T.debt)}</span>, tone: T.debt > 0 ? 'neg' : '' },
       ]} />
       <Card>
         {rows.length === 0 ? <EmptyState icon="handshake" title="Không có hợp đồng thầu phụ nào khớp bộ lọc" /> : phone ? (
-          <div className="grid gap-2 p-2">
+          <MobileList bare>
             {rows.map(({ h, c }) => (
               <Fragment key={h.id}>
                 <MobileCard onClick={() => setOpen(open === h.id ? null : h.id)}>
                   <MobileRow><b className="truncate">{data.subcontractorName(h.subcontractor_id)}</b>{debtCell(c.debt)}</MobileRow>
                   <MobileRow meta><span className="truncate">{data.projectName(h.project_id)} · {h.description}</span></MobileRow>
-                  <HBar percent={pct(c.paid, c.total)} tone={c.debt <= 0 ? 'good' : 'accent'} />
-                  <MobileRow meta><span>Đã trả {formatMoney(c.paid)} / {formatMoney(c.total)}</span>{payBtn(h, c.debt) ?? <span>{open === h.id ? 'Thu gọn' : 'Xem lịch sử'}</span>}</MobileRow>
+                  <div className="flex items-center gap-2 text-[13px] text-muted"><span className="min-w-0 flex-1"><HBar percent={pct(c.paid, c.total)} tone={c.debt <= 0 ? 'good' : 'accent'} /></span><span className="num">{Math.round(pct(c.paid, c.total))}%</span></div>
+                  <MobileRow meta><span>Đã trả {formatMoney(c.paid)} / {formatMoney(c.total)}</span>{payBtn(h, c.debt) ?? <Icon name={open === h.id ? 'expand_less' : 'expand_more'} className="text-faint" />}</MobileRow>
                 </MobileCard>
                 {open === h.id ? <ContractDetail ctx={ctx} h={h} debt={c.debt} onEdit={() => edit(h)} /> : null}
               </Fragment>
             ))}
-          </div>
+          </MobileList>
         ) : (
           <div className="tbl tbl-tight">
             <table data-testid="hdtp-table">
@@ -284,7 +292,7 @@ function StatementSheet({ ctx, supplierId, onClose, onPay }: { ctx: Ctx; supplie
           key: l.id, title: data.projectName(l.project_id),
           sub: <>{formatDate(l.date)}{byId.get(l.id)?.description ? ` · ${byId.get(l.id)?.description}` : ''}</>,
           value: l.remaining > 0 ? <span className="text-bad">{formatMoney(l.remaining)}</span> : <Pill tone="good">Đã trả</Pill>,
-          valueSub: l.paid ? `${formatMoney(l.paid)} / ${formatMoney(l.amount)}` : formatMoney(l.amount),
+          valueSub: l.paid && l.remaining > 0 ? `${formatMoney(l.paid)} / ${formatMoney(l.amount)}` : formatMoney(l.amount),
         }))} />
       ) : (
         <div className="tbl">
@@ -355,14 +363,22 @@ function SuppliersTab({ ctx, onPay }: { ctx: Ctx; onPay: (supplierName: string) 
     .sort((a, b) => b.debt - a.debt || a.name.localeCompare(b.name, 'vi')), [calc, data, project, status, q]);
   const T = { buy: sumOf(rows, (r) => r.creditInvoices), paid: sumOf(rows, (r) => r.paid), debt: sumOf(rows, (r) => r.debt), count: sumOf(rows, (r) => r.count) };
   const where = (ids: string[]) => (ids.length === 0 ? '—' : ids.length === 1 ? data.projectName(ids[0]) : `${ids.length} công trình`);
+  const projectSel = <FilterSelect label="Công trình" value={project} onChange={setProject} options={projectFilterOptions(data, years, project)} />;
+  const statusSel = <FilterSelect label="Trạng thái" value={status} onChange={setStatus} options={[{ value: 'debt', label: 'Còn nợ' }, { value: 'done', label: 'Hết nợ' }]} />;
   const debtCell = (debt: number) => (debt > 0 ? <b className="num text-bad">{formatMoney(debt)}</b> : debt < 0 ? <Pill tone="warn">Trả trước {formatMoney(-debt)}</Pill> : <Pill tone="good">Hết nợ</Pill>);
   return (
     <>
-      <FilterBar>
-        <FilterSelect label="Công trình" value={project} onChange={setProject} options={projectFilterOptions(data, years, project)} />
-        <FilterSelect label="Trạng thái" value={status} onChange={setStatus} options={[{ value: 'debt', label: 'Còn nợ' }, { value: 'done', label: 'Hết nợ' }]} />
-        <SearchBox value={q} onChange={setQ} placeholder="Tìm nhà cung cấp…" />
-      </FilterBar>
+      {phone ? (
+        <>
+          <PhoneFilters active={(project ? 1 : 0) + (status === 'debt' ? 0 : 1)} onClear={() => { setProject(''); setStatus('debt'); }} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm nhà cung cấp" />}>{projectSel}{statusSel}</PhoneFilters>
+          {ctx.canPay ? <PhoneAction><Button variant="primary" onClick={() => onPay('')}><Icon name="payments" />Trả nhà cung cấp</Button></PhoneAction> : null}
+        </>
+      ) : (
+        <FilterBar>
+          {projectSel}{statusSel}
+          <SearchBox value={q} onChange={setQ} placeholder="Tìm nhà cung cấp…" />
+        </FilterBar>
+      )}
       <KpiStrip items={[
         { label: 'Hóa đơn mua nợ', value: formatMoney(T.buy), sub: `${T.count} hóa đơn chưa tích “Đã TT”` },
         { label: 'Đã trả NCC', value: formatMoney(T.paid) },
@@ -370,16 +386,16 @@ function SuppliersTab({ ctx, onPay }: { ctx: Ctx; onPay: (supplierName: string) 
       ]} />
       <Card>
         {rows.length === 0 ? <EmptyState icon="storefront" title="Không có nhà cung cấp nào khớp bộ lọc" /> : phone ? (
-          <div className="grid gap-2 p-2">
+          <MobileList bare>
             {rows.map((r) => (
               <MobileCard key={r.supplierId} onClick={() => setStatement(r.supplierId)}>
                 <MobileRow><b className="truncate">{r.name}</b>{debtCell(r.debt)}</MobileRow>
                 <MobileRow meta><span className="truncate">{where(r.projectIds)} · {r.count} hóa đơn</span></MobileRow>
-                <HBar percent={pct(r.paid, r.creditInvoices)} tone={r.debt <= 0 ? 'good' : 'accent'} />
-                <MobileRow meta><span>Đã trả {formatMoney(r.paid)} / {formatMoney(r.creditInvoices)}</span><span>Đối chiếu</span></MobileRow>
+                <div className="flex items-center gap-2 text-[13px] text-muted"><span className="min-w-0 flex-1"><HBar percent={pct(r.paid, r.creditInvoices)} tone={r.debt <= 0 ? 'good' : 'accent'} /></span><span className="num">{Math.round(pct(r.paid, r.creditInvoices))}%</span></div>
+                <MobileRow meta><span>Đã trả {formatMoney(r.paid)} / {formatMoney(r.creditInvoices)}</span>{ctx.canPay && r.debt > 0 ? <Button size="sm" onClick={(e) => { e.stopPropagation(); onPay(r.name); }}>Trả tiền</Button> : <Icon name="chevron_right" className="text-faint" />}</MobileRow>
               </MobileCard>
             ))}
-          </div>
+          </MobileList>
         ) : (
           <div className="tbl">
             <table data-testid="ncc-table">

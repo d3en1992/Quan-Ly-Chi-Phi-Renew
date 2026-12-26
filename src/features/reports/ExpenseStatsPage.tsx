@@ -6,7 +6,8 @@ import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
 import { HasPhotoMark, ReceiptPhoto } from '@/features/scan/ReceiptPhoto';
-import { FilterSelect, MiniList, MobileCard, MobileRow, Money, Pager, PhoneFilters, SearchBox, usePaged, type Option } from '@/components/ui/data';
+import { PhoneKpis, FilterSelect, MiniList, MobileCard, MobileRow, Money, Pager, PhoneFilters, SearchBox, usePaged, type Option } from '@/components/ui/data';
+import { MobileList } from '@/components/ui/phone';
 import { FilterCombo } from '@/components/ui/combo';
 import { matchFilterText } from '@/features/expenses/logic';
 import { Card, EmptyState, ErrorState, LoadingState, PageHeader, Pill } from '@/components/ui/misc';
@@ -192,13 +193,12 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
   const phoneCount = [project, type, supplier, month, paid, buyer].filter(Boolean).length;
   const phoneFilters = (
     <div data-testid="stats-filters">
-      <PhoneFilters active={phoneCount} search={<SearchBox value={search} onChange={setSearch} placeholder="Tìm nội dung…" className="min-w-0" />}>
-        <FilterCombo label="Công trình" value={project} onChange={setProject} items={options.projects} className="col-span-2" />
-        <FilterCombo label="Loại" value={type} onChange={setType} items={options.types} />
+      <PhoneFilters active={phoneCount} search={<SearchBox value={search} onChange={setSearch} placeholder="Tìm nội dung, NCC" />}
+        onClear={() => { setProject(''); setType(''); setSupplier(''); setMonth(''); setPaid(''); setBuyer(''); }}>
+        <FilterCombo label="Công trình" value={project} onChange={setProject} items={options.projects} />
+        <FilterCombo label="Loại chi phí" value={type} onChange={setType} items={options.types} />
         <FilterCombo label="NCC" value={supplier} onChange={setSupplier} items={options.suppliers} />
-        {monthSel}{paidSel}
-        <div className="col-span-2 grid">{buyerSel}</div>
-        {phoneCount ? <Button variant="ghost" className="col-span-2 h-9" onClick={() => { setProject(''); setType(''); setSupplier(''); setMonth(''); setPaid(''); setBuyer(''); }}><Icon name="close" />Bỏ lọc</Button> : null}
+        {monthSel}{paidSel}{buyerSel}
       </PhoneFilters>
     </div>
   );
@@ -216,19 +216,20 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
   if (mode === 'phone') {
     return (
       <>
-        <div className="flex shrink-0 items-baseline justify-between gap-3 rounded-[var(--r)] border border-line bg-surface px-3 py-2" data-testid="stats-total">
-          <span className="text-[12.5px] text-muted">Tổng tiền{month ? ` · tháng ${Number(month)}` : ''}</span>
-          <b className="num text-[18px] font-bold">{formatMoney(summary.total)} <span className="text-[12px] font-normal text-muted">đ</span></b>
-        </div>
         {phoneFilters}
+        <div data-testid="stats-total"><PhoneKpis items={[{ label: `Tổng tiền${month ? ` tháng ${Number(month)}` : ''}`, value: formatMoney(summary.total) }, { label: 'Số khoản chi', value: rows.length.toLocaleString('vi-VN') }]} /></div>
         {empty}
-        {paged.slice.map((r) => (
-          <MobileCard key={r.id} onClick={() => setOpen(r)}>
-            <MobileRow><b className="min-w-0 truncate">{r.type}</b><b className="num">{formatMoney(r.amount)}</b></MobileRow>
-            <MobileRow meta><span className="min-w-0 truncate">{years.length === 1 ? formatDate(r.date).slice(0, 5) : formatDate(r.date)} · {r.project}</span><HasPhotoMark path={r.photo} /></MobileRow>
-            <MobileRow meta><span className="min-w-0 truncate">{[r.supplier, r.buyer ? `lập: ${r.buyer}` : ''].filter(Boolean).join(' · ') || r.description}</span>{r.paid ? null : <PaidPill paid={false} />}</MobileRow>
-          </MobileCard>
-        ))}
+        {rows.length ? (
+          <MobileList>
+            {paged.slice.map((r) => (
+              <MobileCard key={r.id} onClick={() => setOpen(r)}>
+                <MobileRow><b className="min-w-0 truncate">{r.type}</b><b className="num">{formatMoney(r.amount)}</b></MobileRow>
+                <MobileRow meta><span className="min-w-0 truncate">{years.length === 1 ? formatDate(r.date).slice(0, 5) : formatDate(r.date)} · {r.project}</span><span className="flex shrink-0 items-center gap-1"><HasPhotoMark path={r.photo} />{r.paid ? null : <PaidPill paid={false} />}</span></MobileRow>
+                <MobileRow meta><span className="min-w-0 truncate">{[r.description, r.supplier].filter(Boolean).join(' · ')}</span></MobileRow>
+              </MobileCard>
+            ))}
+          </MobileList>
+        ) : null}
         {rows.length > PAGE_SIZE ? <Pager {...paged} /> : null}
         <DetailSheet row={open} onClose={() => setOpen(null)} onEdit={canEdit ? (id) => { setOpen(null); setEditId(id); } : undefined} />
         <EditExpenseById id={editId} onClose={() => setEditId(null)} />

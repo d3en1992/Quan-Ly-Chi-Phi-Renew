@@ -30,6 +30,8 @@ src/app/            khung: App (đường dẫn, chặn quyền), DesktopShell (
                     TabbedPage (dải tab con, chặn quyền theo tab con), auth.tsx, year.tsx
 src/components/ui/  nút, ô nhập, bảng trượt (Sheet), hộp xác nhận, dropdown, thẻ, pill, trạng thái tải/trống/lỗi, toast,
                     data.tsx = dải số tổng (KpiStrip), thanh lọc, HBarList, ProfitPill, Money, Pager, MobileCard, PhoneKpis (dùng lại, đừng viết mới)
+                    phone.tsx = KHUÔN ĐIỆN THOẠI (GĐ101): PhoneAction (nút chính ở đáy), PhoneHeaderActions (⋮ góc phải), MobileList (1 khung, kẻ mảnh);
+                    bộ lọc luôn dùng PhoneFilters, nút Lưu trong phiếu dùng FormActions (sheet.tsx). Màn mới phải thêm vào e2e/gd101-dien-thoai.spec.ts
 src/features/reports/  Lợi nhuận, Dashboard, Tra cứu chi phí (chỉ xem) + api.ts `useReportData()` đọc mọi bảng cho công thức
 src/features/cost-allocation/  Tỉ Trọng & Định Mức (công thức ở lib/calc/cost-allocation.ts; jsonb giữ tên trường app cũ: nhomTay, theoHdtp, nhomLoai…)
 src/features/project-files/  Hồ sơ: tệp hợp đồng, dự toán, quyết toán theo công trình (chỉ lưu trữ, không vào công thức tiền; bấm mới tải tệp)

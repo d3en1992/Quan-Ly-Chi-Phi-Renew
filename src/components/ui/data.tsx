@@ -2,12 +2,15 @@
 // dải số tổng (KpiStrip), thanh lọc (FilterBar + FilterSelect + SearchBox), thanh ngang (HBar),
 // nhãn lãi / lỗ (ProfitPill), ô tiền (Money), phân trang (Pager), thẻ dòng trên điện thoại (MobileCard), cặp số lớn (PhoneKpis),
 // bảng con trên điện thoại (MiniList — thay bảng nhiều cột bị bó).
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { useSearchIntent } from '@/app/search-intent';
 import { formatMoney, formatShortMoney } from '@/lib/format';
 import { Button, Icon } from './button';
 import { Pill, type Tone } from './misc';
+import { selectArrow } from './input';
+import { InMobileList } from './phone';
+import { Sheet } from './sheet';
 
 export type KpiTone = 'pos' | 'neg' | '';
 export type Kpi = { label: string; value: ReactNode; sub?: ReactNode; tone?: KpiTone };
@@ -20,10 +23,10 @@ export function KpiStrip({ items }: { items: (Kpi | null | false)[] }) {
   return (
     <div className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-[var(--r)] border border-line bg-line sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
       {list.map((k) => (
-        <div key={k.label} className="min-w-0 max-sm:last:odd:col-span-2 bg-surface px-3 py-3 lg:px-3.5">
-          <small className="block truncate text-[11.5px] font-medium text-muted">{k.label}</small>
-          <b className={cn('num block truncate text-[16px] leading-tight font-bold lg:text-[19px]', toneText(k.tone))}>{k.value}</b>
-          <span className="block min-h-[16px] truncate text-[11.5px] text-faint">{k.sub}</span>
+        <div key={k.label} className="min-w-0 max-sm:last:odd:col-span-2 bg-surface px-3 py-3 max-sm:px-3.5 max-sm:py-2.5 lg:px-3.5">
+          <small className="block truncate text-[11.5px] font-medium text-muted max-sm:text-[13px] max-sm:font-normal">{k.label}</small>
+          <b className={cn('num block truncate text-[16px] leading-tight font-bold max-sm:text-[clamp(14.5px,4.35vw,17px)] max-sm:leading-snug lg:text-[19px]', toneText(k.tone))}>{k.value}</b>
+          <span className="block min-h-[16px] truncate text-[11.5px] text-faint max-sm:whitespace-normal max-sm:min-h-0 max-sm:text-[12.5px] max-sm:text-muted">{k.sub}</span>
         </div>
       ))}
     </div>
@@ -88,13 +91,14 @@ export function FilterSelect({
   label, value, onChange, options, allLabel = 'Tất cả', className, selectClassName,
 }: { label: string; value: string; onChange: (v: string) => void; options: Option[]; allLabel?: string | null; className?: string; selectClassName?: string }) {
   return (
-    <label className={cn('inline-flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-line bg-surface pl-2.5 text-[13px]', className)}>
-      <small className="shrink-0 text-[11.5px] text-muted">{label}</small>
+    <label className={cn('inline-flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-line bg-surface pl-2.5 text-[13px] max-sm:flex max-sm:h-11 max-sm:w-full max-sm:pl-3 max-sm:text-[16px]', className)}>
+      <small className="shrink-0 text-[11.5px] text-muted max-sm:text-[13px]">{label}</small>
       <select
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={cn('h-full max-w-[220px] min-w-0 cursor-pointer sm:max-w-[150px] lg:max-w-[220px] truncate rounded-lg bg-transparent pr-1.5 font-medium text-fg focus:outline-none', selectClassName)}
+        // Giãn hết phần còn lại của ô → mũi tên luôn ở mép phải (trước 26/12/2026 bị khóa 220px nên mũi tên nằm giữa ô)
+        className={cn('h-full min-w-0 max-sm:flex-1 sm:max-w-[150px] lg:max-w-[220px] rounded-lg bg-transparent pr-7 font-medium text-fg focus:outline-none max-sm:pr-9', selectArrow, selectClassName)}
       >
         {allLabel !== null ? <option value="">{allLabel}</option> : null}
         {renderOptions(options)}
@@ -108,7 +112,7 @@ export function SearchBox({ value, onChange, placeholder = 'Tìm…', className 
   // Bấm kết quả ở ô tìm chung → ô lọc của trang đích tự điền chữ (app/search-intent.ts)
   useSearchIntent((i) => { if (i.seed !== undefined) onChange(i.seed); });
   return (
-    <label className={cn('inline-flex h-9 min-w-[180px] flex-1 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[13px] sm:max-w-[320px] sm:min-w-[140px] lg:min-w-[180px]', className)}>
+    <label className={cn('inline-flex h-9 min-w-[180px] flex-1 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[13px] max-sm:h-11 max-sm:min-w-0 max-sm:px-3 max-sm:text-[16px] sm:max-w-[320px] sm:min-w-[140px] lg:min-w-[180px]', className)}>
       <Icon name="search" className="text-[18px] text-faint" />
       <input
         type="search"
@@ -116,7 +120,7 @@ export function SearchBox({ value, onChange, placeholder = 'Tìm…', className 
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-full min-w-0 flex-1 bg-transparent text-fg placeholder:text-faint focus:outline-none"
+        className="h-full w-full min-w-0 flex-1 bg-transparent text-fg placeholder:text-faint focus:outline-none"
       />
     </label>
   );
@@ -137,10 +141,10 @@ export function HBarList({ items, tone, empty = 'Không có' }: { items: { key: 
   if (items.length === 0) return <div className="px-4 py-6 text-center text-[13px] text-muted">{empty}</div>;
   const max = Math.max(...items.map((i) => Math.abs(i.value))) || 1;
   return (
-    <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 text-[13px]">
+    <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 text-[13px] max-sm:px-3.5 max-sm:text-[14px]">
       {items.map((i) => (
         <div key={i.key} className="contents">
-          <span className="truncate" title={i.label}>{i.label}</span>
+          <span className="truncate max-sm:leading-snug max-sm:break-words max-sm:whitespace-normal" title={i.label}>{i.label}</span>
           <HBar percent={(Math.abs(i.value) / max) * 100} tone={tone} />
           <b className={cn('num text-right', tone === 'good' ? 'text-good' : tone === 'bad' ? 'text-bad' : '')}>{i.display}</b>
         </div>
@@ -190,10 +194,11 @@ export function Pager({ from, to, total, page, pages, setPage }: { from: number;
 
 /** Thẻ một dòng dữ liệu trên điện thoại (.mcard của mẫu) */
 export function MobileCard({ children, onClick }: { children: ReactNode; onClick?: () => void }) {
+  const inList = useContext(InMobileList); // trong MobileList: cả danh sách chung một khung, thẻ không viền riêng
   return (
     <div
       data-mobile-card=""
-      className={cn('grid gap-0.5 rounded-[var(--r)] border border-line bg-surface px-3 py-2.5 text-[13px]', onClick && 'cursor-pointer active:bg-surface-2')}
+      className={cn('grid gap-1 bg-surface px-3.5 py-2.5 text-[15px]', !inList && 'rounded-[var(--r)] border border-line', onClick && 'cursor-pointer active:bg-surface-2')}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
@@ -204,7 +209,7 @@ export function MobileCard({ children, onClick }: { children: ReactNode; onClick
   );
 }
 export function MobileRow({ children, meta = false }: { children: ReactNode; meta?: boolean }) {
-  return <div className={cn('flex min-w-0 items-center justify-between gap-3', meta && 'text-[12px] text-muted')}>{children}</div>;
+  return <div className={cn('flex min-h-6 min-w-0 items-center justify-between gap-3 [&>b]:font-semibold', meta && 'text-[13px] text-muted')}>{children}</div>;
 }
 
 export type MiniItem = {
@@ -233,12 +238,12 @@ export function MiniList({ items, footer, className, testId }: {
   items: MiniItem[]; footer?: { label: ReactNode; value: ReactNode }; className?: string; testId?: string;
 }) {
   return (
-    <div data-testid={testId} className={cn('w-full min-w-0 overflow-hidden rounded-lg border border-line-soft bg-surface', className)}>
+    <div data-testid={testId} className={cn('w-full min-w-0 overflow-hidden rounded-lg border border-line-soft bg-surface max-sm:rounded-xl max-sm:border-line', className)}>
       {items.map((it) => (
         <div
           key={it.key}
           data-mini-row=""
-          className={cn('flex items-center gap-2.5 border-b border-line-soft px-3 py-2 last:border-b-0', it.onClick && 'cursor-pointer active:bg-surface-2')}
+          className={cn('flex items-center gap-2.5 border-b border-line-soft px-3 py-2 last:border-b-0 max-sm:px-3.5 max-sm:py-2.5', it.onClick && 'cursor-pointer active:bg-surface-2')}
           onClick={it.onClick}
           role={it.onClick ? 'button' : undefined}
           tabIndex={it.onClick ? 0 : undefined}
@@ -246,20 +251,20 @@ export function MiniList({ items, footer, className, testId }: {
         >
           {it.lead ? <div className="shrink-0">{it.lead}</div> : null}
           <div className="min-w-0 flex-1">
-            <div className="text-[13.5px] leading-snug font-semibold break-words">{it.title}</div>
-            {it.sub ? <div className="line-clamp-2 text-[12px] leading-snug break-words text-muted">{it.sub}</div> : null}
+            <div className="text-[13.5px] leading-snug font-semibold break-words max-sm:text-[15px]">{it.title}</div>
+            {it.sub ? <div className="line-clamp-2 text-[12px] leading-snug break-words text-muted max-sm:mt-0.5 max-sm:text-[13px]">{it.sub}</div> : null}
           </div>
           {it.value !== undefined || it.valueSub ? (
             <div className="shrink-0 text-right">
-              {it.value !== undefined ? <div className="num text-[13.5px] leading-snug font-semibold whitespace-nowrap">{it.value}</div> : null}
-              {it.valueSub ? <div className="text-[11.5px] leading-snug whitespace-nowrap text-muted">{it.valueSub}</div> : null}
+              {it.value !== undefined ? <div className="num text-[13.5px] leading-snug font-semibold whitespace-nowrap max-sm:text-[15px]">{it.value}</div> : null}
+              {it.valueSub ? <div className="text-[11.5px] leading-snug whitespace-nowrap text-muted max-sm:mt-0.5 max-sm:text-[13px]">{it.valueSub}</div> : null}
             </div>
           ) : null}
           {it.trail ? <div className="flex shrink-0 items-center">{it.trail}</div> : null}
         </div>
       ))}
       {footer ? (
-        <div className="flex items-center justify-between gap-3 border-t border-line bg-surface-2 px-3 py-2 text-[13px] font-bold">
+        <div className="flex items-center justify-between gap-3 border-t border-line bg-surface-2 px-3 py-2 text-[13px] font-bold max-sm:px-3.5 max-sm:py-2.5 max-sm:text-[14.5px] max-sm:font-semibold">
           <span className="min-w-0">{footer.label}</span><span className="num shrink-0">{footer.value}</span>
         </div>
       ) : null}
@@ -268,33 +273,38 @@ export function MiniList({ items, footer, className, testId }: {
 }
 
 /** Số lớn đầu màn điện thoại (.pk của mẫu): một dải liền, 2 cột, gọn để còn chỗ cho danh sách; `wide` = chiếm cả hàng */
-export function PhoneKpis({ items }: { items: { label: string; value: ReactNode; tone?: KpiTone; wide?: boolean }[] }) {
+export function PhoneKpis({ items }: { items: { label: string; value: ReactNode; sub?: ReactNode; tone?: KpiTone; wide?: boolean }[] }) {
   return (
     <div className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-[var(--r)] border border-line bg-line">
       {items.map((k, i) => (
-        <div key={k.label} className={cn('min-w-0 bg-surface px-3 py-2', (k.wide || (i === items.length - 1 && items.length % 2 === 1)) && 'col-span-2')}>
-          <small className="block truncate text-[11px] leading-tight text-muted">{k.label}</small>
-          <b className={cn('num block truncate text-[16px] leading-snug font-bold', toneText(k.tone))}>{k.value}</b>
+        <div key={k.label} className={cn('min-w-0 bg-surface px-3.5 py-2.5', (k.wide || (i === items.length - 1 && items.length % 2 === 1)) && 'col-span-2')}>
+          <small className="block truncate text-[13px] leading-tight text-muted">{k.label}</small>
+          <b className={cn('num block truncate text-[clamp(14.5px,4.35vw,17px)] leading-snug font-bold', toneText(k.tone))}>{k.value}</b>
+          {k.sub ? <span className="block text-[12.5px] leading-tight text-muted">{k.sub}</span> : null}
         </div>
       ))}
     </div>
   );
 }
 
-/** Thanh lọc gấp gọn trên điện thoại: ô tìm + nút "Lọc (n)"; bấm nút mới hiện các ô lọc (2 cột). */
-export function PhoneFilters({ search, active, children, extra }: { search?: ReactNode; active: number; children: ReactNode; extra?: ReactNode }) {
+/**
+ * THANH LỌC ĐIỆN THOẠI: 1 ô tìm + nút "Lọc (n)". Bấm Lọc → tấm trượt có đủ các ô lọc, mỗi ô 1 hàng → bấm "Xem kết quả".
+ * Mọi trang có lọc đều dùng cái này, đừng bày ô lọc ra trang. `onClear` = bỏ hết lọc.
+ */
+export function PhoneFilters({ search, active, children, onClear }: { search?: ReactNode; active: number; children?: ReactNode; onClear?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="grid shrink-0 gap-2">
-      <div className="flex min-w-0 items-center gap-2">
-        {search ?? <span className="flex-1" />}
-        <Button size="sm" aria-expanded={open} aria-label="Bộ lọc" onClick={() => setOpen((o) => !o)}
-          className={cn('h-9 shrink-0', active > 0 && 'border-accent text-accent')}>
-          <Icon name="filter_list" />Lọc{active > 0 ? ` (${active})` : ''}
+    <div className="flex min-w-0 shrink-0 items-center gap-2 [&>label]:max-w-none">
+      {search ?? <span className="flex-1" />}
+      {children ? (
+        <Button aria-expanded={open} aria-label="Bộ lọc" onClick={() => setOpen(true)} className={cn('shrink-0', active > 0 && 'border-accent bg-accent-soft text-accent')}>
+          <Icon name="tune" />Lọc{active > 0 ? ` (${active})` : ''}
         </Button>
-        {extra}
-      </div>
-      {open ? <div className="grid grid-cols-2 gap-2 [&>label]:w-full [&>label]:max-w-none [&_select]:max-w-none [&_select]:flex-1">{children}</div> : null}
+      ) : null}
+      <Sheet open={open} onOpenChange={setOpen} title="Lọc"
+        footer={<>{active > 0 && onClear ? <Button onClick={onClear}>Bỏ lọc</Button> : null}<Button variant="primary" onClick={() => setOpen(false)}>Xem kết quả</Button></>}>
+        <div className="grid gap-3" data-testid="phone-filters">{children}</div>
+      </Sheet>
     </div>
   );
 }
@@ -302,14 +312,14 @@ export function PhoneFilters({ search, active, children, extra }: { search?: Rea
 /** Nút chọn một trong vài mục (.seg của mẫu) */
 export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
   return (
-    <div className="inline-flex rounded-lg border border-line bg-surface-2 p-0.5">
+    <div className="no-scrollbar inline-flex rounded-lg border border-line bg-surface-2 p-0.5 max-sm:flex max-sm:h-11 max-sm:max-w-full max-sm:overflow-x-auto max-sm:border-transparent">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className="rounded-md px-2.5 py-1 text-xs font-semibold text-muted aria-pressed:bg-surface aria-pressed:text-fg aria-pressed:shadow-sm"
+          className="rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-muted aria-pressed:bg-surface aria-pressed:text-fg aria-pressed:shadow-sm max-sm:flex-1 max-sm:text-[14px] max-sm:font-medium max-sm:aria-pressed:font-semibold"
         >
           {o.label}
         </button>

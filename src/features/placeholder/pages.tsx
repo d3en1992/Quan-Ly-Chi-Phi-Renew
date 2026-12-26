@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '@/components/ui/button';
-import { Card, EmptyState, Note } from '@/components/ui/misc';
+import { cn } from '@/lib/utils';
+import { Card, EmptyState, Note, pageLabel } from '@/components/ui/misc';
 import { useAccess, useAuth } from '@/app/auth';
 import { desktopOnlyNames, firstVisiblePath, phoneTabs } from '@/app/nav';
 import { toggleTheme } from '@/app/theme';
@@ -57,15 +58,15 @@ export function PhoneMorePage() {
   const [renameOpen, setRenameOpen] = useState(false);
   const tiles = phoneTabs(access.permissions).more;
   const locked = desktopOnlyNames(access.permissions);
-  const row = 'flex w-full items-center gap-3 border-t border-line-soft px-3.5 py-3 text-left text-[14px] active:bg-surface-2';
+  const row = 'flex w-full items-center gap-3 border-t border-line-soft px-3.5 py-3 text-left text-[15px] min-h-13 active:bg-surface-2';
   const rowIcon = 'text-[20px] text-muted';
   return (
     <>
-      <div className="grid grid-cols-3 gap-2" data-testid="phone-more">
+      <div className={cn('grid gap-2', tiles.length % 3 === 1 && tiles.length > 1 ? 'grid-cols-4' : tiles.length === 2 ? 'grid-cols-2' : 'grid-cols-3')} data-testid="phone-more">
         {tiles.map((i) => (
           <button key={i.key} type="button" data-more={i.key} onClick={() => navigate(i.path)}
-            className="flex flex-col items-center gap-1.5 rounded-xl border border-line bg-surface px-1.5 py-3.5 text-center text-xs font-medium active:bg-surface-2">
-            <Icon name={i.icon} className="text-[24px] text-accent" />
+            className="grid min-h-[84px] content-center justify-items-center gap-1.5 rounded-xl border border-line bg-surface px-1.5 py-2 text-center text-[13px] leading-tight font-medium active:bg-surface-2">
+            <Icon name={i.icon} className="!text-[26px] text-accent" />
             {i.label}
           </button>
         ))}
@@ -74,16 +75,16 @@ export function PhoneMorePage() {
         <div className="flex items-center gap-3 px-3.5 py-3">
           <Avatar name={access.profile.display_name} />
           <div className="min-w-0">
-            <b className="block truncate text-[14.5px]">{access.profile.display_name}</b>
-            <small className="block truncate text-xs text-muted">{access.role.name}</small>
+            <b className="block truncate text-[16px] font-semibold">{access.profile.display_name}</b>
+            <small className="block truncate text-[13px] text-muted">{access.role.name}</small>
           </div>
         </div>
-        <button type="button" className={row} onClick={() => setRenameOpen(true)}><Icon name="badge" className={rowIcon} />Đổi tên hiển thị</button>
-        <button type="button" className={row} onClick={() => navigate('/doi-mat-khau')}><Icon name="key" className={rowIcon} />Đổi mật khẩu</button>
+        <button type="button" className={row} onClick={() => setRenameOpen(true)}><Icon name="badge" className={rowIcon} /><span className="flex-1">Đổi tên hiển thị</span><Icon name="chevron_right" className="text-faint" /></button>
+        <button type="button" className={row} onClick={() => navigate('/doi-mat-khau')}><Icon name="key" className={rowIcon} /><span className="flex-1">Đổi mật khẩu</span><Icon name="chevron_right" className="text-faint" /></button>
         <button type="button" className={row} onClick={() => toggleTheme()}><Icon name="dark_mode" className={rowIcon} />Đổi sáng / tối</button>
         <button type="button" className={`${row} text-bad`} onClick={() => void signOut()}><Icon name="logout" className="text-[20px]" />Đăng xuất</button>
       </Card></div>
-      {locked.length ? <Note icon="computer"><span data-testid="phone-locked">Mở trên máy tính: {locked.join(', ')}.</span></Note> : null}
+      {locked.length ? <Note icon="computer"><span data-testid="phone-locked">Mở trên máy tính: {locked.map(pageLabel).join(', ')}.</span></Note> : null}
       <RenameSheet key={renameOpen ? 'open' : 'closed'} open={renameOpen} onOpenChange={setRenameOpen} current={access.profile.display_name} />
     </>
   );

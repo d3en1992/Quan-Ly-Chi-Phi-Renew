@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { pathOfSub } from '@/app/nav';
 import { useLayoutMode } from '@/app/useLayoutMode';
-import { Icon } from '@/components/ui/button';
+import { Button, Icon } from '@/components/ui/button';
+import { PhoneHeaderActions } from '@/components/ui/phone';
 import { AiBadge } from '@/components/ui/ai-badge';
 import { PageHeader } from '@/components/ui/misc';
 import { ScanWorkspace } from './ScanWorkspace';
@@ -24,7 +25,11 @@ export function AssistantPage() {
   const manual = <Link to={pathOfSub('nhap')} className={linkCls}><Icon name="edit_note" className="text-[18px]" />Nhập tay</Link>;
   return (
     <>
-      {phone ? <div className="flex flex-wrap gap-2">{manual}{helpBtn}</div> : (
+      {phone ? (
+        <PhoneHeaderActions>
+          <Button size="icon" data-testid="ai-help" aria-expanded={help} aria-label="AI làm được gì" className="border-transparent bg-transparent text-fg" onClick={() => setHelp((h) => !h)}><Icon name={help ? 'close' : 'help'} className="!text-[22px]" /></Button>
+        </PhoneHeaderActions>
+      ) : (
         <div className="flex flex-wrap items-start gap-3">
           <AiBadge size={44} />
           <div className="min-w-0 flex-1"><PageHeader title="Trợ lý AI" sub="Nói, chụp hoặc gửi tệp. AI điền sẵn, anh kiểm tra rồi lưu" actions={<>{manual}{helpBtn}</>} /></div>

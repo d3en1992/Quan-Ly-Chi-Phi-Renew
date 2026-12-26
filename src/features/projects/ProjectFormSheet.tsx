@@ -188,7 +188,7 @@ export function ProjectFormSheet({ open, onClose, project, presetCustomerId, onS
         </Select>
       </Field>
       <Field label="Hạng mục" hint="Gõ hạng mục: tên tự điền theo Loại Tên khách (Hạng mục)">
-        <Input aria-label="Hạng mục" value={scope} onChange={(e) => setScope(e.target.value)} placeholder="VD: Ốp gạch sân vườn, Làm mái che…" />
+        <Input aria-label="Hạng mục" value={scope} onChange={(e) => setScope(e.target.value)} placeholder="VD: Ốp gạch, Làm mái che…" />
       </Field>
       <Field
         label="Tên công trình *"
@@ -197,7 +197,7 @@ export function ProjectFormSheet({ open, onClose, project, presetCustomerId, onS
             <span>
               Loại (tự nhận diện): <b>{code}</b>
               {!autoName ? (
-                <button type="button" className="ml-2 text-accent" onClick={() => { setAutoName(true); const s = suggestion(name); if (s) setName(s); }}>
+                <button type="button" className="ml-2 text-accent max-sm:-my-2 max-sm:min-h-10 max-sm:px-1" onClick={() => { setAutoName(true); const s = suggestion(name); if (s) setName(s); }}>
                   Gợi ý lại
                 </button>
               ) : null}

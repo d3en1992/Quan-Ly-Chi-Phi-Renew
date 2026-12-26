@@ -7,11 +7,12 @@ import { useLayoutMode } from '@/app/useLayoutMode';
 import { useYears } from '@/app/year';
 import { Button, Icon } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { MobileCard, MobileRow, SearchBox, Segmented, signedMoney } from '@/components/ui/data';
+import { MobileCard, MobileRow, PhoneFilters, SearchBox, Segmented, signedMoney } from '@/components/ui/data';
 import { Checkbox, Field, Input, MoneyInput, Select } from '@/components/ui/input';
 import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill } from '@/components/ui/misc';
-import { Sheet } from '@/components/ui/sheet';
+import { FormActions, Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
+import { MobileList } from '@/components/ui/phone';
 import { inYearLoose, projectRevenue, remainingAfterSettlement, settlementHistory, moneyDiff, toYearFilter } from '@/lib/calc';
 import { formatDate, formatMoney } from '@/lib/format';
 import { hasLevel, moneyView } from '@/lib/permissions';
@@ -177,13 +178,13 @@ export function SettlementsPage() {
         {preview && !preview.hasContract ? <div className="col-span-2"><Note icon="warning">Công trình chưa có hợp đồng chính — HĐ gốc đang tính là 0.</Note></div> : null}
       </fieldset>
       {editable ? (
-        <div className="flex flex-wrap justify-end gap-2 border-t border-line-soft px-4 py-3">
+        <FormActions>
           {draft.id ? <Button variant="ghost-danger" onClick={() => setConfirmDel(true)}><Icon name="delete" />Xóa</Button> : null}
           <div className="flex-1" />
           <Button onClick={reset}>Hủy</Button>
           <Button variant="primary" data-testid="qt-save" disabled={save.isPending || checking} onClick={submit}><Icon name="save" />{save.isPending ? 'Đang lưu…' : draft.id ? 'Cập nhật' : 'Lưu'}</Button>
-        </div>
-      ) : canAdd ? <div className="flex justify-end border-t border-line-soft px-4 py-3"><Button onClick={reset}><Icon name="close" />Đóng, nhập mới</Button></div> : null}
+        </FormActions>
+      ) : canAdd ? <FormActions><Button onClick={reset}><Icon name="close" />Đóng, nhập mới</Button></FormActions> : null}
     </>
   );
   const open = (s: Settlement) => { load(s); setFormOpen(true); if (!phone) window.scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -203,16 +204,17 @@ export function SettlementsPage() {
     return (
       <>
         {header}
+        <PhoneFilters active={0} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm công trình, nội dung" />} />
         <PhoneViewOnlyNote what="sổ quyết toán" />
         {rows.length === 0 ? <Card><EmptyState icon="fact_check" title="Chưa có quyết toán trong kỳ này" /></Card> : (
-          <div className="grid gap-2">
+          <MobileList title="Lịch sử quyết toán" count={`${rows.length} lần`}>
             {rows.map(({ s }) => (
               <MobileCard key={s.id} onClick={() => open(s)}>
-                <MobileRow><b className="truncate">{data.projectName(s.project_id)}</b>{kindPill(s)}</MobileRow>
-                <MobileRow meta><span>{formatDate(s.date)}{s.is_final ? ' · đã chốt' : ''}</span><b className="num text-fg">{valueText(s)}</b></MobileRow>
+                <MobileRow><b className="truncate">{data.projectName(s.project_id)}</b><b className="num">{valueText(s)}</b></MobileRow>
+                <MobileRow meta><span className="min-w-0 truncate">{[formatDate(s.date), s.is_final ? 'đã chốt' : '', s.note].filter(Boolean).join(' · ')}</span>{kindPill(s)}</MobileRow>
               </MobileCard>
             ))}
-          </div>
+          </MobileList>
         )}
         <Sheet open={formOpen} onOpenChange={(o) => { if (!o) reset(); }} title="Quyết toán"><div className="-m-4">{form}</div></Sheet>
         {dialogs}

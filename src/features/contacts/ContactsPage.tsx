@@ -6,7 +6,8 @@ import { useSearchIntent } from '@/app/search-intent';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { FilterBar, FilterSelect, MobileCard, MobileRow, Money, SearchBox } from '@/components/ui/data';
+import { PhoneFilters, FilterBar, FilterSelect, MobileCard, MobileRow, Money, SearchBox } from '@/components/ui/data';
+import { MobileList, PhoneAction } from '@/components/ui/phone';
 import { Card, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill, SubTabs } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { subcontractorStandings, ALL_YEARS } from '@/lib/calc';
@@ -23,7 +24,7 @@ import { ShopsPanel } from './ShopsPanel';
 
 type Tab = ContactKind | 'shop';
 const TABS: { key: Tab; label: string; short?: string }[] = [
-  { key: 'customer', label: 'KHÁCH HÀNG', short: 'KHÁCH' }, { key: 'worker', label: 'CÔNG NHÂN', short: 'THỢ' }, { key: 'employee', label: 'NHÂN VIÊN', short: 'NHÂN VIÊN' },
+  { key: 'customer', label: 'KHÁCH HÀNG' }, { key: 'worker', label: 'CÔNG NHÂN' }, { key: 'employee', label: 'NHÂN VIÊN', short: 'NHÂN VIÊN' },
   { key: 'supplier', label: 'NHÀ CUNG CẤP', short: 'NCC' }, { key: 'subcontractor', label: 'THẦU PHỤ' },
   { key: 'shop', label: 'CỬA HÀNG', short: 'CỬA HÀNG' },
 ];
@@ -103,13 +104,17 @@ export function ContactsPage() {
       {mode === 'phone' ? null : <PageHeader title="Danh Bạ" sub="Thông tin khách hàng, công nhân, nhân viên, nhà cung cấp, thầu phụ" actions={actions} />}
       {subTabs}
       {mode === 'phone' ? (
-        // Điện thoại: tìm + lọc + nút nhỏ trên một hàng; Xuất dữ liệu nằm ở mục Thêm → Xuất dữ liệu; Chụp CCCD chỉ ở nhóm Công nhân
-        <div className="flex min-w-0 items-center gap-2">
-          <SearchBox value={search} onChange={setSearch} placeholder="Tìm tên, SĐT…" className="min-w-0" />
-          {filterOptions.length ? <FilterSelect label={filterLabel === 'Có công trình' ? 'CT' : filterLabel} value={filter} onChange={setFilter} options={filterOptions} className="shrink-0" selectClassName="max-w-[96px]" /> : null}
-          {canScanId && tab === 'worker' ? <Button size="icon" aria-label="Chụp CCCD / giấy tờ" onClick={() => setScanOpen(true)}><Icon name="badge" /></Button> : null}
-          {canEdit ? <Button size="icon" variant="primary" className="text-accent-fg" aria-label={`Thêm ${KIND_TITLE[tab]}`} onClick={() => setForm({ kind: tab, id: null })}><Icon name="person_add" /></Button> : null}
-        </div>
+        <>
+          <PhoneFilters active={filter ? 1 : 0} onClear={() => setFilter('')} search={<SearchBox value={search} onChange={setSearch} placeholder="Tìm tên, SĐT, địa chỉ" />}>
+            {filterOptions.length ? <FilterSelect label={filterLabel} value={filter} onChange={setFilter} options={filterOptions} /> : null}
+          </PhoneFilters>
+          {canEdit ? (
+            <PhoneAction>
+              {canScanId && tab === 'worker' ? <Button aria-label="Chụp CCCD / giấy tờ" onClick={() => setScanOpen(true)}><Icon name="badge" />Chụp CCCD</Button> : null}
+              <Button variant="primary" onClick={() => setForm({ kind: tab, id: null })}><Icon name="person_add" />Thêm {KIND_TITLE[tab]}</Button>
+            </PhoneAction>
+          ) : null}
+        </>
       ) : (
         <FilterBar>
           <SearchBox value={search} onChange={setSearch} placeholder="Tìm tên, SĐT, địa chỉ…" />
@@ -119,18 +124,18 @@ export function ContactsPage() {
       {filtered.length === 0 ? (
         <Card><EmptyState icon="contacts" title={rows.length === 0 ? `Chưa có ${KIND_TITLE[tab]} nào` : 'Không có ai khớp'}>{rows.length === 0 && canEdit ? 'Bấm "Thêm" để tạo mới.' : null}</EmptyState></Card>
       ) : mode === 'phone' ? (
-        filtered.map((r) => (
+        <MobileList>{filtered.map((r) => (
           <MobileCard key={r.id} onClick={canEdit ? () => openRow(r) : undefined}>
             <MobileRow>
               <b className="min-w-0 break-words">{r.mobileTitle}</b>
               {r.tel ? (
                 <a href={`tel:${r.tel}`} aria-label={`Gọi ${r.name}`} onClick={(e) => e.stopPropagation()}
-                  className="grid size-8 shrink-0 place-items-center rounded-full bg-good-soft text-good"><Icon name="call" className="text-[18px]" /></a>
+                  className="-my-1 grid size-11 shrink-0 place-items-center rounded-full bg-good-soft text-good"><Icon name="call" className="text-[21px]" /></a>
               ) : null}
             </MobileRow>
             <MobileRow meta>{r.mobileMeta}</MobileRow>
           </MobileCard>
-        ))
+        ))}</MobileList>
       ) : (
         <Card>
           <div className="tbl">

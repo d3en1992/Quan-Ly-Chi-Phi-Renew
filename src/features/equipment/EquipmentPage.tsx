@@ -6,9 +6,10 @@ import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
 import { Combo } from '@/components/ui/combo';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { FilterBar, FilterSelect, KpiStrip, MiniList, MobileCard, MobileRow, SearchBox } from '@/components/ui/data';
+import { FilterBar, FilterSelect, KpiStrip, MiniList, PhoneFilters, PhoneKpis, MobileCard, MobileRow, SearchBox } from '@/components/ui/data';
 import { Field, Input, Select } from '@/components/ui/input';
 import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill } from '@/components/ui/misc';
+import { MobileList, PhoneAction } from '@/components/ui/phone';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { formatDate } from '@/lib/format';
@@ -64,7 +65,7 @@ function AddSheet({ data, open, onClose, at = '' }: { data: EquipData; open: boo
     <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }} title="Thêm thiết bị" wide
       footer={<><Button onClick={onClose}>Hủy</Button><Button variant="primary" data-testid="tb-save" disabled={save.isPending} onClick={submit}><Icon name="save" />{save.isPending ? 'Đang lưu…' : 'Lưu thiết bị'}</Button></>}>
       <div className="grid gap-3">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
           <Field label="Công trình / Kho *"><PlaceSelect data={data} value={place} onChange={setPlace} label="Nơi đặt thiết bị" /></Field>
           <Field label="Ngày"><Input type="date" aria-label="Ngày" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         </div>
@@ -74,10 +75,10 @@ function AddSheet({ data, open, onClose, at = '' }: { data: EquipData; open: boo
               <Combo aria-label={`Tên thiết bị dòng ${i + 1}`} placeholder="Tên thiết bị" value={r.name} onChange={(v) => setRow(i, { name: v })} items={data.names} groupLabel="Tên thiết bị"
                 onCreate={async (text) => { try { return (await createName.mutateAsync(text)).name; } catch (e) { toast(`Chưa tạo được: ${(e as Error).message}`, 'error'); } }} />
               <Input aria-label={`Số lượng dòng ${i + 1}`} inputMode="decimal" className="num text-right" value={r.quantity} onChange={(e) => setRow(i, { quantity: e.target.value })} />
-              <Select aria-label={`Tình trạng dòng ${i + 1}`} value={r.condition} onChange={(e) => setRow(i, { condition: e.target.value as EquipCondition })}>
+              <Select aria-label={`Tình trạng dòng ${i + 1}`} className="max-sm:col-span-2" value={r.condition} onChange={(e) => setRow(i, { condition: e.target.value as EquipCondition })}>
                 {CONDITION_OPTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
-              <Input aria-label={`Thông tin máy dòng ${i + 1}`} placeholder="Thông tin máy" value={r.note} onChange={(e) => setRow(i, { note: e.target.value })} />
+              <Input aria-label={`Thông tin máy dòng ${i + 1}`} placeholder="Thông tin máy" className="max-sm:col-span-2" value={r.note} onChange={(e) => setRow(i, { note: e.target.value })} />
               <Button variant="ghost" size="icon" aria-label={`Bỏ dòng ${i + 1}`} className="hidden sm:inline-flex" onClick={() => setRows((rs) => (rs.length > 1 ? rs.filter((_, j) => j !== i) : [blankRow()]))}><Icon name="close" /></Button>
             </div>
           ))}
@@ -148,11 +149,11 @@ function RowSheet({ data, row, canEdit, onClose }: { data: EquipData; row: Equip
             {mode === 'transfer' ? (
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Chuyển đến Công trình / Kho *" className="col-span-2"><PlaceSelect data={data} value={place} onChange={setPlace} exclude={inWarehouse ? row.location : undefined} label="Nơi chuyển đến" /></Field>
-                <Field label={`Số lượng chuyển (tối đa ${qty(row.quantity)})`}><Input aria-label="Số lượng chuyển" inputMode="decimal" className="num text-right" value={moveQty} onChange={(e) => setMoveQty(e.target.value)} /></Field>
-                <Field label="Tình trạng"><Select aria-label="Tình trạng" value={condition} onChange={(e) => setCondition(e.target.value as EquipCondition)}>{CONDITION_OPTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
+                <Field label={`SL chuyển (tối đa ${qty(row.quantity)})`}><Input aria-label="Số lượng chuyển" inputMode="decimal" className="num text-right" value={moveQty} onChange={(e) => setMoveQty(e.target.value)} /></Field>
+                <Field label="Tình trạng" className="max-sm:order-1 max-sm:col-span-2"><Select aria-label="Tình trạng" value={condition} onChange={(e) => setCondition(e.target.value as EquipCondition)}>{CONDITION_OPTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
                 <Field label="Ngày luân chuyển"><Input type="date" aria-label="Ngày luân chuyển" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-                <Field label="Thông tin máy"><Input aria-label="Thông tin máy" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-                <div className="col-span-2"><Note>Phần còn lại (SL cũ − SL chuyển) giữ lại tại {from}.</Note></div>
+                <Field label="Thông tin máy" className="max-sm:order-1 max-sm:col-span-2"><Input aria-label="Thông tin máy" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+                <div className="col-span-2 max-sm:order-1"><Note>Phần còn lại (SL cũ − SL chuyển) giữ lại tại {from}.</Note></div>
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-3">
@@ -189,12 +190,12 @@ export function ProjectEquipment({ projectId }: { projectId: string }) {
     <>
       <Card>
         <CardHeader title={phone ? 'Thiết bị' : 'Thiết bị tại công trình'} sub={rows.length ? `${qty(sumQty(rows))} món${broken ? ` · ${qty(broken)} cần sửa / bảo trì` : ''}` : undefined}
-          actions={hasLevel(access.permissions, 'equipment', 'add') ? <Button size="sm" variant="primary" data-testid="ct-tb-add" onClick={() => setAdding(true)}><Icon name="add" />Thêm</Button> : undefined} />
+          actions={!phone && hasLevel(access.permissions, 'equipment', 'add') ? <Button size="sm" variant="primary" data-testid="ct-tb-add" onClick={() => setAdding(true)}><Icon name="add" />Thêm</Button> : undefined} />
         {rows.length === 0 ? <EmptyState icon="build" title="Chưa có thiết bị ở công trình này" /> : phone ? (
-          <div className="p-2"><MiniList testId="detail-equipment-list" items={rows.map((r) => ({
+          <MiniList className="rounded-none border-0" testId="detail-equipment-list" items={rows.map((r) => ({
             key: r.id, title: data.nameOf(r.name_id), sub: [r.note, r.date ? formatDate(r.date) : ''].filter(Boolean).join(' · ') || undefined,
             value: `× ${qty(r.quantity)}`, valueSub: <CondPill c={r.condition} />, onClick: () => setOpenId(r.id),
-          }))} /></div>
+          }))} />
         ) : (
           <div className="tbl">
             <table data-testid="detail-equipment">
@@ -211,6 +212,7 @@ export function ProjectEquipment({ projectId }: { projectId: string }) {
           </div>
         )}
       </Card>
+      {phone && hasLevel(access.permissions, 'equipment', 'add') ? <PhoneAction><Button variant="primary" data-testid="ct-tb-add" onClick={() => setAdding(true)}><Icon name="add" />Thêm thiết bị</Button></PhoneAction> : null}
       {adding ? <AddSheet data={data} open at={projectId} onClose={() => setAdding(false)} /> : null}
       {openRow ? <RowSheet key={openRow.id} data={data} row={openRow} canEdit={canEditRow(access, 'equipment', openRow.created_by)} onClose={() => setOpenId(null)} /> : null}
     </>
@@ -264,15 +266,15 @@ export function EquipmentPage() {
     <>
       {adding ? <AddSheet data={data} open onClose={() => setAdding(false)} /> : null}
       {openRow ? <RowSheet key={openRow.id} data={data} row={openRow} canEdit={canEditRow(access, 'equipment', openRow.created_by)} onClose={() => setOpenId(null)} /> : null}
-      <Sheet open={pickTransfer} onOpenChange={setPickTransfer} title="Chuyển thiết bị — chọn dòng cần chuyển">
+      <Sheet open={pickTransfer} onOpenChange={setPickTransfer} title="Chọn thiết bị cần chuyển">
         <div className="grid gap-2">
           <SearchBox value={q} onChange={setQ} placeholder="Tìm tên thiết bị, công trình, kho…" />
-          {[...view.site, ...view.stock].slice(0, 60).map((r) => (
+          <MobileList>{[...view.site, ...view.stock].slice(0, 60).map((r) => (
             <MobileCard key={r.id} onClick={() => { setPickTransfer(false); setOpenId(r.id); }}>
               <MobileRow><b className="truncate">{data.nameOf(r.name_id)}</b><span className="num">× {qty(r.quantity)}</span></MobileRow>
               <MobileRow meta><span className="truncate">{data.placeName(r)}{r.note ? ` · ${r.note}` : ''}</span><CondPill c={r.condition} /></MobileRow>
             </MobileCard>
-          ))}
+          ))}</MobileList>
           {view.site.length + view.stock.length === 0 ? <EmptyState icon="build" title="Không có thiết bị khớp" /> : null}
         </div>
       </Sheet>
@@ -280,26 +282,32 @@ export function EquipmentPage() {
   );
 
   if (phone) {
-    const list = [...view.site, ...view.stock];
+    const places = [...view.groups.map((g) => ({ key: g.projectId, title: data.projectName(g.projectId), rows: g.rows })),
+      ...(['warehouse', 'scaffold'] as const).map((k) => ({ key: k as string, title: WAREHOUSE[k], rows: view.stock.filter((r) => r.location === k) }))].filter((g) => g.rows.length);
     return (
       <>
-        <div className="text-[12.5px] text-muted" data-testid="tb-phone-sub">{qty(view.kpi.site)} tại CT · {qty(view.kpi.warehouse + view.kpi.scaffold)} trong kho</div>
-        <SearchBox value={q} onChange={setQ} placeholder="Tìm thiết bị, công trình…" />
-        {list.length === 0 ? <Card><EmptyState icon="build" title={filtered ? 'Không có thiết bị khớp' : 'Chưa có thiết bị'} /></Card> : (
-          <div className="grid gap-2">
-            {list.map((r) => (
+        <PhoneFilters active={cond ? 1 : 0} onClear={() => setCond('')} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm thiết bị, nơi để" />}>
+          <FilterSelect label="Tình trạng" value={cond} onChange={setCond} options={CONDITION_OPTS} />
+        </PhoneFilters>
+        <div data-testid="tb-phone-sub"><PhoneKpis items={[
+          { label: 'Tại công trình', value: qty(view.kpi.site) }, { label: 'Trong kho', value: qty(view.kpi.warehouse + view.kpi.scaffold) },
+          ...(view.kpi.broken ? [{ label: 'Cần sửa / bảo trì', value: qty(view.kpi.broken), tone: 'neg' as const }] : []),
+        ]} /></div>
+        {places.length === 0 ? <Card><EmptyState icon="build" title={filtered ? 'Không có thiết bị khớp' : 'Chưa có thiết bị'} /></Card> : places.map((g) => (
+          <MobileList key={g.key} title={g.title} count={`${qty(sumQty(g.rows))} món`}>
+            {g.rows.map((r) => (
               <MobileCard key={r.id} onClick={() => setOpenId(r.id)}>
-                <MobileRow><b className="truncate">{data.nameOf(r.name_id)}</b><span className="num">× {qty(r.quantity)}</span></MobileRow>
-                <MobileRow meta><span className="truncate">{data.placeName(r)}</span>{r.location === 'project' ? <CondPill c={r.condition} /> : <Pill tone="neutral">Trong kho</Pill>}</MobileRow>
+                <MobileRow><b className="truncate">{data.nameOf(r.name_id)}</b><b className="num">{qty(r.quantity)}</b></MobileRow>
+                <MobileRow meta><span className="truncate">{[r.date ? formatDate(r.date) : '', r.note].filter(Boolean).join(' · ')}</span><CondPill c={r.condition} /></MobileRow>
               </MobileCard>
             ))}
-          </div>
-        )}
+          </MobileList>
+        ))}
         {canAdd ? (
-          <div className="grid grid-cols-2 gap-2">
-            <Button size="lg" data-testid="tb-transfer" onClick={() => setPickTransfer(true)}><Icon name="swap_horiz" />Chuyển</Button>
-            <Button size="lg" variant="primary" data-testid="tb-add" onClick={() => setAdding(true)}><Icon name="add" />Thêm</Button>
-          </div>
+          <PhoneAction>
+            <Button data-testid="tb-transfer" onClick={() => setPickTransfer(true)}><Icon name="swap_horiz" />Chuyển</Button>
+            <Button variant="primary" data-testid="tb-add" onClick={() => setAdding(true)}><Icon name="add" />Thêm thiết bị</Button>
+          </PhoneAction>
         ) : null}
         {sheets}
       </>

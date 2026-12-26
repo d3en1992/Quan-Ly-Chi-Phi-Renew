@@ -59,7 +59,7 @@ export function TabbedPage({ item, render }: { item: NavItem; render: (subKey: s
   return (
     <>
       {subs.length > 1 ? (
-        <div data-testid="tab-subs">
+        <div data-testid="tab-subs" className="max-sm:contents">
           <SubTabs
             tabs={subs.map((s) => ({ key: s.key, label: s.label.toLocaleUpperCase('vi'), short: s.short?.toLocaleUpperCase('vi') }))}
             value={sub.key}

@@ -85,7 +85,7 @@ test('Điện thoại, trang Thêm: thẻ tài khoản, Danh bạ + Thiết bị
   const keys = await page.locator('[data-more]').evaluateAll((els) => els.map((e) => e.getAttribute('data-more')));
   expect(keys).toEqual(['thauphu', 'thietbi', 'quyettoan_tab', 'thulai', 'loinhuan', 'danhba']);
   for (const t of ['Đổi tên hiển thị', 'Đổi mật khẩu', 'Đổi sáng / tối', 'Đăng xuất']) await expect(page.getByTestId('phone-account').getByRole('button', { name: t })).toBeVisible();
-  await expect(page.getByTestId('phone-locked')).toContainText('Tối Ưu Bản Vẽ');
+  await expect(page.getByTestId('phone-locked')).toContainText('Tối ưu bản vẽ');
   await page.locator('[data-more="thietbi"]').click();
   await expect(page).toHaveURL(/\/thiet-bi$/);
   await expect(page.getByTestId('tb-phone-sub')).toBeVisible();
@@ -127,6 +127,7 @@ test('Điện thoại: tra cứu có 1 ô tìm + nút Lọc; thanh dưới có C
   await expect(page.getByLabel('Công trình', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Bộ lọc' }).click();
   await page.getByLabel('Thanh toán').selectOption('credit');
+  await page.getByRole('button', { name: 'Xem kết quả' }).click();
   await expect(page.getByRole('button', { name: 'Bộ lọc' })).toContainText('Lọc (1)');
   await noSideScroll(page);
   await page.goto('/tong-quan');

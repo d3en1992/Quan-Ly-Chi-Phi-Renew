@@ -40,7 +40,7 @@ export function DropdownItem({
     <DM.Item
       onSelect={onSelect}
       className={cn(
-        'flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-[13px] outline-none data-[highlighted]:bg-surface-2',
+        'flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-[13px] outline-none data-[highlighted]:bg-surface-2 max-sm:min-h-11 max-sm:px-3 max-sm:text-[15px]',
         danger ? 'text-bad' : 'text-fg',
       )}
     >
@@ -65,7 +65,7 @@ export function DropdownCheckItem({
         e.preventDefault(); // giữ menu mở khi chọn nhiều năm
         onToggle();
       }}
-      className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-surface-2"
+      className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[highlighted]:bg-surface-2 max-sm:min-h-11 max-sm:px-3 max-sm:text-[15px]"
     >
       <span className={cn('ms text-[18px]', checked ? 'text-accent' : 'text-faint')} aria-hidden="true">
         {checked ? 'check_box' : 'check_box_outline_blank'}

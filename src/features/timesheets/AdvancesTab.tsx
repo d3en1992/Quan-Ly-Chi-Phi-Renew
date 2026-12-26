@@ -4,13 +4,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Icon } from '@/components/ui/button';
 import { Combo } from '@/components/ui/combo';
+import { DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger } from '@/components/ui/dropdown';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { FilterBar, FilterSelect, KpiStrip, MiniList, MobileCard, MobileRow, Money, SearchBox } from '@/components/ui/data';
+import { FilterBar, FilterSelect, KpiStrip, MiniList, MobileCard, MobileRow, Money, PhoneFilters, SearchBox } from '@/components/ui/data';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Checkbox, Field, Input, MoneyInput, Select } from '@/components/ui/input';
 import { Card, EmptyState, Note, Pill } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
+import { MobileList, PhoneAction } from '@/components/ui/phone';
 import { currentDebt, inYear, ledgerRows, monthRange, workerLedger, type PayrollIndex, type YearFilter } from '@/lib/calc';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -67,10 +69,10 @@ function AdvanceSheet({ open, draft, setDraft, data, ix, onClose }: { open: bool
   return (
     <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }} title={draft.id ? 'Sửa tạm ứng / trả' : 'Ghi tạm ứng / trả'}
       footer={<><Button onClick={onClose}>Hủy</Button><div className="flex-1" /><Button variant="primary" data-testid="adv-save" disabled={save.isPending} onClick={submit}><Icon name="save" />{save.isPending ? 'Đang lưu…' : 'Lưu'}</Button></>}>
-      <div className="inline-flex w-fit rounded-lg border border-line bg-surface-2 p-0.5">
+      <div className="inline-flex w-fit rounded-lg border border-line bg-surface-2 p-0.5 max-sm:flex max-sm:h-11 max-sm:w-full">
         {(['advance', 'repay'] as const).map((d) => (
           <button key={d} type="button" aria-pressed={draft.direction === d} onClick={() => setDraft({ ...draft, direction: d })}
-            className="rounded-md px-3 py-1.5 text-[13px] font-semibold text-muted aria-pressed:bg-surface aria-pressed:text-fg aria-pressed:shadow-sm">
+            className="rounded-md px-3 py-1.5 text-[13px] font-semibold text-muted max-sm:flex-1 max-sm:text-[14px] max-sm:font-medium aria-pressed:bg-surface aria-pressed:text-fg aria-pressed:shadow-sm">
             {d === 'advance' ? 'Tạm ứng (+ nợ)' : 'Trả nợ (− nợ)'}
           </button>
         ))}
@@ -110,18 +112,21 @@ function HistorySheet({ workerId, data, ix, onClose, onEdit }: { workerId: strin
         <MiniList testId="adv-history" items={items.map((it, i) => {
           const a = it.advance as TsAdvance | undefined;
           const fromSheet = !!a?.source_week_id;
-          const kind = it.kind === 'advance' ? <Pill tone="warn">Ứng</Pill> : it.kind === 'repay' ? <Pill tone="good">{fromSheet ? 'Trừ nợ CC' : 'Trả'}</Pill> : <Pill>Chấm công cũ</Pill>;
+          const kind = it.kind === 'advance' ? 'Ứng' : it.kind === 'repay' ? (fromSheet ? 'Trừ nợ CC' : 'Trả') : 'Chấm công cũ';
           return {
             key: a?.id ?? `l${i}`,
-            title: <span className="flex flex-wrap items-center gap-1.5"><span className="num">{vn(it.date)}</span>{kind}</span>,
-            sub: [it.projectId ? data.projectName(it.projectId) : '', it.note].filter(Boolean).join(' · ') || undefined,
+            title: <span className="num">{vn(it.date)}</span>,
+            sub: [kind, it.projectId ? data.projectName(it.projectId) : '', it.note].filter(Boolean).join(' · ') || undefined,
             value: `${it.amount > 0 ? '+' : '−'}${formatMoney(Math.abs(it.amount))}`,
             valueSub: <>còn nợ <DebtCell v={it.balance} /></>,
             trail: a && canEdit(a) ? (
-              <>
-                <Button size="icon" variant="ghost" aria-label="Sửa" onClick={() => onEdit(a)}><Icon name="edit" /></Button>
-                <Button size="icon" variant="ghost-danger" aria-label="Xóa" onClick={() => setConfirm(a)}><Icon name="delete" /></Button>
-              </>
+              <DropdownMenu>
+                <DropdownTrigger asChild><Button size="icon" variant="ghost" className="-mr-2.5" aria-label="Sửa / xóa"><Icon name="more_vert" /></Button></DropdownTrigger>
+                <DropdownContent>
+                  <DropdownItem onSelect={() => onEdit(a)}><Icon name="edit" />Sửa</DropdownItem>
+                  <DropdownItem onSelect={() => setConfirm(a)}><Icon name="delete" />Xóa</DropdownItem>
+                </DropdownContent>
+              </DropdownMenu>
             ) : undefined,
           };
         })} />
@@ -202,13 +207,21 @@ export function AdvancesTab({ data, ix, years, yearLabel, phone, canAdd }: { dat
 
   return (
     <>
-      <FilterBar className="sm:flex-nowrap">
+ {phone ? (
+        <>
+          <PhoneFilters active={[month, project].filter(Boolean).length} onClear={() => { setMonth(''); setProject(''); }} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm công nhân" />}>
+            <FilterSelect label="Tháng" value={month} onChange={setMonth} options={monthOpts} allLabel={`Cả kỳ (${yearLabel})`} />
+            <FilterSelect label="Công trình" value={project} onChange={setProject} options={projOpts} />
+          </PhoneFilters>
+          {canAdd ? <PhoneAction><Button variant="primary" data-testid="adv-add" onClick={() => setDraft(blank())}><Icon name="add" />Ghi tạm ứng / trả</Button></PhoneAction> : null}
+        </>
+      ) : <FilterBar className="sm:flex-nowrap">
         <FilterSelect label="Tháng" value={month} onChange={setMonth} options={monthOpts} allLabel={`Cả kỳ (${yearLabel})`} />
         <FilterSelect label="Công trình" value={project} onChange={setProject} options={projOpts} />
         <SearchBox value={q} onChange={setQ} placeholder="Tìm công nhân…" className="sm:min-w-[110px]" />
         <div className="flex-1" />
         {canAdd ? <Button variant="primary" className="shrink-0" data-testid="adv-add" onClick={() => setDraft(blank())}><Icon name="add" />Ghi tạm ứng / trả</Button> : null}
-      </FilterBar>
+      </FilterBar>}
       <KpiStrip items={[
         { label: 'Nợ cũ mang sang', value: formatMoney(T.before), sub: start === '0000-01-01' ? 'từ đầu' : `trước ${vn(start)}` },
         { label: 'Ứng trong kỳ (+)', value: formatMoney(T.adv), sub: periodLabel },
@@ -217,17 +230,17 @@ export function AdvancesTab({ data, ix, years, yearLabel, phone, canAdd }: { dat
       ]} />
       <Card>
         {rows.length === 0 ? <EmptyState icon="account_balance_wallet" title="Chưa có công nợ phát sinh trong kỳ này" /> : phone ? (
-          <div className="grid gap-2 p-2">
+          <MobileList bare>
             {rows.map((r) => {
               const w = data.workerById.get(r.workerId);
               return (
                 <MobileCard key={r.workerId} onClick={() => setHist(r.workerId)}>
                   <MobileRow><span className="flex min-w-0 items-center gap-2"><b className="truncate">{w?.name ?? '?'}</b><RoleTag role={w?.role} /></span><DebtCell v={r.total} /></MobileRow>
-                  <MobileRow meta><span>Cũ {formatMoney(r.before)} · +{formatMoney(r.advances)} · −{formatMoney(r.repays)}</span></MobileRow>
+                  <MobileRow meta><span>{r.before ? `Nợ cũ ${formatMoney(r.before)} · ` : ''}Ứng {formatMoney(r.advances)} · Trả {formatMoney(r.repays)}</span><Icon name="chevron_right" className="text-faint" /></MobileRow>
                 </MobileCard>
               );
             })}
-          </div>
+          </MobileList>
         ) : (
           <div className="tbl">
             <table data-testid="adv-table">

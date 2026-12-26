@@ -135,6 +135,6 @@ test('Điện thoại: mục Thêm 6 ô, dải tab con cuộn trong khung', asyn
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await page.screenshot({ path: `${SHOTS}/thu-lai-390.png` });
   await page.locator('[data-bottom="ai"]').click();
-  await page.getByRole('link', { name: 'Nhập tay' }).click();
+  await page.locator('[data-bottom="chiphi"]').click();
   await expect(page).toHaveURL(/\/chi-phi\/nhap$/);
 });

@@ -82,11 +82,12 @@ test('số hợp đồng, bảo hành tự vào bảng quyết toán; mở hồ 
 test('điện thoại; xóa → Thùng rác → khôi phục; kế toán không đọc được', async ({ page }) => {
   await open(page, 390, 844);
   await page.goto('/thu-lai/ho-so');
-  await page.getByPlaceholder('Tìm công trình, tên tệp…').fill('E2E HS');
+  await page.getByPlaceholder('Tìm công trình, tệp').fill('E2E HS');
   await expect(page.getByTestId('project-file')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: `${SHOTS}/ho-so-390.png` });
-  await page.getByRole('button', { name: /^Xóa DU TOAN/ }).click();
+  await page.getByRole('button', { name: /^Thao tác DU TOAN/ }).click();
+  await page.getByRole('menuitem', { name: 'Xóa' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Xóa', exact: true }).click();
   await expect.poll(async () => (await live()).length).toBe(0);
   await page.setViewportSize({ width: 1440, height: 900 });

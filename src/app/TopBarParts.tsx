@@ -36,7 +36,7 @@ export function YearPicker({ compact = false, tiny = false }: { compact?: boolea
         <button
           type="button"
           aria-label="Chọn năm"
-          className={tiny ? 'inline-flex h-[34px] shrink-0 items-center gap-0.5 rounded-lg border border-line bg-surface pr-1 pl-2 text-[13px] font-semibold whitespace-nowrap' : 'inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] whitespace-nowrap'}
+          className={tiny ? 'inline-flex h-11 shrink-0 items-center gap-0.5 rounded-lg border border-line bg-surface pr-1.5 pl-3 text-[14px] font-semibold whitespace-nowrap' : 'inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] whitespace-nowrap'}
         >
           {tiny ? null : <Icon name="event" className="text-[17px] text-faint" />}
           <span data-testid="year-label">{compact && years !== 'all' && years.length > 1 ? `${years.length} năm` : label}</span>

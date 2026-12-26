@@ -4,8 +4,10 @@ import { flushSync } from 'react-dom';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Icon } from '@/components/ui/button';
 import { Combo } from '@/components/ui/combo';
+import { DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger } from '@/components/ui/dropdown';
+import { MobileList, PhoneAction, PhoneHeaderActions } from '@/components/ui/phone';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { FilterBar, FilterSelect, KpiStrip, Money } from '@/components/ui/data';
+import { FilterBar, FilterSelect, KpiStrip, Money, PhoneKpis } from '@/components/ui/data';
 import { Input, MoneyInput } from '@/components/ui/input';
 import { Card, EmptyState, Note, PageHeader } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
@@ -207,26 +209,27 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
     const last = lastWeekOf.get(projectId);
     if (closed && !week && last && !dirtyRef.current) onNavigate({ weekStart: last });
   }, [projectId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const linesPerWeek = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const l of data.lines) m.set(l.week_id, (m.get(l.week_id) ?? 0) + 1);
-    return m;
-  }, [data.lines]);
-  const weekJump = projectWeeks.length ? (
-    <FilterSelect label={`Tuần đã chấm (${projectWeeks.length})`} value={week ? weekStart : ''} onChange={(v) => { if (v) go({ weekStart: v }); }}
-      allLabel={week ? null : '— chọn tuần —'} className="max-w-full"
-      options={projectWeeks.map((w) => ({ value: w.week_start, label: `${weekRangeLabel(w.week_start)} · ${linesPerWeek.get(w.id) ?? 0} người` }))} />
+  /** Mũi tên đổi tuần. Công trình đã quyết toán (chỉ xem): nhảy thẳng giữa các tuần CÓ chấm, khỏi bấm qua tuần trống */
+  const step = (dir: -1 | 1) => {
+    const known = closed ? (dir < 0 ? projectWeeks.find((w) => w.week_start < weekStart) : [...projectWeeks].reverse().find((w) => w.week_start > weekStart)) : null;
+    if (closed && projectWeeks.length) { if (known) go({ weekStart: known.week_start }); return; }
+    go({ weekStart: shiftWeek(weekStart, dir) });
+  };
+  /** Tuần đang xem trống: cho nhảy tới tuần chấm gần nhất của công trình (thay ô "Tuần đã chấm", bỏ 26/12/2026) */
+  const lastWeek = projectWeeks[0]?.week_start;
+  const jumpLast = !week && !rows.length && lastWeek && lastWeek !== weekStart ? (
+    <Button variant="ghost" className="h-auto min-h-9 text-accent max-sm:min-h-11 max-sm:whitespace-normal" data-testid="cc-last-week" onClick={() => go({ weekStart: lastWeek })}><Icon name="history" />Xem tuần chấm gần nhất: {weekRangeLabel(lastWeek)}</Button>
   ) : null;
 
   const weekNav = (
-    <span className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface">
-      <button type="button" aria-label="Tuần trước" className="px-2 py-1.5 text-muted" onClick={() => go({ weekStart: shiftWeek(weekStart, -1) })}><Icon name="chevron_left" /></button>
-      <label className="relative cursor-pointer">
-        <b className="num px-1.5 text-[13px] whitespace-nowrap" data-testid="cc-week">{weekRangeLabel(weekStart)}</b>
-        <input type="date" aria-label="Chọn ngày trong tuần" className="absolute inset-0 cursor-pointer opacity-0" value={weekStart}
+    <span className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface max-sm:flex max-sm:h-11 max-sm:justify-between">
+      <button type="button" aria-label="Tuần trước" className="px-2 py-1.5 text-muted max-sm:grid max-sm:h-full max-sm:w-14 max-sm:place-items-center" onClick={() => step(-1)}><Icon name="chevron_left" /></button>
+      <label className="relative cursor-pointer max-sm:grid max-sm:h-full max-sm:flex-1 max-sm:place-items-center">
+        <b className="num px-1.5 text-[13px] whitespace-nowrap max-sm:text-[16px] max-sm:font-semibold" data-testid="cc-week">{weekRangeLabel(weekStart)}</b>
+        <input type="date" aria-label="Chọn ngày trong tuần" className="absolute inset-0 cursor-pointer text-[16px] opacity-0" value={weekStart}
           onChange={(e) => { if (e.target.value) go({ weekStart: weekStartOf(e.target.value) }); }} />
       </label>
-      <button type="button" aria-label="Tuần sau" className="px-2 py-1.5 text-muted" onClick={() => go({ weekStart: shiftWeek(weekStart, 1) })}><Icon name="chevron_right" /></button>
+      <button type="button" aria-label="Tuần sau" className="px-2 py-1.5 text-muted max-sm:grid max-sm:h-full max-sm:w-14 max-sm:place-items-center" onClick={() => step(1)}><Icon name="chevron_right" /></button>
     </span>
   );
   const projectSel = <FilterSelect label="Công trình" value={projectId} onChange={pickProject} options={projectOpts} allLabel={projectId ? null : 'Chọn công trình'} className="max-w-full" />;
@@ -257,55 +260,70 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
       {!canAdd ? <Note icon="lock">Tài khoản chỉ được xem chấm công.</Note> : null}
       {canAdd && closed ? (
         <Note icon="lock">Công trình đã quyết toán — <b>chỉ xem</b>
-          {projectWeeks.length ? <> ({projectWeeks.length} tuần, {weekRangeLabel(projectWeeks[projectWeeks.length - 1]!.week_start)} → {weekRangeLabel(projectWeeks[0]!.week_start)})</> : null}.
-          Chọn tuần ở ô “Tuần đã chấm”. Cần sửa thì đổi trạng thái công trình về “Hoàn thành” ở tab Công Trình.</Note>
+{projectWeeks.length ? <>. Bấm mũi tên để xem {projectWeeks.length} tuần đã chấm</> : null}. Cần sửa thì đổi trạng thái về “Hoàn thành”.</Note>
       ) : null}
-      {!week && saved.length === 0 && rows.length === 0 ? null : !week ? <Note icon="edit_note">Tuần này của công trình chưa lưu — bấm <b>Lưu tuần</b> để ghi.</Note> : null}
-      {dirty && week ? <Note icon="edit_note">Có thay đổi chưa lưu.</Note> : null}
+      {phone || (!week && saved.length === 0 && rows.length === 0) ? null : !week ? <Note icon="edit_note">Tuần này của công trình chưa lưu — bấm <b>Lưu tuần</b> để ghi.</Note> : null}
+      {!phone && dirty && week ? <Note icon="edit_note">Có thay đổi chưa lưu.</Note> : null}
       {otherSaved && dirty ? <Note icon="sync_problem">Tuần này vừa được người khác lưu trên máy khác. Bảng vẫn giữ phần đang sửa — bấm <b>Lưu tuần</b> sẽ ghi đè bản của họ; muốn xem bản mới thì đổi sang tuần khác rồi quay lại (bỏ phần đang sửa).</Note> : null}
     </>
   );
 
   if (phone) {
+    const people = rows.filter((r) => r.name.trim()).length;
+    const canPaste = !readOnly && !!clip?.length;
     return (
       <>
-        <div className="grid gap-2">
-          <div className="flex min-w-0 items-center gap-2 [&>span:first-child]:shrink-0">{weekNav}
-            {rows.length ? (
-              <span className="min-w-0 flex-1 text-right text-[12px] leading-tight text-muted">
-                {cDay(totals.dayUnits)} công · <b className="num text-[14px] text-fg" data-testid="cc-net-total">{formatMoney(totals.netPay)}</b>
-              </span>
-            ) : <span hidden data-testid="cc-net-total">{formatMoney(totals.netPay)}</span>}
-          </div>
-          {projectSel}
-          {weekJump}
-          {status}
-          {rows.length === 0 ? <div className="rounded-[var(--r)] border border-dashed border-line px-3.5 py-3 text-center text-[12.5px] text-muted">Tuần này chưa có công nhân.</div> : null}
+        {rows.length || canPaste || week?.sheet_image_path || attachPhoto ? (
+          <PhoneHeaderActions>
+            <DropdownMenu>
+              <DropdownTrigger asChild><Button size="icon" aria-label="Thao tác tuần" data-testid="cc-menu" className="border-transparent bg-transparent text-fg"><Icon name="more_vert" className="!text-[22px]" /></Button></DropdownTrigger>
+              <DropdownContent>
+                {rows.length ? <DropdownItem onSelect={doCopy}><Icon name="content_copy" />Copy tuần</DropdownItem> : null}
+                {canPaste ? <DropdownItem onSelect={doPaste}><Icon name="content_paste" />Dán tuần</DropdownItem> : null}
+                {week && !dirty ? <DropdownItem onSelect={doSlip}><Icon name="chat" />Phiếu lương Zalo</DropdownItem> : null}
+              </DropdownContent>
+            </DropdownMenu>
+          </PhoneHeaderActions>
+        ) : null}
+        {weekNav}
+        {projectSel}
+        {status}
+        <span hidden data-testid="cc-net-total">{formatMoney(totals.netPay)}</span>
+        {rows.length ? <PhoneKpis items={[{ label: 'Tổng công', value: cDay(totals.dayUnits), sub: `${people} công nhân` }, { label: 'Thực lãnh', value: formatMoney(totals.netPay), tone: 'pos', sub: totals.allowance + totals.retail ? `gồm phụ cấp, HĐ lẻ ${formatMoney(totals.allowance + totals.retail)}` : undefined }]} /> : null}
+        <MobileList>
+          {rows.length === 0 ? (
+            <EmptyState icon="calendar_month" title="Tuần này chưa chấm công">
+              {jumpLast}
+              {canPaste ? <Button className="mt-2" onClick={doPaste}><Icon name="content_paste" />Dán tuần đã copy</Button> : null}
+            </EmptyState>
+          ) : null}
           {rows.map((r) => {
             const c = calcSheetRow(toCalcRow(r));
             const open = openRow === r.key;
             return (
-              <div key={r.key} data-row={r.key} className={cn('grid gap-2 rounded-[var(--r)] border bg-surface px-3 py-2.5', bad.includes(r.key) ? 'border-bad' : 'border-line')}>
-                <div className="flex items-center gap-2">
-                  {r.name && !open ? <b className="min-w-0 flex-1 truncate text-[14px]">{r.name}</b> : (
+              <div key={r.key} data-row={r.key} className={cn('grid gap-2 px-3.5 py-3', bad.includes(r.key) && 'bg-bad-soft')}>
+                <div className="flex min-w-0 items-center gap-2">
+                  {r.name && !open ? <b className="min-w-0 flex-1 truncate text-[16px] font-semibold">{r.name}</b> : (
                     <div className="min-w-0 flex-1"><Combo aria-label="Tên công nhân" placeholder="Tên công nhân…" value={r.name} onChange={(v) => setName(r.key, v)} items={workers} groupLabel="Công nhân" onCreate={canAdd ? createName : undefined} disabled={readOnly} /></div>
                   )}
                   <RoleTag role={r.role} />
-                  <button type="button" aria-label="Sửa chi tiết" className="text-muted" onClick={() => setOpenRow(open ? null : r.key)}><Icon name={open ? 'expand_less' : 'tune'} /></button>
+                  {open ? null : <b className="num text-[15px] font-semibold">{formatMoney(c.netPay)}</b>}
+                  <button type="button" aria-label="Sửa chi tiết" aria-expanded={open} className="-mr-2 grid h-10 w-9 shrink-0 place-items-center text-muted" onClick={() => setOpenRow(open ? null : r.key)}><Icon name={open ? 'expand_less' : 'expand_more'} className="!text-[22px]" /></button>
                 </div>
-                <div className="grid grid-cols-7 gap-1">
+                <div className="grid grid-cols-7 gap-1.5">
                   {r.days.map((v, i) => (
-                    <button key={i} type="button" disabled={readOnly} aria-label={`${DAY_LABELS[i]} ${r.name}`}
-                      className={cn('grid h-11 place-items-center rounded-lg border border-line text-[14px] font-bold', v >= 1 ? 'border-transparent bg-good-soft text-good' : v > 0 ? 'border-transparent bg-warn-soft text-warn' : 'text-faint')}
+                    <button key={i} type="button" disabled={readOnly} aria-label={`${DAY_LABELS[i]} ${r.name}`} className="grid min-w-0 gap-1 text-center"
                       onClick={() => { if (isOddUnit(v)) typeDay(r.key, i); else setRow(r.key, { days: r.days.map((x, j) => (j === i ? cycleDayUnit(x) : x)) }); }}>
-                      <small className="text-[10px] font-medium text-muted">{DAY_LABELS[i]}</small>{dayText(v)}
+                      <small className="text-[12px] text-muted">{DAY_LABELS[i]}</small>
+                      <span className={cn('grid h-11 place-items-center rounded-lg border text-[15px] font-semibold',
+                        v === 1 ? 'border-accent bg-accent text-accent-fg' : isOddUnit(v) ? 'border-warn bg-warn-soft text-warn' : v > 0 ? 'border-accent bg-accent-soft text-accent' : 'border-line font-normal text-faint')}>{v ? dayText(v) : '–'}</span>
                     </button>
                   ))}
                 </div>
                 {open ? (
-                  <div className="grid grid-cols-2 gap-2 text-[12px] text-muted">
+                  <div className="grid grid-cols-2 gap-2.5 text-[13px] text-muted">
                     <div className="col-span-2 grid gap-1">Gõ số công (được số lẻ: 1,3 · 0,75)
-                      <div className="grid grid-cols-7 gap-1">
+                      <div className="grid grid-cols-7 gap-1.5">
                         {r.days.map((v, d) => (
                           <PhoneDayInput key={d} day={d} label={`Số công ${DAY_LABELS[d]} ${r.name}`} value={v} disabled={readOnly}
                             onChange={(nv) => setRow(r.key, { days: r.days.map((x, j) => (j === d ? nv : x)) })} />
@@ -319,35 +337,31 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
                         <label className="grid gap-1">HĐ mua lẻ<MoneyInput aria-label="HĐ mua lẻ" value={r.retail} onChange={(v) => setRow(r.key, { retail: v })} disabled={readOnly} /></label>
                         <label className="col-span-2 grid gap-1">Nội dung<Input aria-label="Nội dung" value={r.note} onChange={(e) => setRow(r.key, { note: e.target.value })} disabled={readOnly} /></label>
                       </>
-                    ) : !readOnly ? (
-                      <Button variant="ghost" size="sm" className="col-span-2 justify-self-start" onClick={() => setPhoneExtras(r.key)}><Icon name="add" />Thêm… (phụ cấp, HĐ lẻ, nội dung)</Button>
                     ) : null}
-                    {!readOnly ? <Button variant="ghost-danger" size="sm" className="col-span-2 justify-self-start" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Icon name="delete" />Bỏ khỏi tuần</Button> : null}
+                    {!readOnly ? (
+                      <div className="col-span-2 flex flex-wrap justify-between gap-2">
+                        {phoneExtras === r.key || r.allowance || r.retail || r.note.trim() ? <span /> : <Button variant="ghost" size="sm" className="-ml-2 text-accent" onClick={() => setPhoneExtras(r.key)}><Icon name="add" />Phụ cấp, HĐ lẻ, nội dung</Button>}
+                        <Button variant="ghost-danger" size="sm" className="-mr-2" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Icon name="delete" />Bỏ khỏi tuần</Button>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
-                <div className="flex items-center justify-between text-[12px] text-muted">
+                <div className="flex items-center justify-between text-[13px] text-muted">
                   <span>{cDay(c.dayUnits)} công × {formatMoney(r.wage)}{r.deduction ? ` · trừ ${formatMoney(r.deduction)}` : ''}{r.allowance || r.retail ? ` · +${formatMoney(r.allowance + r.retail)}` : ''}</span>
-                  <b className="num text-[13px] text-fg">{formatMoney(c.netPay)}</b>
+                  {open ? <b className="num text-[15px] font-semibold text-fg">{formatMoney(c.netPay)}</b> : null}
                 </div>
               </div>
             );
           })}
-          {/* Nút gọn một hàng: Thêm thợ · Dán tuần (khi đã copy) · Copy tuần (khi tuần có thợ).
-              Điện thoại bỏ nút Zalo (13/11/2026) — phiếu lương Zalo làm ở tab Tổng lương */}
-          {week?.sheet_image_path ? <ReceiptPhotoButton path={week.sheet_image_path} label="Xem ảnh phiếu chấm công" className="w-full justify-center border border-line" /> : null}
-          {attachPhoto ? <AttachReceiptButton block {...attachPhoto} className="w-full justify-center border border-line" /> : null}
-          <div className="flex min-w-0 gap-2 [&>button]:min-w-0 [&>button]:flex-1">
-            {!readOnly ? <Button onClick={addRow} aria-label="Thêm công nhân"><Icon name="person_add" />Thêm thợ</Button> : null}
-            {!readOnly && clip?.length ? <Button onClick={doPaste}><Icon name="content_paste" />Dán tuần</Button> : null}
-            {rows.length ? <Button data-testid="cc-copy-phone" onClick={doCopy}><Icon name="content_copy" />Copy tuần</Button> : null}
-          </div>
-          {!readOnly && (rows.length || week) ? (
-            <button type="button" data-testid="cc-save-phone" disabled={save.isPending} onClick={doSave}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-[var(--r)] bg-accent text-[15px] font-bold text-accent-fg disabled:opacity-60">
-              <Icon name="save" />{save.isPending ? 'Đang lưu…' : 'Lưu tuần'}
-            </button>
-          ) : null}
-        </div>
+          {!readOnly ? <button type="button" aria-label="Thêm công nhân" onClick={addRow} className="flex h-12 w-full items-center gap-2 px-3.5 text-[15px] font-medium text-accent active:bg-surface-2"><Icon name="person_add" className="!text-[22px]" />Thêm công nhân</button> : null}
+        </MobileList>
+        {week?.sheet_image_path ? <ReceiptPhotoButton path={week.sheet_image_path} label="Xem ảnh phiếu chấm công" className="w-full justify-center border border-line" /> : null}
+        {attachPhoto ? <AttachReceiptButton block {...attachPhoto} className="w-full justify-center border border-line" /> : null}
+        {!readOnly && (rows.length || week) ? (
+          <PhoneAction note={dirty ? 'Có thay đổi chưa lưu' : undefined}>
+            <Button variant="primary" data-testid="cc-save-phone" disabled={save.isPending} onClick={doSave}><Icon name="save" />{save.isPending ? 'Đang lưu…' : 'Lưu tuần'}</Button>
+          </PhoneAction>
+        ) : null}
         {dialogs}
       </>
     );
@@ -364,7 +378,6 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
       <FilterBar>
         {weekNav}
         {projectSel}
-        {weekJump}
         <ReceiptPhotoButton path={week?.sheet_image_path} />
         {attachPhoto ? <AttachReceiptButton {...attachPhoto} /> : null}
         <div className="flex-1" />
@@ -383,7 +396,7 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
       {status}
       <Card>
         {rows.length === 0 ? (
-          <EmptyState icon="calendar_month" title="Tuần này chưa có chấm công">{readOnly ? 'Chọn tuần / công trình khác.' : 'Bấm “Thêm công nhân” hoặc “Dán tuần” (sau khi Copy tuần trước).'}</EmptyState>
+          <EmptyState icon="calendar_month" title="Tuần này chưa có chấm công">{readOnly ? 'Chọn tuần / công trình khác.' : 'Bấm “Thêm công nhân” hoặc “Dán tuần” (sau khi Copy tuần trước).'}{jumpLast ? <div className="pt-2">{jumpLast}</div> : null}</EmptyState>
         ) : (
           <div className="tbl">
             <table data-testid="cc-table">

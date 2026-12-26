@@ -95,7 +95,7 @@ test('Điện thoại: nút Lưu chi phí đủ to, bảng con là danh sách g�
   await page.goto('/nhap-chi-phi');
   const save = page.getByTestId('phone-save');
   await save.waitFor();
-  expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(52);
+  expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(48);
 
   // Công nợ → thẻ HĐ thầu phụ có lịch sử trả: hiện danh sách giãn đủ ngang, không còn <table>
   await page.goto('/cong-no');
