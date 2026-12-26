@@ -231,7 +231,7 @@ function BackupCard({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <Card>
-      <CardHeader title="Sao lưu" sub="tự động mỗi đêm khi bật (xem scripts/backup-nightly.ts), giữ 30 bản"
+      <CardHeader title="Sao lưu" sub="tự động mỗi đêm khoảng 2 giờ sáng, giữ 30 bản gần nhất"
         actions={isAdmin ? <Button variant="primary" disabled={create.isPending} onClick={() => void create.mutateAsync(undefined).then(() => toast('Đã lưu bản sao lưu'), (e: Error) => toast(e.message, 'error'))}><Icon name="backup" />Sao lưu ngay</Button> : null} />
       {q.isPending ? <LoadingState /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         : q.data.length === 0 ? <EmptyState icon="backup" title="Chưa có bản sao lưu nào">{isAdmin ? 'Bấm "Sao lưu ngay" để lưu một bản trong kho.' : null}</EmptyState>
