@@ -82,14 +82,14 @@ isOneToOne: false
                   ]
                 },"companies": {
                   Row: {
-                    "created_at": string,"deleted_at": string | null,"id": string,"logo_url": string | null,"name": string,"short_name": string | null,"slug": string,"updated_at": string
+                    "created_at": string,"deleted_at": string | null,"disabled_modules": (string)[],"id": string,"logo_url": string | null,"name": string,"short_name": string | null,"slug": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"deleted_at"?: string | null,"id"?: string,"logo_url"?: string | null,"name": string,"short_name"?: string | null,"slug": string,"updated_at"?: string
+                    "created_at"?: string,"deleted_at"?: string | null,"disabled_modules"?: (string)[],"id"?: string,"logo_url"?: string | null,"name": string,"short_name"?: string | null,"slug": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"deleted_at"?: string | null,"id"?: string,"logo_url"?: string | null,"name"?: string,"short_name"?: string | null,"slug"?: string,"updated_at"?: string
+                    "created_at"?: string,"deleted_at"?: string | null,"disabled_modules"?: (string)[],"id"?: string,"logo_url"?: string | null,"name"?: string,"short_name"?: string | null,"slug"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     

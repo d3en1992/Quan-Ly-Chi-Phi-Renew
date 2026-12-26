@@ -1,20 +1,21 @@
-// Trang "không có quyền", "không tìm thấy", và các màn riêng của điện thoại (Thêm, Tổng quan, Chụp)
+// Trang "không có quyền", "không tìm thấy", và các màn riêng của điện thoại (Thêm)
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '@/components/ui/button';
 import { Card, EmptyState, Note } from '@/components/ui/misc';
 import { useAccess, useAuth } from '@/app/auth';
-import { canSeeModule, desktopOnlyNames, findSub, PHONE_HOME_SHORTCUTS, phoneMoreTiles, subPath } from '@/app/nav';
+import { desktopOnlyNames, firstVisiblePath, phoneTabs } from '@/app/nav';
 import { toggleTheme } from '@/app/theme';
 import { Avatar, RenameSheet } from '@/app/TopBarParts';
-import { hasLevel } from '@/lib/permissions';
-import { DashboardPage } from '@/features/reports/DashboardPage';
 
 export function BlockedPage() {
+  const { access } = useAuth();
+  const home = access ? firstVisiblePath(access.permissions) : '';
   return (
     <Card>
       <EmptyState icon="lock" title="Không có quyền xem mục này">
-        Nhờ Admin mở quyền ở Cài Đặt › Phân quyền.
+        Mục này đang ẩn với tài khoản của bạn, hoặc đang tắt cho cả công ty. Cần dùng thì nhờ Admin mở ở Cài Đặt › Phân quyền.
+        {home && home !== '/khong-co-quyen' ? <div className="pt-2"><Link to="/" className="text-accent">Về trang đầu</Link></div> : null}
       </EmptyState>
     </Card>
   );
@@ -54,7 +55,7 @@ export function PhoneMorePage() {
   const { signOut } = useAuth();
   const navigate = useNavigate();
   const [renameOpen, setRenameOpen] = useState(false);
-  const tiles = phoneMoreTiles(access.permissions);
+  const tiles = phoneTabs(access.permissions).more;
   const locked = desktopOnlyNames(access.permissions);
   const row = 'flex w-full items-center gap-3 border-t border-line-soft px-3.5 py-3 text-left text-[14px] active:bg-surface-2';
   const rowIcon = 'text-[20px] text-muted';
@@ -87,40 +88,3 @@ export function PhoneMorePage() {
     </>
   );
 }
-
-/** Điện thoại: Tổng quan = số liệu Dashboard (nếu có quyền xem) + lối tắt các việc hay làm */
-export function PhoneHomePage() {
-  const access = useAccess();
-  const navigate = useNavigate();
-  const canDashboard = hasLevel(access.permissions, 'dashboard', 'view');
-  const shortcuts = PHONE_HOME_SHORTCUTS.flatMap((s) => {
-    const f = findSub(s.sub);
-    const can = (key: string) => { const x = findSub(key); return !!x && canSeeModule(access.permissions, x.sub.module) && (x.sub.key !== 'nhap' || hasLevel(access.permissions, 'expenses', 'add')); };
-    return f && can(s.sub) && !(s.unless && can(s.unless)) ? [{ ...s, path: subPath(f.item, f.sub) }] : [];
-  });
-  return (
-    <>
-      {shortcuts.length ? (
-        <div className="grid shrink-0 grid-cols-4 gap-1.5" data-testid="home-shortcuts">
-          {shortcuts.map((i) => (
-            <button key={i.sub} type="button" onClick={() => navigate(i.path, { state: { back: '/tong-quan' } })}
-              className="flex min-w-0 flex-col items-center gap-1 rounded-xl border border-line bg-surface px-1 py-2 text-[11px] leading-tight font-medium active:bg-surface-2">
-              <Icon name={i.icon} className="text-[21px] text-accent" />
-              <span className="w-full truncate text-center">{i.label}</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {canDashboard ? (
-        <DashboardPage />
-      ) : (
-        <Card>
-          <EmptyState icon="home" title={`Chào ${access.profile.display_name}`}>
-            Chọn việc cần làm ở thanh dưới hoặc mục Thêm.
-          </EmptyState>
-        </Card>
-      )}
-    </>
-  );
-}
-

@@ -48,9 +48,10 @@ export function KpiBoard({ items }: { items: (Kpi | { key: string; lines: KpiLin
           </dl>
         );
         return (
-          <div key={k.label} className="min-w-0 flex-[1_1_150px] bg-surface px-3 py-3 lg:px-3.5">
+          <div key={k.label} className="min-w-0 flex-[1_1_150px] bg-surface px-3 py-3 xl:px-3.5">
             <small className="block truncate text-[11.5px] font-medium text-muted">{k.label}</small>
-            <b className={cn('num block truncate text-[16px] leading-tight font-bold lg:text-[19px]', toneText(k.tone))}>{k.value}</b>
+            {/* Đủ chỗ cho số hàng tỷ (13 ký tự) khi 5 ô nằm chung 1 hàng ở màn 1024–1366 */}
+            <b className={cn('num block truncate text-[16px] leading-tight font-bold xl:text-[17px] 2xl:text-[19px]', toneText(k.tone))}>{k.value}</b>
             <span className="block min-h-[16px] truncate text-[11.5px] text-faint">{k.sub}</span>
           </div>
         );

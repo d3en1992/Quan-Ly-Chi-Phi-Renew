@@ -93,6 +93,20 @@ export function useAppModules() {
   });
 }
 
+/** Tắt / bật mục cho cả công ty (chỉ Admin, kho kiểm tra lại) */
+export function useSetDisabledModules() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { companyId: string; disabled: string[] }) => {
+      const { data, error } = await supabase.from('companies').update({ disabled_modules: v.disabled }).eq('id', v.companyId).select('id');
+      fail(error);
+      if (!data?.length) throw new Error('Chỉ Admin tắt / bật được mục cho cả công ty');
+    },
+    // Quyền đọc đổi theo → tải lại mọi dữ liệu
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
 function useInvalidate() {
   const qc = useQueryClient();
   return (...keys: (readonly string[])[]) =>

@@ -13,7 +13,7 @@ export const LEVEL_LABEL: Record<Level, string> = {
 export const MODULES = [
   'projects', 'expenses', 'expense_stats', 'timesheets', 'payments', 'payables',
   'cost_allocation', 'equipment', 'schedule', 'contacts',
-  'revenue', 'settlements', 'profit', 'dashboard', 'drawings', 'catalog', 'accounts',
+  'revenue', 'receipts', 'settlements', 'profit', 'dashboard', 'drawings', 'catalog', 'accounts',
 ] as const;
 export type ModuleKey = (typeof MODULES)[number];
 
@@ -26,6 +26,19 @@ export const SPECIAL_LABEL: Record<SpecialKey, string> = {
   edit_others: 'Sửa / xóa dòng người khác nhập',
   purge_trash: 'Xóa vĩnh viễn trong Thùng rác',
 };
+
+/** Mục Admin tắt được cho cả công ty (companies.disabled_modules, migration …031) */
+export const SWITCHABLE: readonly ModuleKey[] = ['equipment', 'settlements', 'profit', 'dashboard', 'cost_allocation', 'drawings'];
+
+/**
+ * Số tiền nào được hiện (26/12/2026). MỘT chỗ quyết định, mọi màn dùng chung:
+ * giá trị hợp đồng = quyền Hợp đồng chính · đã thu, còn phải thu = quyền Thu tiền · lãi / lỗ = quyền Lợi nhuận.
+ */
+export type MoneyView = { contract: boolean; received: boolean; receivable: boolean; profit: boolean };
+export function moneyView(perms: PermissionMap): MoneyView {
+  const contract = hasLevel(perms, 'revenue'), received = hasLevel(perms, 'receipts');
+  return { contract, received, receivable: contract && received, profit: hasLevel(perms, 'profit') };
+}
 
 export function levelRank(level: Level | undefined | null): number {
   return level ? LEVELS.indexOf(level) : 0;

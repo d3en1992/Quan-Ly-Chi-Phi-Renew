@@ -18,7 +18,7 @@ import {
   type DocChange, type DocLine, type DocNames, type DocSection,
 } from '@/lib/calc';
 import { formatMoney } from '@/lib/format';
-import { hasLevel } from '@/lib/permissions';
+import { hasLevel, moneyView } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { canEditRow } from '@/features/payments/shared';
 import type { ReportData } from '@/features/reports/api';
@@ -27,7 +27,7 @@ import { ConflictError, saveDoc, useCreateDoc, useDeleteDoc, useDocCache, fetchD
 import { CostPicker, type PickTab } from './CostPicker';
 import { ProjectFilesSheet } from '@/features/project-files/ProjectFiles';
 import { DocGrid } from './DocGrid';
-import { docFileName, DOC_TITLE, DOWN_TITLE, KIND_NAME, docNoFor, docOverhead, lastLaborPrices, moneyOf, priceHints, toCustomerDoc, UP_TITLE, withDocDate } from './model';
+import { advanceKnown, docFileName, DOC_TITLE, DOWN_TITLE, KIND_NAME, docNoFor, docOverhead, lastLaborPrices, moneyOf, priceHints, toCustomerDoc, UP_TITLE, withDocDate } from './model';
 import { Paper, PrintCopy, printDoc } from './Paper';
 import { PhoneLines } from './PhoneLines';
 import type { DocDraft, DocHeader, SettlementDoc } from './schema';
@@ -132,6 +132,8 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
   const { doc, setDoc, state, flush, reload, discard } = useAutosave(server, (m) => toast(`Chưa lưu được: ${m}`, 'error'));
   const [view, setView] = useState<'edit' | 'paper'>('edit');
   const seeProfit = hasLevel(access.permissions, 'profit');
+  // Không có quyền Thu tiền (Quản lý): không lấy số từ phiếu thu, chỉ gõ tay số giám đốc cho biết
+  const seeReceived = moneyView(access.permissions).received;
   const [internalOn, setInternalOn] = useState(() => { try { return localStorage.getItem(INTERNAL_KEY) !== '0'; } catch { return true; } });
   const internal = seeProfit && internalOn;
   const [pick, setPick] = useState<PickTab | null>(null);
@@ -150,7 +152,9 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
   const prices = useMemo(() => lastLaborPrices([{ ...server, ...doc }], lastLaborPrices(others, { tho: 700_000, phu: 550_000 })), [server, doc, others]);
   const used = useMemo(() => new Set([...doc.lines.up, ...doc.lines.down].map((l) => l.key).filter(Boolean)), [doc.lines]);
   const totals = docTotals(moneyOf(doc)), gain = docProfit(moneyOf(doc));
-  const paper = useMemo(() => toCustomerDoc(doc), [doc]);
+  const showAdvance = advanceKnown(doc, seeReceived);
+  const paper = useMemo(() => toCustomerDoc(doc, showAdvance), [doc, showAdvance]);
+  const setAdvance = (v: number) => setDoc((d) => ({ ...d, advance_amount: v, header: seeReceived ? d.header : { ...d.header, advanceFrom: 'hand' } }));
   const fileName = docFileName(doc, projectName);
 
   const set = <K extends keyof DocDraft>(k: K, v: DocDraft[K]) => setDoc((d) => ({ ...d, [k]: v }));
@@ -162,7 +166,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
     const lines = doc.kind === 'repair' ? diffFromCosts(doc.lines.up, buildRepairLines(doc.project_id, report, prices, names, docOverhead(report, doc.project_id)).lines) : [];
     const meta: MetaChange[] = [];
     const adv = docAdvance(rev.receipts, doc.project_id);
-    if (adv !== doc.advance_amount) meta.push({ key: 'advance', label: 'Tiền đã ứng (theo phiếu thu)', before: doc.advance_amount, after: adv });
+    if (seeReceived && adv !== doc.advance_amount) meta.push({ key: 'advance', label: 'Tiền đã ứng (theo phiếu thu)', before: doc.advance_amount, after: adv });
     const c = rev.contractOf(doc.project_id);
     if (doc.kind === 'contract' && c && mainContractTotal(c) !== doc.contract_value) meta.push({ key: 'contract', label: 'Giá trị hợp đồng', before: doc.contract_value, after: mainContractTotal(c) });
     if (!lines.length && !meta.length) { toast('Số trong bảng đang khớp với chi phí trong app'); return; }
@@ -172,8 +176,9 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
   const applyRefresh = () => {
     if (!refresh) return;
     const { on } = refresh;
+    const takeAdvance = refresh.meta.some((m) => m.key === 'advance' && on.has(m.key));
     setDoc((d) => ({
-      ...d, lines: { ...d.lines, up: applyChanges(d.lines.up, refresh.lines.filter((l) => on.has(l.key))) },
+      ...d, header: takeAdvance ? { ...d.header, advanceFrom: 'app' } : d.header, lines: { ...d.lines, up: applyChanges(d.lines.up, refresh.lines.filter((l) => on.has(l.key))) },
       advance_amount: refresh.meta.find((m) => m.key === 'advance' && on.has(m.key))?.after ?? d.advance_amount,
       contract_value: refresh.meta.find((m) => m.key === 'contract' && on.has(m.key))?.after ?? d.contract_value,
     }));
@@ -244,10 +249,11 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
         </div>
         {sumLine('TỔNG GIÁ TRỊ', formatMoney(totals.total), { strong: true, id: 'doc-total' })}
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Khách đã ứng"><MoneyInput aria-label="Khách đã ứng" value={doc.advance_amount} onChange={(v) => set('advance_amount', v)} /></Field>
+          <Field label={seeReceived ? 'Khách đã ứng' : 'Khách đã ứng (gõ tay)'}><MoneyInput aria-label="Khách đã ứng" value={showAdvance ? doc.advance_amount : 0} placeholder={seeReceived ? '0' : 'Hỏi giám đốc'} onChange={setAdvance} /></Field>
           <Field label="Giữ bảo hành"><MoneyInput aria-label="Giữ bảo hành" value={doc.warranty_amount} onChange={(v) => set('warranty_amount', v)} /></Field>
         </div>
-        {sumLine(totals.remaining < 0 ? 'ỨNG DƯ, HOÀN LẠI' : 'CÒN LẠI', formatMoney(Math.abs(totals.remaining)), { strong: true, id: 'doc-remaining', tone: totals.remaining < 0 ? 'text-bad' : 'text-good' })}
+        {showAdvance ? sumLine(totals.remaining < 0 ? 'ỨNG DƯ, HOÀN LẠI' : 'CÒN LẠI', formatMoney(Math.abs(totals.remaining)), { strong: true, id: 'doc-remaining', tone: totals.remaining < 0 ? 'text-bad' : 'text-good' })
+          : <div data-testid="doc-advance-hidden"><Note>Tiền khách đã ứng đang ẩn với tài khoản này. Chưa gõ thì tờ in dừng ở tổng giá trị; gõ số vào ô trên thì tờ in có thêm dòng đã ứng và còn lại.</Note></div>}
         {internal ? (
           <div className="grid gap-1.5 rounded-lg bg-warn-soft p-3" data-testid="doc-internal">
             <b className="text-[12px] text-warn">NỘI BỘ, KHÔNG IN RA</b>

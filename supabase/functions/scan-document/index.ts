@@ -100,20 +100,20 @@ Deno.serve(async (req) => {
     const kind: ScanRequestKind = KINDS.includes(body.kind as ScanRequestKind) ? (body.kind as ScanRequestKind) : 'auto';
     const note = String(body.note ?? '').slice(0, 500);
 
-    // Quyền theo loại: hóa đơn = Nhập ở Chi phí; tiền ứng = Nhập ở Phiếu chi; thu tiền / hợp đồng = Nhập ở Doanh thu;
+    // Quyền theo loại: hóa đơn = Nhập ở Chi phí; tiền ứng = Nhập ở Phiếu chi; thu tiền = Nhập ở Thu tiền; hợp đồng = Nhập ở Hợp đồng chính;
     // hợp đồng thầu phụ = Nhập ở Công nợ phải trả; phiếu chấm công = Nhập ở Chấm Công; CCCD = Nhập ở Danh Bạ + "Xem SĐT, số CCCD"
     const can = async (fn: 'has_permission' | 'has_special', args: Record<string, string>) => {
       const { data } = await caller.rpc(fn, args);
       return data === true;
     };
-    const [canInvoice, canPayments, canRevenue, canContacts, canSeeIds, canTimesheets, canPayables] = await Promise.all([
+    const [canInvoice, canPayments, canRevenue, canContacts, canSeeIds, canTimesheets, canPayables, canReceipts] = await Promise.all([
       can('has_permission', { module: 'expenses', level: 'add' }), can('has_permission', { module: 'payments', level: 'add' }),
       can('has_permission', { module: 'revenue', level: 'add' }), can('has_permission', { module: 'contacts', level: 'add' }),
       can('has_special', { flag: 'see_contact_ids' }), can('has_permission', { module: 'timesheets', level: 'add' }),
-      can('has_permission', { module: 'payables', level: 'add' }),
+      can('has_permission', { module: 'payables', level: 'add' }), can('has_permission', { module: 'receipts', level: 'add' }),
     ]);
     const perms: KindPermissions = {
-      invoice: canInvoice, advance: canPayments, receipt: canRevenue, contract: canRevenue,
+      invoice: canInvoice, advance: canPayments, receipt: canReceipts, contract: canRevenue,
       subcontract: canPayables, timesheet: canTimesheets, id_card: canContacts && canSeeIds, shop: canContacts,
     };
     const allowed = kind === 'auto' || kind === 'save_info' ? promptKinds(kind, perms).some((k) => perms[k]) : !!perms[kind];

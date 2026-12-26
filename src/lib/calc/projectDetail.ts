@@ -5,7 +5,8 @@ import { buildCostEntries, type ProjectProfit } from './profit';
 import { subcontractPayables, subcontractTotal } from './payables';
 import type { BreakdownItem } from './stats';
 import type { CalcData, CalcPayment, CalcSubcontract } from './types';
-import { inYearLoose, type YearFilter } from './year';
+import { timesheetCostEntries } from './timesheet';
+import { inYearLoose, timesheetWeekInYear, type YearFilter } from './year';
 
 type Scope = Pick<CalcData, 'expenses' | 'timesheetWeeks' | 'timesheetLines' | 'payments' | 'paymentAllocations'>;
 
@@ -118,4 +119,19 @@ export function subcontractorStandings(contracts: readonly CalcSubcontract[], pa
     out.set(h.subcontractor_id, s);
   }
   return out;
+}
+
+export type ProjectWeekRow = { weekId: string; weekStart: string; workers: number; dayUnits: number; amount: number };
+
+/** Các tuần đã chấm công của 1 công trình, mới nhất trước. `amount` = tiền công vào chi phí công trình (cùng công thức cột A; không gồm hóa đơn mua lẻ). */
+export function projectWeeks(projectId: string, data: Pick<CalcData, 'timesheetWeeks' | 'timesheetLines'>, years: YearFilter): ProjectWeekRow[] {
+  const weeks = data.timesheetWeeks.filter((w) => w.project_id === projectId && timesheetWeekInYear(w.week_start, years));
+  const ids = new Set(weeks.map((w) => w.id));
+  const lines = data.timesheetLines.filter((l) => ids.has(l.week_id));
+  const wage = new Map(timesheetCostEntries(weeks, lines).filter((c) => c.source === 'wage').map((c) => [c.week_id, c.amount]));
+  return weeks.map((w) => {
+    const mine = lines.filter((l) => l.week_id === w.id);
+    const units = mine.map((l) => l.day_units.reduce<number>((s, u) => s + (u || 0), 0));
+    return { weekId: w.id, weekStart: w.week_start, workers: units.filter((u) => u > 0).length, dayUnits: units.reduce((s, u) => s + u, 0), amount: wage.get(w.id) ?? 0 };
+  }).filter((r) => r.workers > 0 || r.amount > 0).sort((a, b) => b.weekStart.localeCompare(a.weekStart));
 }

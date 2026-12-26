@@ -1,4 +1,5 @@
 // Bố cục máy tính (≥1024: menu trái đầy đủ chữ) và máy tính bảng / Z Fold mở (640–1023: menu cột biểu tượng)
+import { Fragment } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AI_GRADIENT, AiBadge } from '@/components/ui/ai-badge';
 import { Icon } from '@/components/ui/button';
@@ -9,7 +10,7 @@ import { CommandPalette, useGlobalSearchState } from './CommandPalette';
 import { useSearchFocus } from './search-intent';
 import { visibleTabs, type NavItem } from './nav';
 import { AccountMenu, YearPicker } from './TopBarParts';
-import { ReadOnlyBanner } from './ReadOnlyBanner';
+import { PreviewBanner, ReadOnlyBanner } from './ReadOnlyBanner';
 
 function SideLink({ item, compact }: { item: NavItem; compact: boolean }) {
   const { pathname } = useLocation();
@@ -88,8 +89,12 @@ export function DesktopShell({ compact }: { compact: boolean }) {
           )}
         </div>
         <nav className={cn('flex flex-col gap-0.5', compact && 'items-center')}>
-          {main.map((i) => (
-            <SideLink key={i.key} item={i} compact={compact} />
+          {main.map((i, n) => (
+            <Fragment key={i.key}>
+              {/* Đường ngăn nhóm: chỉ có giữa hai nhóm còn tab hiện, nên ẩn hết một nhóm thì đường kẻ cũng mất */}
+              {n > 0 && main[n - 1]!.group !== i.group ? <hr data-nav-sep className={cn('my-1.5 border-0 border-t border-line-soft', compact ? 'w-8' : 'mx-2')} /> : null}
+              <SideLink item={i} compact={compact} />
+            </Fragment>
           ))}
         </nav>
         <div className="flex-1" />
@@ -122,6 +127,7 @@ export function DesktopShell({ compact }: { compact: boolean }) {
         </div>
         <main className={cn('flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto', compact ? 'px-4 pt-[18px] pb-8' : 'px-6 pt-[22px] pb-10')}>
           <OfflineBanner />
+          <PreviewBanner />
           <ReadOnlyBanner />
           <Outlet />
         </main>

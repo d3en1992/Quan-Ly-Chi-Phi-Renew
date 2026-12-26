@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { docGroup, docItem } from '@/lib/calc';
 import { buildDocWorkbook } from './export-excel';
 import { setDocCell } from './DocGrid';
-import { docFileName, docNoFor, moveLine, stepTarget, toCustomerDoc, withDocDate } from './model';
+import { advanceKnown, docFileName, docNoFor, moveLine, stepTarget, toCustomerDoc, withDocDate } from './model';
 import { paginate, wrapLines, type PageUnit } from './paginate';
 import type { DocDraft } from './schema';
 
@@ -56,6 +56,23 @@ describe('file Excel gửi khách', () => {
     expect(evaluate(ws, amountOf(/^TỔNG GIÁ TRỊ CÔNG TRÌNH/))).toBe(1_777_000_000);
     expect(evaluate(ws, amountOf(/^CÒN LẠI/))).toBe(167_000_000);
     ws.eachRow((row) => row.eachCell((c) => { if (c.formula) expect(evaluate(ws, c.address), c.address).toBe(c.result); }));
+  });
+  it('người không có quyền Thu tiền: file dừng ở tổng giá trị, không có số đã ứng, còn lại', async () => {
+    for (const d of [contract(), phuong()]) {
+      expect(d.advance_amount).toBeGreaterThan(0);
+      expect(advanceKnown(d, true)).toBe(true);
+      expect(advanceKnown(d, false)).toBe(false);
+      expect(advanceKnown({ ...d, header: { ...d.header, advanceFrom: 'hand' } }, false)).toBe(true);
+      const doc = toCustomerDoc(d, false);
+      expect(doc.summary.map((s) => s.key)).not.toContain('advance');
+      expect(doc.summary.map((s) => s.key)).not.toContain('remaining');
+      expect(doc.summary.find((s) => s.key === 'total')!.amount).toBeGreaterThan(0);
+      const wb = await buildDocWorkbook(doc), ws = wb.worksheets[0]!;
+      let text = '';
+      ws.eachRow((row) => row.eachCell((c) => { text += ` ${c.text}`; if (c.formula) expect(evaluate(ws, c.address), c.address).toBe(c.result); }));
+      expect(text).not.toMatch(/ỨNG|đã ứng|CÒN LẠI/);
+      expect(text).not.toContain(String(d.advance_amount));
+    }
   });
   it('sửa chữa làm tròn lên 100.000 và ứng dư', async () => {
     const d = phuong();

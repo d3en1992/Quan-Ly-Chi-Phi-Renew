@@ -16,13 +16,13 @@ export const E2E_ACCOUNTS: {
   { username: 'e2e.moi', displayName: 'E2E MỚI', roleKey: 'accountant', mockRole: 'ketoan', mustChange: true },
 ];
 
-// Menu 11 tab (25/12/2026: ẩn Tiến độ, Thiết Bị vào Cài Đặt): tab bị ẩn theo bảng quyền mặc định
+// Menu 12 tab (26/12/2026: Thiết Bị, Lợi Nhuận là tab riêng; Dashboard tắt cho cả công ty): tab bị ẩn theo bảng quyền mặc định
 export const MOCK_HIDE: Record<string, string[]> = {
   admin: [],
   giamdoc: [],
-  quanly: ['banve'],
-  ketoan: ['thulai', 'kehoach', 'dashboard', 'banve'],
-  chixem: ['chamcong', 'thauphu', 'thulai', 'quyettoan_tab', 'kehoach', 'dashboard', 'banve', 'trolyai'],
+  quanly: ['loinhuan', 'banve'],
+  ketoan: ['thietbi', 'quyettoan_tab', 'thulai', 'loinhuan', 'kehoach', 'banve'],
+  chixem: ['chamcong', 'thauphu', 'thietbi', 'quyettoan_tab', 'thulai', 'loinhuan', 'kehoach', 'banve', 'trolyai'],
 };
 
-export const ALL_NAV_KEYS = ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'thulai', 'quyettoan_tab', 'kehoach', 'dashboard', 'banve', 'trolyai', 'caidat'];
+export const ALL_NAV_KEYS = ['congtrinh', 'chamcong', 'chiphi', 'thauphu', 'thietbi', 'quyettoan_tab', 'thulai', 'loinhuan', 'kehoach', 'banve', 'trolyai', 'caidat'];

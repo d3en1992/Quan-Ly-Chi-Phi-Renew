@@ -153,7 +153,7 @@ test('Điện thoại 390: nút Chụp → hợp đồng (giả lập) → khác
   await page.setViewportSize({ width: 390, height: 844 });
   const errors = watchConsole(page);
   await login(page, 'e2e.admin');
-  await page.goto('/tong-quan');
+  await page.goto('/cong-trinh');
   await page.locator('[data-bottom="ai"]').click();
   await expect(page.getByTestId('capture-form')).toBeVisible();
   await page.getByTestId('scan-file').setInputFiles({ name: 'anh.png', mimeType: 'image/png', buffer: PNG });

@@ -83,13 +83,12 @@ test('Điện thoại, trang Thêm: thẻ tài khoản, Danh bạ + Thiết bị
   await page.goto('/them');
   await expect(page.getByTestId('phone-account')).toBeVisible();
   const keys = await page.locator('[data-more]').evaluateAll((els) => els.map((e) => e.getAttribute('data-more')));
-  expect(keys).toEqual(['chiphi', 'thauphu', 'thulai', 'quyettoan_tab', 'danhba', 'thietbi']);
+  expect(keys).toEqual(['thauphu', 'thietbi', 'quyettoan_tab', 'thulai', 'loinhuan', 'danhba']);
   for (const t of ['Đổi tên hiển thị', 'Đổi mật khẩu', 'Đổi sáng / tối', 'Đăng xuất']) await expect(page.getByTestId('phone-account').getByRole('button', { name: t })).toBeVisible();
   await expect(page.getByTestId('phone-locked')).toContainText('Tối Ưu Bản Vẽ');
   await page.locator('[data-more="thietbi"]').click();
-  await expect(page).toHaveURL(/\/cai-dat\/thiet-bi$/);
+  await expect(page).toHaveURL(/\/thiet-bi$/);
   await expect(page.getByTestId('tb-phone-sub')).toBeVisible();
-  await expect(page.getByTestId('tab-subs').getByRole('tab')).toHaveCount(2);
   for (const p of ['/ban-ve/chuc-nang', '/ke-hoach/ti-trong', '/ke-hoach/dinh-muc', '/cai-dat/danh-muc', '/cai-dat/tai-khoan', '/cai-dat/phan-quyen', '/cai-dat/xuat', '/cai-dat/thung-rac', '/ban-ve']) {
     await page.goto(p);
     await expect(page.locator('main').getByText(/: mở trên máy tính$/), p).toBeVisible();
@@ -121,7 +120,7 @@ test('Điện thoại: hợp đồng chính và sổ quyết toán chỉ xem', a
   await expect(page.getByTestId('thu-add')).toBeVisible();
 });
 
-test('Điện thoại: tra cứu có 1 ô tìm + nút Lọc; lối tắt đầu trang, Quay lại về đúng Tổng quan', async ({ page }) => {
+test('Điện thoại: tra cứu có 1 ô tìm + nút Lọc; thanh dưới có Chi phí; Tổng quan đã bỏ, dấu trang cũ về Công trình', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   await page.goto('/chi-phi/tra-cuu');
@@ -131,21 +130,17 @@ test('Điện thoại: tra cứu có 1 ô tìm + nút Lọc; lối tắt đầu 
   await expect(page.getByRole('button', { name: 'Bộ lọc' })).toContainText('Lọc (1)');
   await noSideScroll(page);
   await page.goto('/tong-quan');
-  await expect(page.getByTestId('home-shortcuts').getByRole('button')).toHaveCount(4);
-  const names = await page.getByTestId('home-shortcuts').getByRole('button').allInnerTexts();
-  expect(names.map((n) => n.split('\n').pop())).toEqual(['Nhập chi phí', 'Phiếu chi', 'Công nợ', 'Thu tiền']);
-  await page.getByTestId('home-shortcuts').getByRole('button', { name: 'Nhập chi phí' }).click();
-  await expect(page).toHaveURL(/\/chi-phi\/nhap$/);
-  await page.getByRole('button', { name: 'Quay lại' }).click();
-  await expect(page).toHaveURL(/\/tong-quan$/);
+  await expect(page).toHaveURL(/\/cong-trinh$/);
+  expect(await page.locator('[data-bottom]').evaluateAll((els) => els.map((e) => e.getAttribute('data-bottom')))).toEqual(['congtrinh', 'chamcong', 'ai', 'chiphi', 'more']);
+  await page.locator('[data-bottom="chiphi"]').click();
+  await expect(page).toHaveURL(/\/chi-phi\/[a-z-]+$/);
+  await expect(page.locator('[data-bottom="chiphi"]')).toHaveAttribute('aria-current', 'page');
 });
 
-test('Điện thoại, tài khoản Chỉ xem: không thấy Chấm công, Trợ lý AI ở thanh dưới; lối tắt là Tra cứu', async ({ page }) => {
+test('Điện thoại, tài khoản Chỉ xem: thanh dưới không có Chấm công, Trợ lý AI, không chừa ô trống', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, 'e2e.cx');
   await expect(page.locator('[data-bottom="more"]')).toBeVisible();
-  await expect(page.locator('[data-bottom="cc"]')).toHaveCount(0);
-  await expect(page.locator('[data-bottom="ai"]')).toHaveCount(0);
-  await page.goto('/tong-quan');
-  await expect(page.getByTestId('home-shortcuts').getByRole('button')).toHaveText([/Tra cứu chi/]);
+  expect(await page.locator('[data-bottom]').evaluateAll((els) => els.map((e) => e.getAttribute('data-bottom')))).toEqual(['congtrinh', 'chiphi', 'more']);
+  expect(await page.locator('nav[aria-label="Thanh dưới"] > *').count()).toBe(3);
 });

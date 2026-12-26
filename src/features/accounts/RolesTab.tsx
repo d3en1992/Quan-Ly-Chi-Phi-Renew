@@ -8,9 +8,10 @@ import { Field, Input, Select } from '@/components/ui/input';
 import { Card, CardHeader, ErrorState, LoadingState, Note, Pill } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
-import { useAccess } from '@/app/auth';
+import { useAccess, useAuth } from '@/app/auth';
+import { useNavigate } from 'react-router-dom';
 import { moduleGroups } from '@/app/nav';
-import { LEVEL_LABEL, nextLevel, SPECIAL_LABEL, SPECIALS, type Level, type SpecialKey } from '@/lib/permissions';
+import { LEVEL_LABEL, nextLevel, SPECIAL_LABEL, hasLevel, SPECIALS, SWITCHABLE, type Level, type PermissionMap, type SpecialKey } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import {
   useAccounts,
@@ -19,6 +20,7 @@ import {
   useDeleteRole,
   useRolePermissions,
   useRoles,
+  useSetDisabledModules,
   useSetPermission,
   useUpdateRole,
 } from './api';
@@ -49,6 +51,9 @@ export function RolesTab() {
   const setPerm = useSetPermission();
   const updateRole = useUpdateRole();
   const deleteRole = useDeleteRole();
+  const setDisabled = useSetDisabledModules();
+  const { setPreview } = useAuth();
+  const navigate = useNavigate();
   const toast = useToast();
   const [roleSheet, setRoleSheet] = useState<null | { mode: 'new' | 'clone' | 'rename'; role?: Role }>(null);
   const [deleting, setDeleting] = useState<Role | null>(null);
@@ -71,6 +76,23 @@ export function RolesTab() {
   const levelOf = (roleId: string, module: string): Level =>
     perms.data?.find((p) => p.role_id === roleId && p.module === module)?.level ?? 'none';
   const peopleOf = (roleId: string) => (accounts.data ?? []).filter((a) => a.role_id === roleId).map((a) => a.display_name);
+
+  const disabled = access.company.disabled_modules ?? [];
+  const toggleModule = (key: string, label: string) => {
+    const off = disabled.includes(key);
+    setDisabled.mutate({ companyId: access.company.id, disabled: off ? disabled.filter((k) => k !== key) : [...disabled, key] }, {
+      onSuccess: () => toast(off ? `Đã bật lại ${label}` : `Đã tắt ${label} cho cả công ty. Dữ liệu và mức quyền vẫn còn.`),
+      onError: (e) => toast(e.message, 'error'),
+    });
+  };
+  /** Quyền thật của vai trò sau khi trừ mục đang tắt */
+  const permsOfRole = (r: Role): PermissionMap => Object.fromEntries((modules.data ?? []).map((m) => [m.key, disabled.includes(m.key) ? 'none' : levelOf(r.id, m.key)]));
+  const tryRole = (r: Role) => {
+    setPreview({ id: r.id, name: r.name, permissions: permsOfRole(r), special: { see_contact_ids: r.see_contact_ids, edit_others: r.edit_others, purge_trash: r.purge_trash } });
+    navigate('/');
+  };
+  /** Ẩn Lợi nhuận mà vẫn thấy Đã thu cạnh Đã chi thì tự trừ ra lãi */
+  const leaky = roleList.filter((r) => { const p = permsOfRole(r); return !r.is_admin && !hasLevel(p, 'profit') && hasLevel(p, 'receipts') && hasLevel(p, 'projects'); });
 
   const clickCell = (role: Role, module: string) => {
     if (!canEdit || role.is_admin) return;
@@ -144,6 +166,7 @@ export function RolesTab() {
             <thead>
               <tr>
                 <th>Mục</th>
+                <th className="!text-center" title="Tắt là ẩn với mọi người trong công ty, kể cả Admin">Đang dùng</th>
                 {roleList.map((r) => {
                   const people = peopleOf(r.id);
                   return (
@@ -158,6 +181,12 @@ export function RolesTab() {
                               </button>
                             </DropdownTrigger>
                             <DropdownContent>
+                              {access.role.is_admin ? (
+                                <DropdownItem onSelect={() => tryRole(r)}>
+                                  <Icon name="visibility" className="text-[18px] text-faint" />
+                                  Xem thử vai trò này
+                                </DropdownItem>
+                              ) : null}
                               <DropdownItem onSelect={() => setRoleSheet({ mode: 'rename', role: r })}>
                                 <Icon name="edit" className="text-[18px] text-faint" />
                                 Đổi tên
@@ -184,6 +213,7 @@ export function RolesTab() {
                   {g.modules.length > 1 ? (
                     <tr data-group={g.title} className="bg-surface-2">
                       <td className="text-[11px] font-semibold tracking-[.06em] whitespace-nowrap text-muted uppercase">{g.title}</td>
+                      <td />
                       {roleList.map((r) => {
                         const lvs = g.modules.map((m) => (r.is_admin ? 'full' : levelOf(r.id, m.key)));
                         const same = lvs.every((l) => l === lvs[0]) ? lvs[0]! : null;
@@ -210,10 +240,19 @@ export function RolesTab() {
                       <td className="whitespace-nowrap">
                         {g.modules.length > 1 ? <span className="pl-3">{m.label}</span> : <b className="font-semibold">{m.label}</b>}
                       </td>
+                      <td className="text-center">
+                        {(SWITCHABLE as readonly string[]).includes(m.key) ? (
+                          <button type="button" role="switch" aria-checked={!disabled.includes(m.key)} aria-label={`Đang dùng ${m.label}`} data-switch={m.key}
+                            disabled={!access.role.is_admin || setDisabled.isPending} onClick={() => toggleModule(m.key, m.label)}
+                            className={cn('relative inline-block h-[18px] w-8 rounded-full align-middle transition disabled:cursor-default', disabled.includes(m.key) ? 'bg-line' : 'bg-good')}>
+                            <span className={cn('absolute top-[2px] size-[14px] rounded-full bg-white transition-all', disabled.includes(m.key) ? 'left-[2px]' : 'left-[16px]')} />
+                          </button>
+                        ) : null}
+                      </td>
                       {roleList.map((r) => {
                         const lv: Level = r.is_admin ? 'full' : levelOf(r.id, m.key);
                         return (
-                          <td key={r.id} className="text-center">
+                          <td key={r.id} className={cn('text-center', disabled.includes(m.key) && 'opacity-40')}>
                             <button
                               type="button"
                               className={cellBtn}
@@ -234,7 +273,7 @@ export function RolesTab() {
               ))}
               <tr>
                 <td
-                  colSpan={roleList.length + 1}
+                  colSpan={roleList.length + 2}
                   className="bg-surface-2 text-[11px] tracking-[.06em] text-faint uppercase"
                 >
                   Quyền đặc biệt
@@ -243,6 +282,7 @@ export function RolesTab() {
               {SPECIALS.map((key) => (
                 <tr key={key}>
                   <td className="whitespace-nowrap">{SPECIAL_LABEL[key]}</td>
+                  <td />
                   {roleList.map((r) => {
                     const on = r.is_admin || r[key];
                     return (
@@ -263,6 +303,7 @@ export function RolesTab() {
               ))}
               <tr>
                 <td className="whitespace-nowrap">Phạm vi công trình (mặc định khi tạo tài khoản)</td>
+                <td />
                 {roleList.map((r) => (
                   <td key={r.id} className="text-center">
                     <button
@@ -280,9 +321,13 @@ export function RolesTab() {
           </table>
         </div>
       </Card>
+      {leaky.length ? (
+        <Note icon="warning"><span data-testid="perm-leak">{leaky.map((r) => r.name).join(', ')}: đang ẩn Lợi nhuận nhưng vẫn thấy Đã thu và Đã chi, tự trừ là ra lãi. Muốn giấu hẳn thì ẩn luôn mục Thu tiền.</span></Note>
+      ) : null}
       <Note>
         <b>Nhập</b> = thêm mới và sửa dòng của chính mình. <b>Toàn quyền</b> = sửa / xóa mọi dòng. Admin luôn toàn quyền,
-        không tự khóa được mình. Đổi quyền xong, menu của người dùng vai trò đó tự đổi trong vòng 1 phút.
+        không tự khóa được mình. Đổi quyền xong, menu của người dùng vai trò đó tự đổi trong vòng 1 phút.{' '}
+        <b>Đang dùng</b> tắt = ẩn mục đó với cả công ty, dữ liệu vẫn còn, bật lại lúc nào cũng được.
       </Note>
       <div className="sm:hidden">
         <Note icon="desktop_windows">Sửa bảng quyền chi tiết nên làm trên máy tính / máy tính bảng.</Note>

@@ -16,7 +16,7 @@ const accessSchema = z.object({
     project_scope: z.enum(['all', 'assigned']),
     company_id: z.string(),
   }),
-  company: z.object({ id: z.string(), name: z.string(), short_name: z.string().nullable(), slug: z.string(), logo_url: z.string().nullable().optional() }),
+  company: z.object({ id: z.string(), name: z.string(), short_name: z.string().nullable(), slug: z.string(), logo_url: z.string().nullable().optional(), disabled_modules: z.array(z.string()).optional() }),
   role: z.object({ id: z.string(), name: z.string(), is_admin: z.boolean() }),
   special: z.object({ see_contact_ids: z.boolean(), edit_others: z.boolean(), purge_trash: z.boolean() }),
   permissions: z.record(z.enum(LEVELS)),
@@ -33,7 +33,11 @@ type AuthState = {
   signIn: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshAccess: () => Promise<void>;
+  /** Admin xem thử giao diện của một vai trò; null = đang là chính mình. Chỉ đổi phần hiện trên màn hình của máy này, tải lại trang là hết. */
+  preview: RolePreview | null;
+  setPreview: (p: RolePreview | null) => void;
 };
+export type RolePreview = { id: string; name: string; permissions: PermissionMap; special: MyAccess['special'] };
 
 const AuthContext = createContext<AuthState | null>(null);
 
@@ -46,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
+  const [preview, setPreview] = useState<RolePreview | null>(null);
 
   /** Người đang giữ dữ liệu trong bộ nhớ; undefined = vừa mở trang, chưa biết */
   const owner = useRef<string | null | undefined>(undefined);
@@ -53,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Hết phiên, đăng xuất ở tab khác, đổi tài khoản… → xóa hết dữ liệu đã tải, người sau không thấy số của người trước (C-12)
     const take = (id: string | null) => {
       if (owner.current !== undefined && owner.current !== id) {
+        setPreview(null);
         qc.clear();
         for (const k of PERSONAL_KEYS) { try { localStorage.removeItem(k); } catch { /* bỏ qua */ } }
       }
@@ -88,7 +94,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       session,
       sessionLoading,
-      access: accessQuery.data ?? null,
+      access: accessQuery.data && preview && accessQuery.data.role.is_admin
+        ? { ...accessQuery.data, permissions: preview.permissions, special: preview.special, role: { id: preview.id, name: preview.name, is_admin: false } }
+        : accessQuery.data ?? null,
+      preview,
+      setPreview,
       accessLoading: !!userId && accessQuery.isLoading,
       accessError: (accessQuery.error as Error | null) ?? null,
       signIn: async (username, password) => {
@@ -110,7 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await qc.invalidateQueries({ queryKey: ACCESS_QUERY_KEY });
       },
     }),
-    [session, sessionLoading, accessQuery.data, accessQuery.isLoading, accessQuery.error, userId, qc],
+    [session, sessionLoading, accessQuery.data, accessQuery.isLoading, accessQuery.error, userId, qc, preview],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

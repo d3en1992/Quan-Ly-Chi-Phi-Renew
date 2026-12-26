@@ -1,4 +1,5 @@
-// Bố cục điện thoại (<640px): đầu trang (tên + chọn năm), nội dung dạng thẻ, thanh dưới 5 nút — giữa là nút Trợ lý AI to, nhô lên
+// Bố cục điện thoại (<640px): đầu trang (tên + chọn năm), nội dung dạng thẻ,
+// thanh dưới: Công trình, Chấm công, Trợ lý AI (giữa, nhô lên), Chi phí, Thêm — mục bị ẩn thì mục kế tiếp lên thay (nav.ts phoneTabs)
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Icon } from '@/components/ui/button';
 import { AiBadge } from '@/components/ui/ai-badge';
@@ -6,28 +7,9 @@ import { useAccess } from './auth';
 import { OfflineBanner } from './connection';
 import { CommandPalette, useGlobalSearchState } from './CommandPalette';
 import { useSearchFocus } from './search-intent';
-import type { ModuleKey } from '@/lib/permissions';
-import { canSeeItem, canSeeModule, findByPath, pathOfSub, PHONE_CAPTURE, PHONE_HOME, PHONE_MORE_PATH } from './nav';
-import { ReadOnlyBanner } from './ReadOnlyBanner';
+import { AI_TAB, findByPath, PHONE_MORE_PATH, phoneTabs, type PhoneTile } from './nav';
+import { PreviewBanner, ReadOnlyBanner } from './ReadOnlyBanner';
 import { YearPicker } from './TopBarParts';
-
-// Nhập tay nằm trong mục Thêm (Chi Phí) + nút "Nhập tay" trên màn Trợ lý AI
-const BOTTOM: { key: string; path: string; icon: string; label: string; module?: ModuleKey }[] = [
-  { key: 'home', path: PHONE_HOME.path, icon: 'home', label: 'Tổng quan' },
-  { key: 'ct', path: '/cong-trinh', icon: 'construction', label: 'Công trình', module: 'projects' },
-  { key: 'ai', path: PHONE_CAPTURE.path, icon: 'auto_awesome', label: 'Trợ lý AI' },
-  { key: 'cc', path: '/cham-cong', icon: 'calendar_month', label: 'Chấm công', module: 'timesheets' },
-  { key: 'more', path: PHONE_MORE_PATH, icon: 'apps', label: 'Thêm' },
-];
-const MAIN_PATHS = BOTTOM.map((b) => b.path);
-
-function activeBottomKey(pathname: string): string {
-  if (pathname === PHONE_HOME.path) return 'home';
-  if (pathname.startsWith('/cong-trinh')) return 'ct';
-  if (pathname === PHONE_CAPTURE.path) return 'ai';
-  if (pathname === '/cham-cong') return 'cc';
-  return 'more';
-}
 
 export function PhoneShell() {
   const access = useAccess();
@@ -44,11 +26,24 @@ export function PhoneShell() {
     : found?.item.key === 'caidat' && found.sub ? found.sub.label : (found?.item.label ?? '');
   // Trang Thêm: tên + vai trò; trang khác: ô chọn năm ngay trên đầu (điện thoại trước đây không đổi được năm)
   const isMore = pathname === PHONE_MORE_PATH;
-  const isMain = MAIN_PATHS.includes(pathname);
-  // Nhập tay mở từ màn AI → quay lại màn AI
-  const backTo = state?.back ?? (pathname.startsWith('/cong-trinh/') ? '/cong-trinh' : pathname === pathOfSub('nhap') ? PHONE_CAPTURE.path : PHONE_MORE_PATH);
-  const canAi = canSeeItem(access.permissions, PHONE_CAPTURE);
-  const current = activeBottomKey(pathname);
+  const bar = phoneTabs(access.permissions);
+  const inTab = (t: PhoneTile) => pathname === t.path || pathname.startsWith(`${t.path}/`);
+  const active = [...bar.left, ...bar.right].find(inTab);
+  const current = active?.key ?? (pathname === AI_TAB.path ? 'ai' : 'more');
+  const isMain = isMore || current === 'ai' || (!!active && !pathname.startsWith('/cong-trinh/') && !state?.back);
+  const backTo = state?.back ?? (pathname.startsWith('/cong-trinh/') ? '/cong-trinh' : PHONE_MORE_PATH);
+  const tab = (t: PhoneTile) => (
+    <NavLink
+      key={t.key}
+      to={t.path}
+      data-bottom={t.key}
+      aria-current={current === t.key ? 'page' : undefined}
+      className="flex min-w-0 flex-col items-center gap-0.5 py-1 text-[10.5px] font-medium text-muted aria-[current=page]:font-bold aria-[current=page]:text-accent"
+    >
+      <Icon name={t.icon} className="text-[23px]" />
+      <span className="max-w-full truncate">{t.label}</span>
+    </NavLink>
+  );
 
   return (
     <div data-layout="phone" className="flex h-dvh flex-col">
@@ -72,6 +67,7 @@ export function PhoneShell() {
       {/* [&>label]:flex-none — ô tìm đứng riêng một hàng không bị kéo cao khi trang ngắn */}
       <main className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto px-3.5 pt-3 pb-24 [&>*]:shrink-0 [&>label]:flex-none">
         <OfflineBanner />
+        <PreviewBanner />
         <ReadOnlyBanner />
         <Outlet />
       </main>
@@ -79,34 +75,23 @@ export function PhoneShell() {
 
       <nav
         aria-label="Thanh dưới"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface px-1 pt-1 pb-[calc(6px+env(safe-area-inset-bottom))]"
+        className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-line bg-surface px-1 pt-1 pb-[calc(6px+env(safe-area-inset-bottom))]"
       >
-        {BOTTOM.map((b) => b.key === 'ai' ? (
-          canAi ? (
-            <NavLink
-              key={b.key}
-              to={b.path}
-              data-bottom={b.key}
-              aria-label="Trợ lý AI"
-              aria-current={current === b.key ? 'page' : undefined}
-              className="-mt-5 flex flex-col items-center gap-0.5 text-[10.5px] font-bold text-[#7c3aed] dark:text-[#a78bfa]"
-            >
-              <AiBadge size={52} className="rounded-full ring-4 ring-surface" />
-              {b.label}
-            </NavLink>
-          ) : <span key={b.key} />
-        ) : b.module && !canSeeModule(access.permissions, b.module) ? <span key={b.key} /> : (
+        {bar.left.map(tab)}
+        {bar.ai ? (
           <NavLink
-            key={b.key}
-            to={b.path}
-            data-bottom={b.key}
-            aria-current={current === b.key ? 'page' : undefined}
-            className="flex flex-col items-center gap-0.5 py-1 text-[10.5px] font-medium text-muted aria-[current=page]:font-bold aria-[current=page]:text-accent"
+            to={AI_TAB.path}
+            data-bottom="ai"
+            aria-label="Trợ lý AI"
+            aria-current={current === 'ai' ? 'page' : undefined}
+            className="-mt-5 flex flex-col items-center gap-0.5 text-[10.5px] font-bold text-[#7c3aed] dark:text-[#a78bfa]"
           >
-            <Icon name={b.icon} className="text-[23px]" />
-            {b.label}
+            <AiBadge size={52} className="rounded-full ring-4 ring-surface" />
+            Trợ lý AI
           </NavLink>
-        ))}
+        ) : null}
+        {bar.right.map(tab)}
+        {tab({ key: 'more', path: PHONE_MORE_PATH, icon: 'apps', label: 'Thêm' })}
       </nav>
       <CommandPalette {...search} />
     </div>

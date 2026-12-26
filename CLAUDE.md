@@ -26,7 +26,7 @@ Vite + React 18 + TypeScript strict · Tailwind v4 (token màu ở `src/index.cs
 
 ## Cấu trúc
 ```
-src/app/            khung: App (đường dẫn, chặn quyền), DesktopShell (≥640), PhoneShell (<640), nav.ts (menu 10 tab + tab con, MỘT chỗ),
+src/app/            khung: App (đường dẫn, chặn quyền), DesktopShell (≥640), PhoneShell (<640), nav.ts (menu + tab con + thanh dưới điện thoại, MỘT chỗ),
                     TabbedPage (dải tab con, chặn quyền theo tab con), auth.tsx, year.tsx
 src/components/ui/  nút, ô nhập, bảng trượt (Sheet), hộp xác nhận, dropdown, thẻ, pill, trạng thái tải/trống/lỗi, toast,
                     data.tsx = dải số tổng (KpiStrip), thanh lọc, HBarList, ProfitPill, Money, Pager, MobileCard, PhoneKpis (dùng lại, đừng viết mới)
@@ -59,9 +59,10 @@ tai-lieu/           bản đồ app cũ, dữ liệu cũ, bản đồ giao diệ
   Mức: `none` (Ẩn) < `view` (Xem) < `add` (Nhập: thêm + sửa dòng của mình) < `full` (Toàn quyền). Quyền đặc biệt: `has_special('see_contact_ids' | 'edit_others' | 'purge_trash')`.
 - Tiền trong kho là `bigint` (đồng). Script `.ts` chạy thẳng bằng `node` (Node ≥ 23), import phải ghi đuôi `.ts`, dùng `import type` cho kiểu.
 - Mỗi màn có trạng thái đang tải / trống / lỗi (`LoadingState`, `EmptyState`, `ErrorState`).
-- Menu 9 tab (`tai-lieu/KE-HOACH-GOP-TAB.md`). Quyền gắn với **mục quyền**, mỗi tab con 1 mục. Thêm màn mới = thêm **tab con**
+- Menu 12 tab (xếp lại 26/12/2026, gốc ở `tai-lieu/KE-HOACH-GOP-TAB.md`). Quyền gắn với **mục quyền**, mỗi tab con 1 mục. Thêm màn mới = thêm **tab con**
   vào tab hợp lý ở `NAV_TABS` (`src/app/nav.ts`) + trang vào `SUB_PAGES` trong `src/app/App.tsx`; hạn chế thêm tab chính.
-  Ô số của mục khác nằm trong trang thì kiểm tra quyền mục đó (`hasLevel`).
+  Ô số của mục khác nằm trong trang thì kiểm tra quyền mục đó (`hasLevel`). Tiền hợp đồng / đã thu / còn phải thu / lãi lỗ: LUÔN hỏi `moneyView()`
+  (`src/lib/permissions.ts`); người không có quyền `receipts` thì mảng phiếu thu rỗng, đừng tính "còn phải thu" từ đó. Ẩn thứ gì thì phần còn lại phải tự lấp chỗ.
 - 3 khổ: máy tính ≥1024 (menu chữ), máy tính bảng 640–1023 (menu biểu tượng, khối 1 cột), điện thoại <640 (thẻ, thanh dưới). Không kéo ngang cả trang; bảng rộng thì cuộn trong `.tbl`.
 - Dữ liệu đọc qua TanStack Query, kiểm tra bằng Zod trong `api.ts`.
 

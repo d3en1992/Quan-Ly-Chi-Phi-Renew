@@ -16,21 +16,20 @@ Menu 9 tab (gộp 13/11/2026, `tai-lieu/KE-HOACH-GOP-TAB.md`). Quyền gắn v�
 | Chấm Công (+ Tạm ứng lương) | `/cham-cong` | `timesheets` | `timesheets` |
 | Thầu Phụ & NCC › Thầu phụ / Nhà cung cấp (trước: Công Nợ Phải Trả) | `/thau-phu/hop-dong`, `/thau-phu/ncc` | `payables` | `payments` |
 | Thầu Phụ & NCC › Phiếu chi (trước: Chi Trả TP/NCC) | `/thau-phu/phieu-chi` | `payments` | `payments` |
-| Thu & Lãi › Hợp đồng chính / Thu tiền (trước: Doanh Thu) | `/thu-lai/hop-dong`, `/thu-lai/thu-tien` | `revenue` | `revenue` |
-| Thu & Lãi › Quyết toán | `/thu-lai/quyet-toan` | `settlements` | `revenue` |
-| Thu & Lãi › Bảng quyết toán (tờ gửi khách: `settlement_docs`; khác sổ Quyết toán `settlements`) | `/thu-lai/bang-quyet-toan` | `settlements` | `settlement-docs` |
-| Quyết Toán › Thầu phụ (tờ quyết toán cuối năm cho thợ; chỉ đọc `subcontracts` + `payments`) | `/quyet-toan/thau-phu` | `payables` | `subcontractor-docs` |
-| Thu & Lãi › Lợi nhuận | `/thu-lai/loi-nhuan` | `profit` | `reports` |
+| Hợp Đồng & Thu › Hợp đồng chính / Hồ sơ (trước: Doanh Thu, Thu & Lãi) | `/thu-lai/hop-dong`, `/thu-lai/ho-so` | `revenue` | `revenue`, `project-files` |
+| Hợp Đồng & Thu › Thu tiền (tiền khách đã trả) | `/thu-lai/thu-tien` | `receipts` | `revenue` |
+| Quyết Toán › Sổ quyết toán | `/quyet-toan/so` | `settlements` | `revenue` |
+| Quyết Toán › Bảng quyết toán (tờ gửi khách: `settlement_docs`; khác sổ Quyết toán `settlements`) | `/quyet-toan/bang` | `settlements` | `settlement-docs` |
+| Lợi Nhuận | `/loi-nhuan` | `profit` | `reports` |
 | Kế Hoạch › Tiến độ | `/ke-hoach/tien-do` | `schedule` | `schedule` |
 | Kế Hoạch › Tỉ trọng / Định mức / Cấu hình nhóm | `/ke-hoach/ti-trong`, `/ke-hoach/dinh-muc`, `/ke-hoach/cau-hinh` | `cost_allocation` | `cost-allocation` |
 | Thiết Bị (trước: Theo Dõi TB) | `/thiet-bi` | `equipment` | `equipment` |
-| Dashboard | `/dashboard` | `dashboard` | `reports` |
+| Dashboard (đang tắt: `companies.disabled_modules`) | `/dashboard` | `dashboard` | `reports` |
 | Cài Đặt › Danh bạ | `/cai-dat/danh-ba` | `contacts` | `contacts` |
 | Cài Đặt › Danh mục | `/cai-dat/danh-muc` | `catalog` | `catalog` |
 | Cài Đặt › Tài khoản / Phân quyền | `/cai-dat/tai-khoan`, `/cai-dat/phan-quyen` | `accounts` | `accounts` |
 | Cài Đặt › Xuất dữ liệu | `/cai-dat/xuat` | (thấy khi Xem được 1 mục) | `export` |
 | Cài Đặt › Thùng rác | `/cai-dat/thung-rac` | (thấy khi có quyền Nhập ở 1 mục) | `trash` |
-| Tổng quan (điện thoại) | `/tong-quan` | `projects` | — |
 | Chụp đa năng (điện thoại) | `/chup` | `expenses` | `capture` |
 | Thêm (điện thoại) | `/them` | — | — |
 | Đăng nhập / Đổi mật khẩu | `/dang-nhap`, `/doi-mat-khau` | — | `auth` |

@@ -14,7 +14,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { inYearLoose, projectRevenue, remainingAfterSettlement, settlementHistory, moneyDiff, toYearFilter } from '@/lib/calc';
 import { formatDate, formatMoney } from '@/lib/format';
-import { hasLevel } from '@/lib/permissions';
+import { hasLevel, moneyView } from '@/lib/permissions';
 import { PhoneViewOnlyNote } from '@/features/placeholder/pages';
 import { canEditRow } from '@/features/payments/shared';
 import { matchesSearch, todayIso } from '@/features/reports/shared';
@@ -49,6 +49,8 @@ export function SettlementsPage() {
   const access = useAccess();
   const toast = useToast();
   const canAdd = hasLevel(access.permissions, 'settlements', 'add') && !phone; // điện thoại chỉ xem (anh chốt 25/12/2026)
+  // Không có quyền Nhập ở Thu tiền: không đụng phiếu thu tự động. Quyết toán đang kèm phiếu thu thì kho cũng chặn (migration …031)
+  const seeReceivable = moneyView(access.permissions).received, canReceipt = hasLevel(access.permissions, 'receipts', 'add');
   const { years: yearSel } = useYears();
   const years = useMemo(() => toYearFilter(yearSel), [yearSel]);
   const query = useRevData();
@@ -120,10 +122,10 @@ export function SettlementsPage() {
     if (!preview) { toast('Chưa đọc lại được số đã thu nên chưa lưu. Thử lại.', 'error'); return; }
     save.mutate({
       id: draft.id, projectId: draft.project, date: draft.date, kind: draft.kind, amount: draft.amount, note: draft.note, isFinal: draft.isFinal,
-      receiptMode: draft.wantReceipt ? 'set' : preview.auto ? 'remove' : 'keep', receiptAmount: draft.wantReceipt ? preview.remaining : 0,
+      receiptMode: !canReceipt ? 'keep' : draft.wantReceipt ? 'set' : preview.auto ? 'remove' : 'keep', receiptAmount: canReceipt && draft.wantReceipt ? preview.remaining : 0,
     }, {
       onSuccess: () => {
-        const thu = draft.wantReceipt ? (preview.remaining > 0 ? ` · phiếu thu tự động ${formatMoney(preview.remaining)}` : ' · công trình đã thu đủ, không tạo phiếu thu') : preview.auto ? ' · đã gỡ phiếu thu tự động' : '';
+        const thu = !canReceipt ? '' : draft.wantReceipt ? (preview.remaining > 0 ? ` · phiếu thu tự động ${formatMoney(preview.remaining)}` : ' · công trình đã thu đủ, không tạo phiếu thu') : preview.auto ? ' · đã gỡ phiếu thu tự động' : '';
         toast(`${draft.id ? 'Đã cập nhật quyết toán' : `Đã lưu quyết toán: ${data.projectName(draft.project)}`}${thu}`);
         reset();
       },
@@ -138,9 +140,9 @@ export function SettlementsPage() {
     if (!draft.note.trim()) { toast('Nhập nội dung / lý do quyết toán!', 'error'); return; }
     if (preview.after.contractValue < 0) { toast('Doanh thu sau quyết toán bị âm — kiểm tra lại số tiền!', 'error'); return; }
     const warns: string[] = [];
-    if (preview.after.receivable < 0) warns.push(`Đã thu vượt doanh thu sau quyết toán ${formatMoney(-preview.after.receivable)}.`);
+    if (seeReceivable && preview.after.receivable < 0) warns.push(`Đã thu vượt doanh thu sau quyết toán ${formatMoney(-preview.after.receivable)}.`);
     if (draft.isFinal && project?.status !== 'closed') warns.push(`Chốt quyết toán cuối → chuyển "${project?.name ?? ''}" sang trạng thái "Đã quyết toán".`);
-    if (!draft.wantReceipt && preview.auto) warns.push(`Bỏ tick phiếu thu còn lại → phiếu thu tự động ${formatMoney(preview.auto.amount)} (ngày ${formatDate(preview.auto.date)}) sẽ bị xóa.`);
+    if (canReceipt && !draft.wantReceipt && preview.auto) warns.push(`Bỏ tick phiếu thu còn lại → phiếu thu tự động ${formatMoney(preview.auto.amount)} (ngày ${formatDate(preview.auto.date)}) sẽ bị xóa.`);
     if (warns.length) setAsk(warns); else void doSave();
   };
 
@@ -163,13 +165,13 @@ export function SettlementsPage() {
         <Field label="HĐ hiện tại"><Input aria-label="HĐ hiện tại" readOnly disabled className="num text-right" value={preview ? formatMoney(preview.before.contractValue) : ''} /></Field>
         <div className="col-span-2 grid gap-1 text-xs font-medium text-muted"><span>Loại</span><div><Segmented value={draft.kind} onChange={(k) => set('kind', k)} options={KIND_OPTS} /></div></div>
         <Field label={AMOUNT_LABEL[draft.kind]} className="col-span-2"
-          hint={preview ? <span>Doanh thu sau quyết toán: <b className="num text-fg" data-testid="qt-after">{formatMoney(preview.after.contractValue)}</b> ({signedMoney(moneyDiff(preview.after.contractValue, preview.before.contractValue))}) · còn phải thu <b className="num text-fg">{formatMoney(preview.after.receivable)}</b></span> : undefined}>
+          hint={preview ? <span>Doanh thu sau quyết toán: <b className="num text-fg" data-testid="qt-after">{formatMoney(preview.after.contractValue)}</b> ({signedMoney(moneyDiff(preview.after.contractValue, preview.before.contractValue))}){seeReceivable ? <> · còn phải thu <b className="num text-fg">{formatMoney(preview.after.receivable)}</b></> : null}</span> : undefined}>
           <MoneyInput aria-label="Số tiền quyết toán" value={draft.amount} onChange={(v) => set('amount', v)} />
         </Field>
         <Field label="Nội dung *" className="col-span-2"><Input aria-label="Nội dung quyết toán" value={draft.note} onChange={(e) => set('note', e.target.value)} placeholder="Quyết toán cuối cùng" /></Field>
         <div className="col-span-2 grid gap-1">
-          <Checkbox checked={draft.wantReceipt} onChange={(v) => set('wantReceipt', v)} disabled={!editable} label="Ghi nhận phiếu thu tiền còn lại (tự động)" />
-          {receiptHint ? <div className="pl-6 text-xs text-muted">{receiptHint}</div> : null}
+          {canReceipt ? <Checkbox checked={draft.wantReceipt} onChange={(v) => set('wantReceipt', v)} disabled={!editable} label="Ghi nhận phiếu thu tiền còn lại (tự động)" /> : null}
+          {canReceipt && receiptHint ? <div className="pl-6 text-xs text-muted">{receiptHint}</div> : null}
           <Checkbox checked={draft.isFinal} onChange={(v) => set('isFinal', v)} disabled={!editable} label="Chốt quyết toán cuối (công trình sang “Đã quyết toán”)" />
         </div>
         {preview && !preview.hasContract ? <div className="col-span-2"><Note icon="warning">Công trình chưa có hợp đồng chính — HĐ gốc đang tính là 0.</Note></div> : null}
@@ -220,8 +222,10 @@ export function SettlementsPage() {
   return (
     <>
       {header}
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
-        <Card><CardHeader title={draft.id ? 'Sửa quyết toán' : 'Thêm quyết toán'} sub="mỗi công trình 1 bản" />{form}</Card>
+      {/* Chỉ xem: bảng rộng hết hàng, bấm 1 dòng thì xem ở bảng trượt */}
+      {canAdd ? null : <Sheet open={formOpen} onOpenChange={(o) => { if (!o) reset(); }} title="Quyết toán"><div className="-m-4">{form}</div></Sheet>}
+      <div className={canAdd ? 'grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]' : 'grid min-w-0 gap-4'}>
+        {canAdd ? <Card><CardHeader title={draft.id ? 'Sửa quyết toán' : 'Thêm quyết toán'} sub="mỗi công trình 1 bản" />{form}</Card> : null}
         <Card>
           <CardHeader title="Lịch sử quyết toán" sub={`${rows.length} lần`} actions={<SearchBox value={q} onChange={setQ} />} />
           {rows.length === 0 ? <EmptyState icon="fact_check" title="Chưa có quyết toán trong kỳ này" /> : (
@@ -246,7 +250,7 @@ export function SettlementsPage() {
           )}
         </Card>
       </div>
-      <Note>Tăng / Giảm cộng trừ vào giá trị hợp đồng; Thay thế tổng = số nhập là tổng giá trị mới. Lợi nhuận vẫn tính theo tiền thực thu − thực chi; quyết toán chỉ đổi “Giá trị HĐ” và “Còn phải thu”.</Note>
+      <Note>Tăng / Giảm cộng trừ vào giá trị hợp đồng; Thay thế tổng = số nhập là tổng giá trị mới.{seeReceivable ? ' Lợi nhuận vẫn tính theo tiền thực thu − thực chi; quyết toán chỉ đổi “Giá trị HĐ” và “Còn phải thu”.' : ''}</Note>
       {dialogs}
     </>
   );

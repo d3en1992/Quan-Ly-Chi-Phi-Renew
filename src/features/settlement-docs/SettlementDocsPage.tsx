@@ -13,7 +13,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { buildRepairLines, docAdvance, docTotals, DOC_DEFAULTS, docItem, inYearLoose, ledgerCheck, mainContractTotal, toYearFilter, type DocKind, type DocNames, type LedgerCheck } from '@/lib/calc';
 import { formatDate, formatMoney } from '@/lib/format';
-import { hasLevel } from '@/lib/permissions';
+import { hasLevel, moneyView } from '@/lib/permissions';
 import { PhoneViewOnlyNote } from '@/features/placeholder/pages';
 import { useCustomersLite, useProjectsFull, type CustomerLite, type ProjectFull } from '@/features/projects/api';
 import { useProjectIdsInYear, useReportData, type ReportData } from '@/features/reports/api';
@@ -21,7 +21,7 @@ import { matchesSearch, todayIso } from '@/features/reports/shared';
 import { useRevData, type RevData } from '@/features/revenue/api';
 import { useCreateDoc, useSettlementDocs, useWorkerRoles } from './api';
 import { DocEditor } from './DocEditor';
-import { COMPANY_TITLE, DOC_TITLE, KIND_NAME, lastLaborPrices, contractBasis, docNoFor, docOverhead, moneyOf } from './model';
+import { advanceKnown, COMPANY_TITLE, DOC_TITLE, KIND_NAME, lastLaborPrices, contractBasis, docNoFor, docOverhead, moneyOf } from './model';
 import type { DocDraft, SettlementDoc } from './schema';
 
 type Loaded = { docs: SettlementDoc[]; report: ReportData; rev: RevData; projects: ProjectFull[]; customers: CustomerLite[]; names: DocNames };
@@ -80,7 +80,8 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
 
   const overhead = useMemo(() => (projectId && kind === 'repair' ? docOverhead(report, projectId) : null), [projectId, kind, report]);
   const built = useMemo(() => (projectId && kind === 'repair' ? buildRepairLines(projectId, report, prices, names, overhead) : null), [projectId, kind, report, prices, names, overhead]);
-  const advance = projectId ? docAdvance(rev.receipts, projectId) : 0;
+  const seeReceived = moneyView(access.permissions).received;
+  const advance = projectId && seeReceived ? docAdvance(rev.receipts, projectId) : 0;
   const contract = projectId ? rev.contractOf(projectId) : undefined;
   const draft = (): DocDraft => {
     const date = todayIso();
@@ -89,7 +90,7 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
       project_id: projectId, kind, status: 'draft', doc_no: docNoFor(project?.kind, date), date,
       header: {
         company: COMPANY_TITLE, title: DOC_TITLE[kind], owner: (cus?.full_name || cus?.name || rev.ownerOf(projectId)).toLocaleUpperCase('vi'), address: project?.address || cus?.address || '',
-        scope: project?.scope_note || '', basis: kind === 'contract' && contract ? contractBasis(contract) : '', place: 'TP HCM', rounding: { mode: kind === 'repair' ? 'auto' : 'none', value: 0 },
+        scope: project?.scope_note || '', basis: kind === 'contract' && contract ? contractBasis(contract) : '', place: 'TP HCM', advanceFrom: seeReceived ? 'app' : 'hand', rounding: { mode: kind === 'repair' ? 'auto' : 'none', value: 0 },
       },
       lines: { up: built?.lines.length ? built.lines : [docItem()], down: [] },
       contract_value: kind === 'contract' && contract ? mainContractTotal(contract) : 0, advance_amount: advance, warranty_amount: kind === 'contract' ? contract?.warranty_amount ?? (project?.kind === 'new_build' ? DOC_DEFAULTS.warranty : 0) : 0,
@@ -122,7 +123,7 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
                 <MobileCard key={d.id} onClick={() => open(d.id)}>
                   <MobileRow><b className="truncate">{name(d)}</b>{pill(d)}</MobileRow>
                   <MobileRow meta><span>{formatDate(d.date)} · {d.doc_no}</span><b className="num text-fg">{formatMoney(t.total)}</b></MobileRow>
-                  <MobileRow meta><span className="flex items-center gap-1.5">{KIND_NAME[d.kind]} {ledgerPill(check)}</span><span className="num">còn lại {formatMoney(t.remaining)}</span></MobileRow>
+                  <MobileRow meta><span className="flex items-center gap-1.5">{KIND_NAME[d.kind]} {ledgerPill(check)}</span>{advanceKnown(d, seeReceived) ? <span className="num">còn lại {formatMoney(t.remaining)}</span> : null}</MobileRow>
                 </MobileCard>
               ))}
             </div>
@@ -139,7 +140,7 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
                   {rows.map(({ d, t, check }) => (
                     <tr key={d.id} className="cursor-pointer" tabIndex={0} onClick={() => open(d.id)} onKeyDown={(e) => { if (e.key === 'Enter') open(d.id); }}>
                       <td className="num">{formatDate(d.date)}</td><td>{d.doc_no}</td><td className="wrap"><b>{name(d)}</b></td><td>{KIND_NAME[d.kind]}</td>
-                      <td className="num text-right"><b>{formatMoney(t.total)}</b></td><td className="num text-right">{formatMoney(d.advance_amount)}</td><td className="num text-right">{formatMoney(t.remaining)}</td><td data-testid="doc-ledger">{ledgerPill(check)}</td><td>{pill(d)}</td>
+                      <td className="num text-right"><b>{formatMoney(t.total)}</b></td>{advanceKnown(d, seeReceived) ? <><td className="num text-right">{formatMoney(d.advance_amount)}</td><td className="num text-right">{formatMoney(t.remaining)}</td></> : <><td className="text-right text-faint">đang ẩn</td><td className="text-right text-faint">đang ẩn</td></>}<td data-testid="doc-ledger">{ledgerPill(check)}</td><td>{pill(d)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -165,8 +166,10 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
           <>
             <div className="grid gap-1.5 rounded-lg border border-line-soft p-3 text-[13px]">
               <div className="flex justify-between"><span className="text-muted">Tạm tính</span><b className="num" data-testid="new-total">{formatMoney(total.total)}</b></div>
-              <div className="flex justify-between"><span className="text-muted">Khách đã ứng</span><b className="num">{formatMoney(advance)}</b></div>
-              <div className="flex justify-between"><span className="text-muted">Còn lại</span><b className="num">{formatMoney(total.remaining)}</b></div>
+              {seeReceived ? <>
+                <div className="flex justify-between"><span className="text-muted">Khách đã ứng</span><b className="num">{formatMoney(advance)}</b></div>
+                <div className="flex justify-between"><span className="text-muted">Còn lại</span><b className="num">{formatMoney(total.remaining)}</b></div>
+              </> : <div className="text-muted">Tiền khách đã ứng: gõ tay sau khi lập.</div>}
             </div>
             {!built.lines.length ? <Note icon="warning">Công trình chưa có chi phí nào trong app. Bảng sẽ trống để tự nhập.</Note> : null}
             {overhead === 0 ? <Note icon="warning">Công trình chưa được chia chi phí chung (chưa có ngày bắt đầu, hoặc hệ số k = 0) nên bảng không có dòng chi phí quản lý. Thêm tay nếu cần.</Note> : null}
@@ -176,7 +179,7 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
           </>
         ) : null}
         {project && kind === 'contract' ? (
-          <Note icon={contract ? 'info' : 'warning'}>{contract ? <>Giá trị hợp đồng {formatMoney(mainContractTotal(contract))}, khách đã ứng {formatMoney(advance)}. </> : 'Công trình chưa có hợp đồng chính trong app, nhập giá trị sau khi lập. '}Phần phát sinh tự thêm trong bảng: gõ tay hoặc chọn từ công, hóa đơn, thầu phụ.</Note>
+          <Note icon={contract ? 'info' : 'warning'}>{contract ? <>Giá trị hợp đồng {formatMoney(mainContractTotal(contract))}{seeReceived ? `, khách đã ứng ${formatMoney(advance)}` : ''}. </> : 'Công trình chưa có hợp đồng chính trong app, nhập giá trị sau khi lập. '}Phần phát sinh tự thêm trong bảng: gõ tay hoặc chọn từ công, hóa đơn, thầu phụ.</Note>
         ) : null}
       </Sheet>
     </>

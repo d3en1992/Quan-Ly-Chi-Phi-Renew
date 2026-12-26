@@ -84,7 +84,14 @@ export type CustomerDoc = {
   up: { title: string; table: CustomerTable }; down: { title: string; table: CustomerTable };
 };
 
-export function toCustomerDoc(d: DocDraft): CustomerDoc {
+/**
+ * Người đang xem có được biết số "khách đã ứng" của bảng này không (anh chốt 26/12/2026): có quyền Thu tiền thì luôn được;
+ * không có quyền (Quản lý) thì chỉ thấy số do chính người không có quyền gõ tay vào, không thấy số lấy từ phiếu thu.
+ */
+export const advanceKnown = (d: Pick<DocDraft, 'header' | 'advance_amount'>, seeReceived: boolean): boolean => seeReceived || (d.header.advanceFrom === 'hand' && d.advance_amount > 0);
+
+/** `showAdvance` = false: tờ in và file Excel dừng ở TỔNG GIÁ TRỊ, không có dòng đã ứng và còn lại (trừ hai số là ra tiền đã thu) */
+export function toCustomerDoc(d: DocDraft, showAdvance = true): CustomerDoc {
   const t = docTotals(moneyOf(d));
   const up = customerTable(d.lines.up), down = customerTable(d.lines.down);
   const isC = d.kind === 'contract';
@@ -101,16 +108,16 @@ export function toCustomerDoc(d: DocDraft): CustomerDoc {
   } else {
     add('up', 'Giá trị thi công', t.up, 'Chi tiết phần B');
     if (t.down) add('down', 'Giảm trừ (−)', t.down, 'Chi tiết phần C');
-    if (rounded || t.down) add('total', rounded ? 'TỔNG GIÁ TRỊ QUYẾT TOÁN (làm tròn)' : 'TỔNG GIÁ TRỊ QUYẾT TOÁN', t.total, '', true);
+    if (rounded || t.down || !showAdvance) add('total', rounded ? 'TỔNG GIÁ TRỊ QUYẾT TOÁN (làm tròn)' : 'TỔNG GIÁ TRỊ QUYẾT TOÁN', t.total, '', true);
   }
-  if (d.advance_amount) add('advance', 'Trừ tiền đã ứng (−)', d.advance_amount, 'Đối chiếu sổ tạm ứng');
+  if (showAdvance && d.advance_amount) add('advance', 'Trừ tiền đã ứng (−)', d.advance_amount, 'Đối chiếu sổ tạm ứng');
   if (d.warranty_amount) add('warranty', 'Giữ lại bảo hành (−)', d.warranty_amount, 'Thanh toán sau 12 tháng');
-  add('remaining', t.remaining < 0 ? 'ĐÃ ỨNG DƯ, HOÀN LẠI CHỦ ĐẦU TƯ' : 'CÒN LẠI PHẢI THANH TOÁN', Math.abs(t.remaining), '', true);
+  if (showAdvance) add('remaining', t.remaining < 0 ? 'ĐÃ ỨNG DƯ, HOÀN LẠI CHỦ ĐẦU TƯ' : 'CÒN LẠI PHẢI THANH TOÁN', Math.abs(t.remaining), '', true);
   const [y, m, day] = d.date.split('-');
   return {
     company: d.header.company || COMPANY_TITLE, docNo: d.doc_no, title: d.header.title || DOC_TITLE[d.kind], owner: d.header.owner, address: d.header.address,
     scope: d.header.scope, basis: d.header.basis, dateText: `${d.header.place || 'TP HCM'}, ngày ${day} tháng ${m} năm ${y}`,
-    kind: d.kind, roundMode: d.header.rounding.mode, summary: rows, words: moneyWords(Math.abs(t.remaining)),
+    kind: d.kind, roundMode: d.header.rounding.mode, summary: rows, words: moneyWords(showAdvance ? Math.abs(t.remaining) : t.total),
     up: { title: UP_TITLE[d.kind], table: up }, down: { title: DOWN_TITLE[d.kind], table: down },
   };
 }

@@ -66,7 +66,7 @@ const DEFS: Def[] = [
     describe: (r, c) => ({ content: [dm(r.date), r.direction === 'repay' ? 'Trả nợ' : 'Ứng tiền', c.worker(r.worker_id), s(r.note)].filter(Boolean).join(' · '), project: c.project(r.project_id), amount: n(r.amount) }) },
   { table: 'payments', tab: 'advance', type: (r) => PAY_KIND[s(r.kind)] ?? 'Phiếu chi', modules: ['payments'], cols: 'project_id,kind,date,amount,supplier_id,subcontractor_id,note', filter: (q) => q.is('closure_id', null), // ẩn phiếu của lần tất toán cũ đã hoàn tác
     describe: (r, c) => ({ content: [dm(r.date), c.supplier(r.supplier_id) || c.subcontractor(r.subcontractor_id), s(r.note)].filter(Boolean).join(' · '), project: c.project(r.project_id), amount: n(r.amount) }) },
-  { table: 'receipts', tab: 'receipt', type: (r) => RECEIPT_KIND[s(r.kind)] ?? 'Phiếu thu', modules: ['revenue', 'settlements'], cols: 'project_id,date,amount,kind,note', filter: (q) => q.eq('is_auto', false),
+  { table: 'receipts', tab: 'receipt', type: (r) => RECEIPT_KIND[s(r.kind)] ?? 'Phiếu thu', modules: ['receipts'], cols: 'project_id,date,amount,kind,note', filter: (q) => q.eq('is_auto', false),
     describe: (r, c) => ({ content: [dm(r.date), s(r.note)].filter(Boolean).join(' · ') || 'Phiếu thu', project: c.project(r.project_id), amount: n(r.amount) }) },
   { table: 'main_contracts', tab: 'main_contract', type: 'HĐ chính', modules: ['revenue'], cols: 'project_id,date,value,extra_value,legacy_variation,description',
     describe: (r, c) => ({ content: [dm(r.date), s(r.description)].filter(Boolean).join(' · ') || 'Hợp đồng chính', project: c.project(r.project_id), amount: n(r.value) + n(r.extra_value) + n(r.legacy_variation) }) },

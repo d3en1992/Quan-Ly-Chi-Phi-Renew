@@ -86,7 +86,7 @@ export function ScanWorkspace({ defaultKind = 'auto', lockKind = false, compact 
   const allowedKinds: Record<ScanRequestKind, boolean> = {
     invoice: hasLevel(perms, 'expenses', 'add'),
     advance: hasLevel(perms, 'payments', 'add'),
-    receipt: hasLevel(perms, 'revenue', 'add'),
+    receipt: hasLevel(perms, 'receipts', 'add'),
     contract: hasLevel(perms, 'revenue', 'add'),
     subcontract: hasLevel(perms, 'payables', 'add'),
     timesheet: hasLevel(perms, 'timesheets', 'add'),

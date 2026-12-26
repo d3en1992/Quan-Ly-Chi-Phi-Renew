@@ -6,7 +6,7 @@ import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
 import { Combo } from '@/components/ui/combo';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { FilterBar, FilterSelect, KpiStrip, MobileCard, MobileRow, SearchBox } from '@/components/ui/data';
+import { FilterBar, FilterSelect, KpiStrip, MiniList, MobileCard, MobileRow, SearchBox } from '@/components/ui/data';
 import { Field, Input, Select } from '@/components/ui/input';
 import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
@@ -38,10 +38,10 @@ function PlaceSelect({ data, value, onChange, exclude, label }: { data: EquipDat
 }
 
 /** Bảng trượt THÊM thiết bị: 1 nơi + ngày + nhiều dòng */
-function AddSheet({ data, open, onClose }: { data: EquipData; open: boolean; onClose: () => void }) {
+function AddSheet({ data, open, onClose, at = '' }: { data: EquipData; open: boolean; onClose: () => void; at?: string }) {
   const toast = useToast();
   const save = useSaveEquipment(), createName = useCreateEquipmentName();
-  const [place, setPlace] = useState('');
+  const [place, setPlace] = useState(at);
   const [date, setDate] = useState(todayIso());
   const [rows, setRows] = useState<AddRow[]>([blankRow(), blankRow(), blankRow()]);
   const setRow = (i: number, patch: Partial<AddRow>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -169,6 +169,51 @@ function RowSheet({ data, row, canEdit, onClose }: { data: EquipData; row: Equip
         message={<>Xóa {qty(row.quantity)} {data.nameOf(row.name_id)} khỏi {from}. Dòng này vào Thùng Rác, khôi phục được.</>}
         onConfirm={() => del.mutate(row.id, { onSuccess: () => { toast('Đã xóa thiết bị (vào Thùng Rác)'); onClose(); }, onError: (e) => { setConfirmDel(false); toast(`Chưa xóa được: ${e.message}`, 'error'); } })} />
     </Sheet>
+  );
+}
+
+/** Tab con THIẾT BỊ trong chi tiết công trình: máy móc đang ở công trình này, bấm dòng để chuyển / sửa như trang Thiết Bị */
+export function ProjectEquipment({ projectId }: { projectId: string }) {
+  const phone = useLayoutMode() === 'phone';
+  const access = useAccess();
+  const query = useEquipData();
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  if (query.isPending) return <Card><LoadingState /></Card>;
+  if (query.isError) return <Card><ErrorState error={query.error} onRetry={() => void query.refetch()} /></Card>;
+  const data = query.data;
+  const rows = data.rows.filter((r) => r.location === 'project' && r.project_id === projectId).sort((a, b) => data.nameOf(a.name_id).localeCompare(data.nameOf(b.name_id), 'vi'));
+  const openRow = openId ? data.rows.find((r) => r.id === openId) : undefined;
+  const broken = sumQty(rows.filter((r) => r.condition !== 'working'));
+  return (
+    <>
+      <Card>
+        <CardHeader title={phone ? 'Thiết bị' : 'Thiết bị tại công trình'} sub={rows.length ? `${qty(sumQty(rows))} món${broken ? ` · ${qty(broken)} cần sửa / bảo trì` : ''}` : undefined}
+          actions={hasLevel(access.permissions, 'equipment', 'add') ? <Button size="sm" variant="primary" data-testid="ct-tb-add" onClick={() => setAdding(true)}><Icon name="add" />Thêm</Button> : undefined} />
+        {rows.length === 0 ? <EmptyState icon="build" title="Chưa có thiết bị ở công trình này" /> : phone ? (
+          <div className="p-2"><MiniList testId="detail-equipment-list" items={rows.map((r) => ({
+            key: r.id, title: data.nameOf(r.name_id), sub: [r.note, r.date ? formatDate(r.date) : ''].filter(Boolean).join(' · ') || undefined,
+            value: `× ${qty(r.quantity)}`, valueSub: <CondPill c={r.condition} />, onClick: () => setOpenId(r.id),
+          }))} /></div>
+        ) : (
+          <div className="tbl">
+            <table data-testid="detail-equipment">
+              <thead><tr><th>Tên thiết bị</th><th className="!text-right">SL</th><th>Tình trạng</th><th>Thông tin máy</th><th>Ngày</th></tr></thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="cursor-pointer" tabIndex={0} onClick={() => setOpenId(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') setOpenId(r.id); }}>
+                    <td><b className="font-semibold">{data.nameOf(r.name_id)}</b></td><td className="num text-right">{qty(r.quantity)}</td>
+                    <td><CondPill c={r.condition} /></td><td className="text-muted">{r.note}</td><td className="num">{formatDate(r.date)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+      {adding ? <AddSheet data={data} open at={projectId} onClose={() => setAdding(false)} /> : null}
+      {openRow ? <RowSheet key={openRow.id} data={data} row={openRow} canEdit={canEditRow(access, 'equipment', openRow.created_by)} onClose={() => setOpenId(null)} /> : null}
+    </>
   );
 }
 

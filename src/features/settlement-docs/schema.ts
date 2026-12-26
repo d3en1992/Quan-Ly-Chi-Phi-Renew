@@ -12,6 +12,8 @@ export const headerSchema = z.object({
   /** Căn cứ hợp đồng: "Hợp đồng số 03 - XDHT ngày 08/03/2025" */
   basis: z.string().catch(''),
   place: z.string().catch('TP HCM'),
+  /** Số "khách đã ứng" từ đâu ra: app = lấy từ phiếu thu; hand = người không có quyền Thu tiền tự gõ. Bản cũ không ghi = coi như app. */
+  advanceFrom: z.enum(['app', 'hand']).optional().catch(undefined),
   rounding: z.object({ mode: z.enum(['none', 'auto', 'manual']), value: money }).catch({ mode: 'none', value: 0 }),
 });
 export type DocHeader = z.infer<typeof headerSchema>;

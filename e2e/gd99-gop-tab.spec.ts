@@ -31,7 +31,7 @@ async function subTabs(page: Page) {
 const CASES: { user: string; tabs: string[]; subs: Record<string, string[]>; blocked: string[] }[] = [
   {
     user: 'e2e.kt',
-    tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'trolyai', 'caidat'],
+    tabs: ['congtrinh', 'chamcong', 'chiphi', 'thauphu', 'trolyai', 'caidat'],
     subs: { '/cai-dat': ['DANH BẠ', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'], '/chi-phi': ['NHẬP', 'TRA CỨU'] },
     blocked: ['/ke-hoach/dinh-muc', '/thu-lai/loi-nhuan', '/cai-dat/phan-quyen', '/dashboard'],
   },
@@ -43,9 +43,15 @@ const CASES: { user: string; tabs: string[]; subs: Record<string, string[]>; blo
   },
   {
     user: 'e2e.gd',
-    tabs: ['congtrinh', 'chiphi', 'chamcong', 'thauphu', 'thulai', 'quyettoan_tab', 'kehoach', 'dashboard', 'banve', 'trolyai', 'caidat'],
-    subs: { '/thu-lai': ['HỢP ĐỒNG CHÍNH', 'THU TIỀN', 'HỒ SƠ', 'LỢI NHUẬN'], '/quyet-toan': ['BẢNG QUYẾT TOÁN', 'SỔ QUYẾT TOÁN'], '/cai-dat': ['DANH BẠ', 'DANH MỤC', 'THIẾT BỊ', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'] },
-    blocked: ['/cai-dat/tai-khoan', '/cai-dat/phan-quyen'],
+    tabs: ['congtrinh', 'chamcong', 'chiphi', 'thauphu', 'thietbi', 'quyettoan_tab', 'thulai', 'loinhuan', 'kehoach', 'banve', 'trolyai', 'caidat'],
+    subs: { '/thu-lai': ['HỢP ĐỒNG CHÍNH', 'THU TIỀN', 'HỒ SƠ'], '/quyet-toan': ['BẢNG QUYẾT TOÁN', 'SỔ QUYẾT TOÁN'], '/cai-dat': ['DANH BẠ', 'DANH MỤC', 'XUẤT DỮ LIỆU', 'THÙNG RÁC'] },
+    blocked: ['/cai-dat/tai-khoan', '/cai-dat/phan-quyen', '/dashboard'],
+  },
+  {
+    user: 'e2e.ql',
+    tabs: ['congtrinh', 'chamcong', 'chiphi', 'thauphu', 'thietbi', 'quyettoan_tab', 'thulai', 'kehoach', 'trolyai', 'caidat'],
+    subs: { '/thu-lai': ['HỢP ĐỒNG CHÍNH', 'HỒ SƠ'], '/quyet-toan': ['BẢNG QUYẾT TOÁN', 'SỔ QUYẾT TOÁN'] },
+    blocked: ['/thu-lai/thu-tien', '/loi-nhuan', '/dashboard'],
   },
 ];
 
@@ -75,8 +81,8 @@ test('Đường dẫn cũ chuyển sang tab con mới (giữ ?query)', async ({ 
   const pairs: [string, string][] = [
     ['/nhap-chi-phi', '/chi-phi/nhap'], ['/thong-ke-cp-hd', '/chi-phi/tra-cuu'], ['/chi-tra', '/thau-phu/phieu-chi'],
     ['/cong-no', '/thau-phu/hop-dong'], ['/doanh-thu', '/thu-lai/hop-dong'], ['/thu-lai/quyet-toan', '/quyet-toan/so'], ['/thu-lai/bang-quyet-toan', '/quyet-toan/bang'],
-    ['/loi-nhuan', '/thu-lai/loi-nhuan'], ['/ti-trong', '/ke-hoach/ti-trong'], ['/danh-ba', '/cai-dat/danh-ba'],
-    ['/danh-muc', '/cai-dat/danh-muc'], ['/thiet-bi', '/cai-dat/thiet-bi'], ['/tai-khoan', '/cai-dat/tai-khoan'], ['/xuat-du-lieu', '/cai-dat/xuat'], ['/thung-rac', '/cai-dat/thung-rac'],
+    ['/thu-lai/loi-nhuan', '/loi-nhuan'], ['/ti-trong', '/ke-hoach/ti-trong'], ['/danh-ba', '/cai-dat/danh-ba'],
+    ['/danh-muc', '/cai-dat/danh-muc'], ['/cai-dat/thiet-bi', '/thiet-bi'], ['/tai-khoan', '/cai-dat/tai-khoan'], ['/xuat-du-lieu', '/cai-dat/xuat'], ['/thung-rac', '/cai-dat/thung-rac'],
   ];
   for (const [from, to] of pairs) {
     await page.goto(from);
@@ -111,8 +117,8 @@ test('Bảng Phân quyền xếp theo tab, có nút cả nhóm', async ({ page }
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page, 'e2e.admin');
   await page.goto('/cai-dat/phan-quyen');
-  await expect(page.locator('[data-group="Thu & Lãi"]')).toBeVisible();
-  await expect(page.locator('[data-group-cell="Quản lý|Định Mức"]')).toBeVisible();
+  await expect(page.locator('[data-group="Hợp Đồng & Thu"]')).toBeVisible();
+  await expect(page.locator('[data-group-cell="Quản lý|Hợp Đồng & Thu"]')).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/phan-quyen-1440.png`, fullPage: true });
 });
 

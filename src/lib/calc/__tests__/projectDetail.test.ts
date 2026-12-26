@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { transformSnapshot } from '../../../../scripts/legacy/transform.ts';
 import {
-  ALL_YEARS, buildProfitIndex, collapseBreakdown, profitContext, projectCostByType, projectCostSummary, projectProfit, projectSubcontracts, projectUncontractedPayments,
+  ALL_YEARS, buildProfitIndex, collapseBreakdown, profitContext, projectCostByType, projectCostSummary, projectProfit, projectSubcontracts, projectUncontractedPayments, projectWeeks,
   type CalcData,
 } from '../index';
 
@@ -32,6 +32,18 @@ describe('chi theo loại của 1 công trình', () => {
     expect(r).toHaveLength(4);
     expect(r[3]!.label).toBe('Khác (7 loại)');
     expect(r.reduce((s, x) => s + x.amount, 0)).toBe(55);
+  });
+});
+
+describe('các tuần chấm công của công trình', () => {
+  it('đếm thợ có đi làm, cộng công, tiền công = phần nhân công trong chi phí; mới nhất trước', () => {
+    const d = empty();
+    d.timesheetWeeks = [{ id: 'w1', project_id: 'p1', week_start: '2026-03-01' }, { id: 'w2', project_id: 'p1', week_start: '2026-03-08' }, { id: 'w3', project_id: 'p2', week_start: '2026-03-08' }];
+    const line = (week_id: string, worker_id: string, units: number[]) => ({ week_id, worker_id, day_units: units, daily_wage: 500_000, allowance: 0, retail_purchase: 90_000 }) as CalcData['timesheetLines'][number];
+    d.timesheetLines = [line('w1', 'a', [1, 1, 0.5, 0, 0, 0, 0]), line('w1', 'b', [0, 0, 0, 0, 0, 0, 0]), line('w2', 'a', [1, 0, 0, 0, 0, 0, 0]), line('w3', 'a', [1, 0, 0, 0, 0, 0, 0])];
+    const r = projectWeeks('p1', d, ALL_YEARS);
+    expect(r.map((x) => [x.weekId, x.workers, x.dayUnits, x.amount])).toEqual([['w2', 1, 1, 500_000], ['w1', 1, 2.5, 1_250_000]]);
+    expect(projectWeeks('p1', d, [2025])).toEqual([]);
   });
 });
 

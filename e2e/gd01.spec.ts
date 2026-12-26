@@ -100,7 +100,7 @@ test('Admin đổi ô quyền → menu vai trò đó đổi theo', async ({ page
   // Quản lý đang thấy Thiết bị (tab con của Cài Đặt)
   await login(page, 'e2e.ql');
   await page.goto('/cai-dat/danh-ba');
-  await expect(page.getByRole('tab', { name: 'THIẾT BỊ' })).toBeVisible();
+  await expect(page.locator('aside [data-nav="thietbi"]')).toBeVisible();
   await logout(page);
 
   // Admin bấm ô "Theo dõi thiết bị × Quản lý": Toàn quyền → Ẩn
@@ -123,7 +123,7 @@ test('Admin đổi ô quyền → menu vai trò đó đổi theo', async ({ page
   await login(page, 'e2e.ql');
   await page.goto('/cai-dat/danh-ba');
   await expect(page.getByRole('tab', { name: 'DANH BẠ' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'THIẾT BỊ' })).toHaveCount(0);
+  await expect(page.locator('aside [data-nav="thietbi"]')).toHaveCount(0);
   await page.goto('/thiet-bi'); // đường dẫn cũ → Cài Đặt › Thiết bị
   await expect(page.getByText('Không có quyền xem mục này')).toBeVisible();
   await logout(page);
@@ -192,7 +192,7 @@ test.describe('3 khổ màn hình', () => {
         await expect(page.getByTestId('phone-more')).toBeVisible();
         await page.screenshot({ path: `${SHOTS}/them-${s.name}.png` });
         await page.locator('[data-more="danhba"]').click();
-        await expect(page.getByRole('tab', { name: 'DANH BẠ' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Danh bạ' })).toBeVisible(); // còn 1 tab con thì không hiện hàng tab
         await page.goto('/tai-khoan'); // điện thoại không quản lý tài khoản
         await expect(page.getByText('Tài khoản: mở trên máy tính')).toBeVisible();
       } else {

@@ -14,7 +14,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { contractItemsTotal, inYearLoose, mainContractTotal, percentOf, projectRevenue, sumOf, toYearFilter, type ContractItem, type YearFilter } from '@/lib/calc';
 import { formatDate, formatMoney, formatShortMoney } from '@/lib/format';
-import { hasLevel } from '@/lib/permissions';
+import { hasLevel, moneyView } from '@/lib/permissions';
 import { PhoneViewOnlyNote } from '@/features/placeholder/pages';
 import { canEditRow, ItemsEditor } from '@/features/payments/shared';
 import { matchesSearch, todayIso } from '@/features/reports/shared';
@@ -136,7 +136,7 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr className="font-bold [&>td]:bg-surface-2"><td /><td>Tổng</td><td /><td /><td className="num text-right">{formatMoney(sumOf(rows, mainContractTotal))}</td><td /></tr></tfoot>
+            <tfoot><tr className="font-bold [&>td]:bg-surface-2"><td /><td>Tổng</td><td /><td /><td className="num text-right">{formatMoney(sumOf(rows, mainContractTotal))}</td></tr></tfoot>
           </table>
         </div>
       )}
@@ -152,6 +152,8 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
       </>
     );
   }
+  // Chỉ xem: không để khung nhập trống chiếm chỗ, bảng rộng hết hàng; bấm 1 dòng thì xem chi tiết ở bảng trượt
+  if (!canAdd) return <>{list}<Sheet wide open={formOpen} onOpenChange={(o) => { if (!o) reset(); }} title="Hợp đồng chính"><div className="-m-4">{form}</div></Sheet></>;
   return (
     <div className={SPLIT}>
       <Card><CardHeader title="Hợp đồng chính" sub="mỗi công trình 1 hợp đồng" />{form}</Card>
@@ -182,6 +184,7 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
 
   const of = <T extends { project_id: string }>(rows: T[], id: string) => rows.filter((r) => r.project_id === id);
   // Còn phải thu của công trình SAU phiếu đang gõ (toàn vòng đời) — thay phiếu đang sửa bằng số mới rồi tính bằng công thức chung
+  const seeContract = moneyView(access.permissions).contract;
   const after = useMemo(() => {
     if (!draft.project) return null;
     const others = of(data.receipts, draft.project).filter((r) => r.id !== draft.id);
@@ -212,7 +215,7 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
   };
   const open = (r: Receipt) => {
     if (r.is_auto) { toast('Phiếu thu tự động từ quyết toán: sửa / xóa ở tab Quyết Toán.', 'error'); return; }
-    if (!canEditRow(access, 'revenue', r.created_by)) { toast('Phiếu do người khác nhập — bạn chỉ xem được.', 'error'); return; }
+    if (!canEditRow(access, 'receipts', r.created_by)) { toast('Phiếu do người khác nhập — bạn chỉ xem được.', 'error'); return; }
     setDraft({ id: r.id, project: r.project_id, date: r.date, kind: r.kind as ReceiptKind, amount: r.amount, note: r.note ?? '', method: r.method ?? null });
     setFormOpen(true);
     if (!phone) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -232,7 +235,7 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
         <div className="col-span-2 grid gap-1 text-xs font-medium text-muted"><span>Hình thức</span><div><Segmented value={draft.method ?? ('' as ReceiptMethod)} onChange={(m) => set('method', m)} options={METHOD_OPTS} /></div></div>
         <Field label="Số tiền" className="col-span-2"><MoneyInput aria-label="Số tiền thu" value={draft.amount} onChange={(v) => set('amount', v)} /></Field>
         <Field label="Ghi chú" className="col-span-2"><Input aria-label="Ghi chú" value={draft.note} onChange={(e) => set('note', e.target.value)} placeholder="Đợt 3 — xong sàn tầng 2" /></Field>
-        {after ? <div className="col-span-2 text-[13px] text-muted">Còn phải thu công trình này sau phiếu: <b className={`num ${after.receivable < 0 ? 'text-warn' : 'text-fg'}`} data-testid="thu-after">{formatMoney(after.receivable)}</b>{after.receivable < 0 ? ' (thu vượt giá trị hợp đồng)' : ''}</div> : null}
+        {after && seeContract ? <div className="col-span-2 text-[13px] text-muted">Còn phải thu công trình này sau phiếu: <b className={`num ${after.receivable < 0 ? 'text-warn' : 'text-fg'}`} data-testid="thu-after">{formatMoney(after.receivable)}</b>{after.receivable < 0 ? ' (thu vượt giá trị hợp đồng)' : ''}</div> : null}
         {draft.id ? <div className="col-span-2"><AttachmentList target={{ bucket: 'documents', table: 'receipts', id: draft.id }} paths={data.receipts.find((r) => r.id === draft.id)?.attachment_paths} canEdit label="Ảnh / tệp phiếu thu" /></div> : null}
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-t border-line-soft px-4 py-3">
@@ -253,7 +256,7 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
     return (
       <>
         {canAdd ? <Button variant="primary" size="lg" data-testid="thu-add" onClick={() => { setDraft(blankReceipt()); setFormOpen(true); }}><Icon name="add" />Phiếu thu mới</Button> : null}
-        {progress.length === 0 ? <Card><EmptyState icon="attach_money" title="Chưa có hợp đồng / phiếu thu trong kỳ này" /></Card> : (
+        {!seeContract ? null : progress.length === 0 ? <Card><EmptyState icon="attach_money" title="Chưa có hợp đồng / phiếu thu trong kỳ này" /></Card> : (
           <div className="grid gap-2">
             {progress.slice(0, 30).map(({ p, rev }) => (
               <MobileCard key={p.id} onClick={() => pick(p.id)}>
@@ -268,7 +271,7 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
         <div className="grid gap-2">
           {ledger.slice(0, 20).map((r) => (
             <MobileCard key={r.id} onClick={() => open(r)}>
-              <MobileRow><b className="num">{formatMoney(r.amount)}</b><span className="flex items-center gap-1"><AttachmentsButton target={{ bucket: 'documents', table: 'receipts', id: r.id }} paths={r.attachment_paths} canEdit={!r.is_auto && canEditRow(access, 'revenue', r.created_by)} label="Ảnh / tệp phiếu thu" />{kindPill(r)}</span></MobileRow>
+              <MobileRow><b className="num">{formatMoney(r.amount)}</b><span className="flex items-center gap-1"><AttachmentsButton target={{ bucket: 'documents', table: 'receipts', id: r.id }} paths={r.attachment_paths} canEdit={!r.is_auto && canEditRow(access, 'receipts', r.created_by)} label="Ảnh / tệp phiếu thu" />{kindPill(r)}</span></MobileRow>
               <MobileRow meta><span className="truncate">{formatDate(r.date)} · {data.projectName(r.project_id)}{r.note ? ` · ${r.note}` : ''}</span></MobileRow>
             </MobileCard>
           ))}
@@ -279,10 +282,11 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
   }
 
   return (
-    <div className={SPLIT}>
-      {canAdd ? <Card><CardHeader title={draft.id ? 'Sửa phiếu thu' : 'Phiếu thu'} />{form}</Card> : <div />}
+    <div className={canAdd ? SPLIT : 'grid min-w-0 gap-4'}>
+      {canAdd ? <Card><CardHeader title={draft.id ? 'Sửa phiếu thu' : 'Phiếu thu'} />{form}</Card> : null}
       <div className="grid min-w-0 gap-4">
-        <Card>
+        {/* Tiến độ thu cần giá trị hợp đồng: không được xem hợp đồng thì ẩn cả khung, không hiện số sai */}
+        {!seeContract ? null : <Card>
           <CardHeader title="Tiến độ thu theo công trình" actions={<FilterSelect label="Công trình" value={project} onChange={setProject} options={yearOpts(ctx, project).map((p) => ({ value: p.id, label: p.name }))} />} />
           {progress.length === 0 ? <EmptyState icon="attach_money" title="Chưa có hợp đồng / phiếu thu trong kỳ này" /> : (
             <div className="tbl max-h-[420px] overflow-y-auto">
@@ -303,7 +307,7 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
               </table>
             </div>
           )}
-        </Card>
+        </Card>}
         <Card>
           <CardHeader title="Sổ thu tiền" sub={`${ledger.length} phiếu · ${formatShortMoney(sumOf(ledger, (r) => r.amount))}`} actions={<SearchBox value={q} onChange={setQ} />} />
           {ledger.length === 0 ? <EmptyState icon="receipt_long" title="Chưa có phiếu thu trong kỳ này" /> : (
@@ -318,7 +322,7 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
                         <td className="max-w-[220px] truncate">{data.projectName(r.project_id)}</td>
                         <td className="whitespace-nowrap">{kindPill(r)}</td>
                         <td className="max-w-[200px] truncate text-muted" title={r.note ?? ''}>{r.note}</td>
-                        <td className="num text-right whitespace-nowrap"><AttachmentsButton target={{ bucket: 'documents', table: 'receipts', id: r.id }} paths={r.attachment_paths} canEdit={!r.is_auto && canEditRow(access, 'revenue', r.created_by)} label="Ảnh / tệp phiếu thu" />{formatMoney(r.amount)}</td>
+                        <td className="num text-right whitespace-nowrap"><AttachmentsButton target={{ bucket: 'documents', table: 'receipts', id: r.id }} paths={r.attachment_paths} canEdit={!r.is_auto && canEditRow(access, 'receipts', r.created_by)} label="Ảnh / tệp phiếu thu" />{formatMoney(r.amount)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -333,7 +337,7 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
   );
 }
 
-/** Tab con do khung Thu & Lãi chọn (HĐ chính / Thu tiền) */
+/** Tab con do khung Hợp Đồng & Thu chọn (HĐ chính / Thu tiền) */
 export function RevenuePage({ tab }: { tab: RevenueTab }) {
   const phone = useLayoutMode() === 'phone';
   const access = useAccess();
@@ -341,11 +345,11 @@ export function RevenuePage({ tab }: { tab: RevenueTab }) {
   const years = useMemo(() => toYearFilter(yearSel), [yearSel]);
   const query = useRevData();
   const yearIds = useProjectIdsInYear();
-  const header = <PageHeader title={phone ? 'Doanh thu' : 'Doanh Thu'} sub="Hợp đồng chính và thu tiền" />;
+  const header = <PageHeader title={tab === 'contracts' ? 'Hợp Đồng Chính' : 'Thu Tiền'} sub={tab === 'contracts' ? 'Hợp đồng với khách hàng, mỗi công trình 1 hợp đồng' : 'Phiếu thu và tiến độ thu theo công trình'} />;
   if (query.isPending) return <>{header}<Card><LoadingState label="Đang tải doanh thu…" /></Card></>;
   if (query.isError) return <>{header}<Card><ErrorState error={query.error} onRetry={() => void query.refetch()} /></Card></>;
   const ctx: Ctx = {
-    data: query.data, years, phone, canAdd: hasLevel(access.permissions, 'revenue', 'add'),
+    data: query.data, years, phone, canAdd: hasLevel(access.permissions, tab === 'contracts' ? 'revenue' : 'receipts', 'add'),
     company: access.company.short_name || access.company.name, yearIds,
   };
   return (

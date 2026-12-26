@@ -1,6 +1,7 @@
 // GĐ3: 3 màn báo cáo chỉ xem (Lợi Nhuận, Dashboard, Thống Kê CP/HĐ) ở 3 khổ, đúng quyền, số trên màn khớp so-chuan.json
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { COMPANY_ID, localAdminClient } from '../scripts/local-supabase.mjs';
 import { E2E_PASSWORD } from './accounts';
 
 const SHOTS = 'anh-chup/GD03';
@@ -16,6 +17,11 @@ const SIZES = [
   { name: '800', width: 800, height: 1000 },
   { name: '390', width: 390, height: 844 },
 ];
+
+// Dashboard đang tắt cho cả công ty (26/12/2026): bật lên để test, xong thì tắt lại
+const setOff = (disabled_modules: string[]) => localAdminClient().from('companies').update({ disabled_modules }).eq('id', COMPANY_ID);
+test.beforeAll(async () => { expect((await setOff([])).error).toBeNull(); });
+test.afterAll(async () => { await setOff(['dashboard']); });
 
 function watchConsole(page: Page) {
   const errors: string[] = [];
@@ -106,9 +112,13 @@ test.describe('Thống Kê CP/HĐ', () => {
 });
 
 test.describe('Quyền', () => {
-  test('Quản lý xem được Lợi Nhuận và Dashboard (chỉ xem)', async ({ page }) => {
+  test('Giám đốc xem được Lợi Nhuận và Dashboard (khi bật); Quản lý thì không (anh chốt 26/12/2026)', async ({ page }) => {
+    const ql = await page.context().browser()!.newPage({ viewport: { width: 1440, height: 900 }, baseURL: 'http://localhost:5173' });
+    await login(ql, 'e2e.ql');
+    for (const path of ['/loi-nhuan', '/dashboard']) { await ql.goto(path); await expect(ql.getByText('Không có quyền xem mục này')).toBeVisible(); }
+    await ql.close();
     await page.setViewportSize({ width: 1440, height: 900 });
-    await login(page, 'e2e.ql');
+    await login(page, 'e2e.gd');
     await page.goto('/loi-nhuan');
     await expect(page.locator('main')).not.toContainText('Không có quyền xem mục này');
     await expect(page.locator('main').getByRole('heading', { name: 'Lợi Nhuận' })).toBeVisible();

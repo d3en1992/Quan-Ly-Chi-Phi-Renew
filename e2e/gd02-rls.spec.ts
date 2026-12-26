@@ -76,10 +76,12 @@ test('Kế toán: thêm hóa đơn được, sửa dòng mình được, không 
   }
 });
 
-test('Quản lý đọc được doanh thu; SĐT chỉ người có quyền mới thấy rõ', async () => {
+test('Quản lý đọc được hợp đồng chính, KHÔNG đọc được phiếu thu (anh chốt 26/12/2026); SĐT chỉ người có quyền mới thấy rõ', async () => {
   const { client: ql } = await signIn('e2e.ql');
   const { client: kt } = await signIn('e2e.kt');
-  for (const table of ['receipts', 'main_contracts', 'settlements', 'equipment', 'cost_allocations']) {
+  expect(await count(admin, 'receipts')).toBeGreaterThan(0);
+  expect(await count(ql, 'receipts')).toBe(0);
+  for (const table of ['main_contracts', 'settlements', 'equipment', 'cost_allocations']) {
     expect(await count(ql, table), `Quản lý đọc ${table}`).toBe(await count(admin, table));
   }
   const live = (q: any) => q.is('deleted_at', null); // eslint-disable-line @typescript-eslint/no-explicit-any

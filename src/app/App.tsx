@@ -33,7 +33,6 @@ import { SettlementDocsPage } from '@/features/settlement-docs/SettlementDocsPag
 import {
   BlockedPage,
   NotFoundPage,
-  PhoneHomePage,
   PhoneMorePage,
 } from '@/features/placeholder/pages';
 import { AuthProvider, useAuth } from './auth';
@@ -48,7 +47,6 @@ import {
   firstVisiblePath,
   LEGACY_REDIRECTS,
   NAV_TABS,
-  PHONE_HOME,
   PHONE_MORE_PATH,
   PROJECT_DETAIL_PATH,
   type NavItem,
@@ -63,6 +61,8 @@ const PAGES: Record<string, () => ReactNode> = {
   congtrinh: () => <ProjectsRoute />,
   chamcong: () => <TimesheetPage />,
   dashboard: () => <DashboardPage />,
+  thietbi: () => <EquipmentPage />,
+  loinhuan: () => <ProfitPage />,
   trolyai: () => <AssistantPage />,
 };
 
@@ -80,14 +80,12 @@ const SUB_PAGES: Record<string, (go: (subKey: string) => void) => ReactNode> = {
   quyettoan: () => <SettlementsPage />,
   bangqt: () => <SettlementDocsPage />,
   hoso: () => <ProjectFilesPage />,
-  loinhuan: () => <ProfitPage />,
   tiendo: () => <SchedulePage />,
   titrong: (go) => <CostAllocationPage tab="alloc" onTabChange={(t) => go(ALLOC_SUB[t])} />,
   dinhmuc: (go) => <CostAllocationPage tab="benchmark" onTabChange={(t) => go(ALLOC_SUB[t])} />,
   cauhinh: (go) => <CostAllocationPage tab="config" onTabChange={(t) => go(ALLOC_SUB[t])} />,
   danhba: () => <ContactsPage />,
   danhmuc: () => <CatalogPage />,
-  thietbi: () => <EquipmentPage />,
   taikhoan: () => <><div className="hidden sm:block"><PageHeader title="Tài Khoản" sub="Tài khoản đăng nhập của mọi người" /></div><AccountsTab /></>,
   phanquyen: () => <><div className="hidden sm:block"><PageHeader title="Phân Quyền" sub="Quyền xem / nhập từng mục, xếp theo tab trên menu" /></div><RolesTab /></>,
   xuat: () => <ExportPage />,
@@ -151,10 +149,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 
 function HomeRedirect() {
   const { access } = useAuth();
-  const mode = useLayoutMode();
   if (!access) return null;
-  // Điện thoại vào Tổng quan nếu được xem Công trình; không thì như máy tính: tab đầu tiên được xem
-  if (mode === 'phone' && canSeeItem(access.permissions, PHONE_HOME)) return <Navigate to={PHONE_HOME.path} replace />;
   return <Navigate to={firstVisiblePath(access.permissions)} replace />;
 }
 
@@ -175,7 +170,8 @@ function AppRoutes() {
         {Object.entries(LEGACY_REDIRECTS).map(([from, to]) => (
           <Route key={from} path={from} element={<LegacyRedirect to={to} />} />
         ))}
-        <Route path={PHONE_HOME.path} element={<Guard item={PHONE_HOME}><PhoneHomePage /></Guard>} />
+        {/* Tổng quan điện thoại đã bỏ (26/12/2026): dấu trang cũ về trang đầu */}
+        <Route path="/tong-quan" element={<Navigate to="/" replace />} />
         <Route path={PHONE_MORE_PATH} element={<PhoneMorePage />} />
         <Route path="/doi-mat-khau" element={<ChangePasswordPage forced={false} />} />
         <Route path="/khong-co-quyen" element={<BlockedPage />} />

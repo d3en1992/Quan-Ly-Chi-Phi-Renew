@@ -15,7 +15,7 @@ export const KIND_META: Record<SearchKind, KindMeta> = {
   timesheet: { label: 'Sổ chấm công', icon: 'calendar_month', sub: null, module: 'timesheets' },
   equipment: { label: 'Thiết bị', icon: 'build', sub: 'thietbi', module: 'equipment' },
   main_contract: { label: 'Hợp đồng chính', icon: 'description', sub: 'hdchinh', module: 'revenue' },
-  receipt: { label: 'Phiếu thu', icon: 'attach_money', sub: 'thutien', module: 'revenue' },
+  receipt: { label: 'Phiếu thu', icon: 'attach_money', sub: 'thutien', module: 'receipts' },
 };
 export const KIND_ORDER = Object.keys(KIND_META) as SearchKind[];
 

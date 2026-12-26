@@ -1,15 +1,15 @@
-// Tab CÔNG TRÌNH: thẻ công trình theo loại (CT / SC / SN-Khác) hoặc theo khách hàng, CÔNG TY ở cuối.
+// Tab CÔNG TRÌNH: thẻ công trình theo loại (CT / SC / SN-Khác), CÔNG TY ở cuối. Tên khách ghi trên thẻ (bỏ xem theo khách 26/12/2026).
 // Số trên thẻ = số tab Lợi Nhuận (cùng hàm profitReport, xem numbers.ts).
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
-import { FilterBar, FilterSelect, HBar, SearchBox, Segmented } from '@/components/ui/data';
+import { FilterBar, FilterSelect, HBar, SearchBox } from '@/components/ui/data';
 import { Card, EmptyState, ErrorState, LoadingState, PageHeader, Pill } from '@/components/ui/misc';
 import { projectIdsInYear, percentOf } from '@/lib/calc';
 import { formatDate, formatShortMoney } from '@/lib/format';
-import { hasLevel } from '@/lib/permissions';
+import { hasLevel, moneyView, type MoneyView } from '@/lib/permissions';
 import { matchesSearch, useReport } from '@/features/reports/shared';
 import { useReportData } from '@/features/reports/api';
 import { ProjectDetailPage } from './ProjectDetailPage';
@@ -19,7 +19,6 @@ import { useCustomersLite, useProjectsFull, type ProjectFull } from './api';
 import { projectNumbers } from './numbers';
 import { cn } from '@/lib/utils';
 
-type Group = 'kind' | 'customer';
 const KIND_GROUPS: { key: string; label: string }[] = [
   { key: 'new_build', label: 'Công trình (CT)' },
   { key: 'renovation', label: 'Sửa chữa, cải tạo (SC)' },
@@ -33,16 +32,37 @@ export function ProjectsRoute() {
   return projectId ? <ProjectDetailPage projectId={projectId} /> : <ProjectsPage />;
 }
 
-/** Thẻ gọn trên điện thoại: tên (+ trạng thái nếu khác "Đang thi công"), khách · ngày, thanh Đã thu, 4 số trên một hàng */
-function PhoneProjectCard({ p, money, onOpen, customer, nums }: Parameters<typeof ProjectCard>[0]) {
+type CardNums = { spent: number; supplierDebt: number; received: number; receivable: number; profit: number; contractValue: number; B: number };
+type CardCell = { label: string; short: string; value: string; cls?: string; testId?: string; note?: string };
+
+/**
+ * Các ô số trên thẻ theo quyền: luôn ra đúng 4 hoặc 2 ô nên thẻ không bao giờ lệch hàng.
+ * Thiếu ô vì bị ẩn thì lấp bằng số chi phí (nợ NCC, thầu phụ) mà ai xem công trình cũng thấy được.
+ */
+function cardCells(n: CardNums, see: MoneyView): CardCell[] {
+  const main: CardCell[] = [
+    { label: 'Tổng đã chi', short: 'Đã chi', value: formatShortMoney(n.spent), testId: 'card-spent' },
+    ...(see.contract && !(see.received && see.profit) ? [{ label: 'Giá trị hợp đồng', short: 'Hợp đồng', value: n.contractValue > 0 ? formatShortMoney(n.contractValue) : '—', testId: 'card-contract' }] : []),
+    ...(see.received ? [{ label: 'Đã thu', short: 'Đã thu', value: formatShortMoney(n.received), testId: 'card-received' }] : []),
+    ...(see.receivable ? [{ label: 'Còn phải thu', short: 'Còn thu', value: n.receivable > 0 ? formatShortMoney(n.receivable) : '0' }] : []),
+    ...(see.profit ? [{ label: 'Lãi / lỗ', short: 'Lãi / lỗ', value: formatShortMoney(n.profit), cls: Math.round(n.profit) >= 0 ? 'text-good' : 'text-bad', testId: 'card-profit' }] : []),
+  ];
+  const size = main.length > 1 ? 4 : 2;
+  const fill: CardCell[] = [
+    { label: 'Thầu phụ đã ứng', short: 'TP đã ứng', value: formatShortMoney(n.B) },
+    { label: 'Nợ nhà cung cấp', short: 'Nợ NCC', value: formatShortMoney(n.supplierDebt), testId: 'card-supplier-debt' },
+  ];
+  const cells = [...main, ...fill].slice(0, size);
+  // Nợ NCC chưa có ô riêng thì ghi nhỏ dưới "Đã chi"
+  if (!cells.some((c) => c.testId === 'card-supplier-debt') && n.supplierDebt >= 500_000) cells[0]!.note = `nợ NCC ${formatShortMoney(n.supplierDebt)}`;
+  return cells;
+}
+type CardProps = { p: ProjectFull; see: MoneyView; onOpen: () => void; customer: string; nums: CardNums };
+
+/** Thẻ gọn trên điện thoại: tên (+ trạng thái nếu khác "Đang thi công"), khách · ngày, thanh Đã thu, các số trên một hàng */
+function PhoneProjectCard({ p, see, onOpen, customer, nums }: CardProps) {
   const pct = percentOf(nums.received, nums.contractValue);
-  const cell = (label: string, value: ReactNode, cls = '', testId?: string, note?: string) => (
-    <div className="min-w-0">
-      <dt className="truncate text-[10.5px] text-muted">{label}</dt>
-      <dd data-testid={testId} className={cn('num m-0 truncate text-[13px] font-bold', cls)}>{value}</dd>
-      {note ? <dd className="m-0 truncate text-[10px] text-faint">{note}</dd> : null}
-    </div>
-  );
+  const cells = cardCells(nums, see);
   return (
     <button type="button" data-testid="project-card" data-project-id={p.id} onClick={onOpen}
       className="grid min-w-0 gap-1.5 rounded-[var(--r)] border border-line bg-surface px-3 py-2.5 text-left active:bg-surface-2">
@@ -52,30 +72,26 @@ function PhoneProjectCard({ p, money, onOpen, customer, nums }: Parameters<typeo
       </div>
       <div className="flex min-w-0 items-center gap-2 text-[11.5px] text-muted">
         <span className="min-w-0 truncate">{customer || p.owner_name || 'Chưa gắn khách'} · {formatDate(p.start_date)}</span>
-        {money ? <><span className="min-w-[40px] flex-1"><HBar percent={pct ?? 0} tone="good" /></span><span className="num shrink-0">thu {pct ?? 0}%</span></> : null}
+        {see.receivable ? <><span className="min-w-[40px] flex-1"><HBar percent={pct ?? 0} tone="good" /></span><span className="num shrink-0">thu {pct ?? 0}%</span></> : null}
       </div>
-      <dl className={cn('m-0 grid gap-2', money ? 'grid-cols-4' : 'grid-cols-2')}>
-        {cell('Đã chi', formatShortMoney(nums.spent), '', 'card-spent', nums.supplierDebt >= 500_000 ? `nợ NCC ${formatShortMoney(nums.supplierDebt)}` : undefined)}
-        {money ? (
-          <>
-            {cell('Đã thu', formatShortMoney(nums.received), '', 'card-received')}
-            {cell('Còn thu', nums.receivable > 0 ? formatShortMoney(nums.receivable) : '0')}
-            {cell('Lãi / lỗ', formatShortMoney(nums.profit), Math.round(nums.profit) >= 0 ? 'text-good' : 'text-bad', 'card-profit')}
-          </>
-        ) : cell('Thầu phụ đã ứng', formatShortMoney(nums.B))}
+      <dl className={cn('m-0 grid gap-2', cells.length === 4 ? 'grid-cols-4' : 'grid-cols-2')}>
+        {cells.map((c) => (
+          <div key={c.label} className="min-w-0" data-card-cell>
+            <dt className="truncate text-[10.5px] text-muted">{c.short}</dt>
+            <dd data-testid={c.testId} className={cn('num m-0 truncate text-[13px] font-bold', c.cls)}>{c.value}</dd>
+            {c.note ? <dd className="m-0 truncate text-[10px] text-faint">{c.note}</dd> : null}
+          </div>
+        ))}
       </dl>
     </button>
   );
 }
 
-function ProjectCard({ p, money, onOpen, customer, nums }: {
-  p: ProjectFull; money: boolean; onOpen: () => void; customer: string;
-  nums: { spent: number; supplierDebt: number; received: number; receivable: number; profit: number; contractValue: number; B: number };
-}) {
+function ProjectCard({ p, see, onOpen, customer, nums }: CardProps) {
   const pct = percentOf(nums.received, nums.contractValue);
   return (
     <button type="button" data-testid="project-card" data-project-id={p.id} onClick={onOpen}
-      className="grid min-w-0 gap-2 rounded-[var(--r)] border border-line bg-surface p-3.5 text-left hover:border-accent">
+      className="grid min-w-0 content-start gap-2 rounded-[var(--r)] border border-line bg-surface p-3.5 text-left hover:border-accent">
       <div className="flex items-start justify-between gap-2">
         <b className="min-w-0 break-words text-[14px]" data-testid="project-name">{p.name}</b>
         <Pill tone={STATUS_TONE[p.status] ?? 'neutral'}>{STATUS_LABEL[p.status] ?? p.status}</Pill>
@@ -85,26 +101,19 @@ function ProjectCard({ p, money, onOpen, customer, nums }: {
         <span className="inline-flex items-center gap-1"><Icon name="event" className="!text-[15px]" />{formatDate(p.start_date)}</span>
         <span className="inline-flex items-center gap-1"><Icon name="tune" className="!text-[15px]" />k = {k2s(p.cost_weight_k)}</span>
       </div>
-      {money ? (
+      {see.receivable ? (
         <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2 text-[12px] text-muted">
           <span>Đã thu</span><HBar percent={pct ?? 0} tone="good" /><span className="num">{pct ?? 0}%</span>
         </div>
       ) : null}
-      <dl className={cn('m-0 grid gap-2', money ? 'grid-cols-2' : 'grid-cols-2')}>
-        <div>
-          <dt className="text-[11.5px] text-muted">Tổng đã chi</dt>
-          <dd className="num m-0 font-bold" data-testid="card-spent">{formatShortMoney(nums.spent)}</dd>
-          {nums.supplierDebt > 0 ? <dd className="m-0 text-[11px] text-faint">nợ NCC {formatShortMoney(nums.supplierDebt)}</dd> : null}
-        </div>
-        {money ? (
-          <>
-            <div><dt className="text-[11.5px] text-muted">Đã thu</dt><dd className="num m-0 font-bold" data-testid="card-received">{formatShortMoney(nums.received)}</dd></div>
-            <div><dt className="text-[11.5px] text-muted">Còn phải thu</dt><dd className="num m-0 font-bold">{nums.receivable > 0 ? formatShortMoney(nums.receivable) : '0'}</dd></div>
-            <div><dt className="text-[11.5px] text-muted">Lãi / lỗ</dt><dd data-testid="card-profit" className={cn('num m-0 font-bold', Math.round(nums.profit) >= 0 ? 'text-good' : 'text-bad')}>{formatShortMoney(nums.profit)}</dd></div>
-          </>
-        ) : (
-          <div><dt className="text-[11.5px] text-muted">Thầu phụ đã ứng</dt><dd className="num m-0 font-bold">{formatShortMoney(nums.B)}</dd></div>
-        )}
+      <dl className="m-0 grid grid-cols-2 gap-2">
+        {cardCells(nums, see).map((c) => (
+          <div key={c.label} className="min-w-0" data-card-cell>
+            <dt className="truncate text-[11.5px] text-muted">{c.label}</dt>
+            <dd data-testid={c.testId} className={cn('num m-0 font-bold', c.cls)}>{c.value}</dd>
+            {c.note ? <dd className="m-0 text-[11px] text-faint">{c.note}</dd> : null}
+          </div>
+        ))}
       </dl>
     </button>
   );
@@ -114,14 +123,13 @@ function ProjectsPage() {
   const navigate = useNavigate();
   const access = useAccess();
   const mode = useLayoutMode();
-  const money = hasLevel(access.permissions, 'revenue') || hasLevel(access.permissions, 'profit');
+  const see = moneyView(access.permissions);
   const canAdd = hasLevel(access.permissions, 'projects', 'add');
   const { years, yearLabel } = useReport();
   const reportQ = useReportData();
   const projectsQ = useProjectsFull();
   const customersQ = useCustomersLite();
 
-  const [group, setGroup] = useState<Group>('kind');
   const [status, setStatus] = useState('live');
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
@@ -152,13 +160,11 @@ function ProjectsPage() {
   const { rows, nums } = view;
   const active = rows.filter((r) => r.p.status === 'active').length;
 
-  const groups: [string, typeof rows][] = group === 'kind'
-    ? KIND_GROUPS.map((g) => [g.label, rows.filter((r) => (r.p.kind ?? 'small_repair') === g.key)] as [string, typeof rows])
-    : [...new Set(rows.map((r) => r.customer || 'Chưa gắn khách'))].sort((a, b) => a.localeCompare(b, 'vi')).map((c) => [c, rows.filter((r) => (r.customer || 'Chưa gắn khách') === c)] as [string, typeof rows]);
+  const groups = KIND_GROUPS.map((g) => [g.label, rows.filter((x) => (x.p.kind ?? 'small_repair') === g.key)] as [string, typeof rows]);
 
   const Card_ = mode === 'phone' ? PhoneProjectCard : ProjectCard;
   const cardOf = (r: (typeof rows)[number]) => (
-    <Card_ key={r.p.id} p={r.p} money={money} customer={r.customer} onOpen={() => navigate(`/cong-trinh/${r.p.id}`)}
+    <Card_ key={r.p.id} p={r.p} see={see} customer={r.customer} onOpen={() => navigate(`/cong-trinh/${r.p.id}`)}
       nums={{ spent: r.n.spent, supplierDebt: r.n.supplierDebt, received: r.n.received, receivable: r.n.revenue.receivable, profit: r.n.profit, contractValue: r.n.revenue.contractValue, B: r.n.B }} />
   );
 
@@ -179,8 +185,6 @@ function ProjectsPage() {
     <FilterBar>
       <FilterSelect label="Trạng thái" value={status} onChange={setStatus} allLabel="Tất cả" options={[{ value: 'live', label: 'Đang chạy + Hoàn thành' }, ...PROJECT_STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))]} />
       <SearchBox value={search} onChange={setSearch} placeholder="Tìm tên công trình, khách hàng…" />
-      <span className="flex-1" />
-      <Segmented<Group> value={group} onChange={setGroup} options={[{ value: 'kind', label: 'Theo loại' }, { value: 'customer', label: 'Theo khách hàng' }]} />
     </FilterBar>
   );
 
@@ -218,7 +222,7 @@ function ProjectsPage() {
 
   return (
     <>
-      {/* Số tổng (đã chi, đã thu, phải thu, lãi) xem ở Dashboard — ở đây chỉ đếm công trình */}
+      {/* Số tổng (đã chi, đã thu, phải thu, lãi) xem trong từng công trình, tab Lợi Nhuận — ở đây chỉ đếm công trình */}
       {mode === 'phone' ? null : (
         <>
           <PageHeader title="Công Trình" sub={<span data-testid="ct-summary">{yearLabel} · {rows.length} công trình · {active} đang thi công · {view.customerCount} khách hàng</span>} actions={addButton} />
@@ -230,7 +234,6 @@ function ProjectsPage() {
           {phoneFilters}
           <div className="flex items-center gap-2">
             <span className="flex-1 text-[12px] whitespace-nowrap text-muted" data-testid="ct-summary">{rows.length} CT · {active} đang thi công</span>
-            <Segmented<Group> value={group} onChange={setGroup} options={[{ value: 'kind', label: 'Theo loại' }, { value: 'customer', label: 'Theo khách' }]} />
             {canAdd ? <Button size="sm" variant="primary" aria-label="Thêm công trình" onClick={() => setAdding(true)}><Icon name="add" />Thêm</Button> : null}
           </div>
         </>

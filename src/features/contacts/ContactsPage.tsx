@@ -11,7 +11,7 @@ import { Card, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill, Sub
 import { useToast } from '@/components/ui/toast';
 import { subcontractorStandings, ALL_YEARS } from '@/lib/calc';
 import { formatDate } from '@/lib/format';
-import { hasLevel } from '@/lib/permissions';
+import { hasLevel, moneyView } from '@/lib/permissions';
 import { useReportData } from '@/features/reports/api';
 import { matchesSearch } from '@/features/reports/shared';
 import { projectNumbers } from '@/features/projects/numbers';
@@ -40,7 +40,7 @@ export function ContactsPage() {
   const canSeeIds = access.special.see_contact_ids;
   const canEdit = hasLevel(access.permissions, 'contacts', 'add');
   const canDelete = hasLevel(access.permissions, 'contacts', 'full');
-  const money = hasLevel(access.permissions, 'revenue') || hasLevel(access.permissions, 'profit');
+  const money = moneyView(access.permissions).contract;
   const q = useContacts(canSeeIds);
   const reportQ = useReportData();
   const toggle = useToggleCredit();

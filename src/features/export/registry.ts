@@ -155,7 +155,7 @@ export const DATASETS: Dataset[] = [
 
   // ───── TIỀN & HỢP ĐỒNG ─────
   {
-    key: 'receipts', label: 'Phiếu thu', sheet: 'Phieu thu', group: 'tien', table: 'receipts', permModule: 'revenue',
+    key: 'receipts', label: 'Phiếu thu', sheet: 'Phieu thu', group: 'tien', table: 'receipts', permModule: 'receipts',
     link: { kind: 'direct', field: 'project_id' }, dateField: 'date',
     columns: [date('date'), txt('kind', 'LOẠI THU', 12, (r) => lab(L.rcKind, r.kind)), note('note', 'NỘI DUNG'), money('amount', 'SỐ TIỀN')],
   },
