@@ -12,13 +12,15 @@ import { useToast } from '@/components/ui/toast';
 import { fetchFile, FileViewer, saveBlob } from '@/features/files/FileViewer';
 import { sizeText } from '@/features/files/rules';
 import { canEditRow } from '@/features/payments/shared';
-import { formatMoney } from '@/lib/format';
+import { formatDate, formatMoney } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
 import { FILE_KIND, FILE_KINDS, fileUrl, sortFiles, useAddProjectFile, useDeleteProjectFile, useProjectFiles, type FileKind, type ProjectFile } from './api';
 
 const ICON: Record<string, string> = { pdf: 'picture_as_pdf', xlsx: 'table_view', xls: 'table_view', doc: 'description', docx: 'description', jpg: 'image' };
 const extOf = (f: ProjectFile) => f.storage_path.split('.').pop() ?? '';
 const canView = (f: ProjectFile) => ['pdf', 'xlsx', 'jpg'].includes(extOf(f));
+
+const KindPill = ({ kind }: { kind: FileKind }) => <Pill tone={kind === 'estimate' ? 'warn' : kind === 'settlement' ? 'good' : 'accent'}>{FILE_KIND[kind]}</Pill>;
 
 /** Điện thoại: bấm dòng = xem, việc còn lại (Tải về, Xóa) nằm trong ⋮ */
 function PhoneFileRow({ file, canEdit, busy, onOpen, onDownload, onDelete }: { file: ProjectFile; canEdit: boolean; busy: boolean; onOpen: () => void; onDownload: () => void; onDelete: () => void }) {
@@ -27,7 +29,7 @@ function PhoneFileRow({ file, canEdit, busy, onOpen, onDownload, onDelete }: { f
       <Icon name={ICON[extOf(file)] ?? 'draft'} className="shrink-0 !text-[24px] text-accent" />
       <button type="button" disabled={busy} className="min-w-0 flex-1 py-1 text-left" onClick={onOpen}>
         <span className="line-clamp-2 text-[15px] leading-snug font-medium [overflow-wrap:anywhere]">{file.name}</span>
-        <span className="mt-1 flex min-w-0 items-center gap-2 text-[13px] text-muted"><Pill tone={file.kind === 'estimate' ? 'warn' : file.kind === 'settlement' ? 'good' : 'accent'}>{FILE_KIND[file.kind]}</Pill><span className="min-w-0 truncate">{[sizeText(file.size_bytes), file.amount ? formatMoney(file.amount) : '', file.note].filter(Boolean).join(' · ')}</span></span>
+        <span className="mt-1 flex min-w-0 items-center gap-2 text-[13px] text-muted"><KindPill kind={file.kind} /><span className="min-w-0 truncate">{[sizeText(file.size_bytes), file.amount ? formatMoney(file.amount) : '', file.note].filter(Boolean).join(' · ')}</span></span>
       </button>
       <DropdownMenu>
         <DropdownTrigger asChild><Button size="icon" variant="ghost" className="-mr-2" aria-label={`Thao tác ${file.name}`}><Icon name="more_vert" /></Button></DropdownTrigger>
@@ -40,7 +42,8 @@ function PhoneFileRow({ file, canEdit, busy, onOpen, onDownload, onDelete }: { f
   );
 }
 
-export function FileRow({ file, canEdit }: { file: ProjectFile; canEdit: boolean }) {
+/** `table`: vẽ thành dòng bảng (trang Hồ sơ trên máy tính, máy tính bảng) */
+export function FileRow({ file, canEdit, table = false }: { file: ProjectFile; canEdit: boolean; table?: boolean }) {
   const toast = useToast();
   const del = useDeleteProjectFile();
   const [url, setUrl] = useState('');
@@ -54,6 +57,28 @@ export function FileRow({ file, canEdit }: { file: ProjectFile; canEdit: boolean
     catch (e) { toast(e instanceof Error ? e.message : String(e), 'error'); }
     finally { setBusy(false); }
   };
+  const dialogs = (
+    <>
+      {url && ext === 'jpg' ? <ImageViewer src={url} alt={file.name} onClose={() => setUrl('')} /> : null}
+      {url && (ext === 'pdf' || ext === 'xlsx') ? <FileViewer url={url} kind={ext} name={file.name} title={file.name} onClose={() => setUrl('')} /> : null}
+      <ConfirmDialog open={asking} onOpenChange={setAsking} title="Xóa tệp khỏi hồ sơ?" danger busy={del.isPending} confirmLabel="Xóa" message={<>“{file.name}” vào Thùng rác, khôi phục lại được.</>}
+        onConfirm={() => del.mutate(file.id, { onSuccess: () => { setAsking(false); toast('Đã xóa khỏi hồ sơ'); }, onError: (e) => { setAsking(false); toast(e.message, 'error'); } })} />
+    </>
+  );
+  if (table) return (
+    <tr data-testid="project-file" className="cursor-pointer" onClick={() => void run(canView(file))} title={canView(file) ? 'Bấm để xem' : 'Bấm để tải về'}>
+      <td className="max-w-0"><span className="flex items-center gap-2"><Icon name={ICON[ext] ?? 'draft'} className="shrink-0 text-accent" /><button type="button" disabled={busy} title={file.name} className="min-w-0 truncate text-left font-medium hover:text-accent">{file.name}</button></span></td>
+      <td><KindPill kind={file.kind} /></td>
+      <td className="num text-right col-pc">{file.amount ? formatMoney(file.amount) : ''}</td>
+      <td className="num text-right col-pc">{sizeText(file.size_bytes)}</td>
+      <td className="num">{formatDate(file.created_at.slice(0, 10))}</td>
+      <td className="!pr-2 text-right"><span onClick={(e) => e.stopPropagation()}>
+        <Button size="icon" variant="ghost" disabled={busy} aria-label={`Tải về ${file.name}`} onClick={() => void run(false)}><Icon name="download" /></Button>
+        {canEdit ? <Button size="icon" variant="ghost-danger" aria-label={`Xóa ${file.name}`} onClick={() => setAsking(true)}><Icon name="delete" /></Button> : null}
+        {dialogs}
+      </span></td>
+    </tr>
+  );
   return (
     <div className="flex items-center gap-2 py-1.5 max-sm:block max-sm:px-3.5" data-testid="project-file">
       {phone ? <PhoneFileRow file={file} canEdit={canEdit} busy={busy} onOpen={() => void run(canView(file))} onDownload={() => void run(false)} onDelete={() => setAsking(true)} /> : <>
@@ -64,10 +89,7 @@ export function FileRow({ file, canEdit }: { file: ProjectFile; canEdit: boolean
       </button>
       <Button size="icon" variant="ghost" disabled={busy} aria-label={`Tải về ${file.name}`} onClick={() => void run(false)}><Icon name="download" /></Button>
       {canEdit ? <Button size="icon" variant="ghost-danger" aria-label={`Xóa ${file.name}`} onClick={() => setAsking(true)}><Icon name="delete" /></Button> : null}</>}
-      {url && ext === 'jpg' ? <ImageViewer src={url} alt={file.name} onClose={() => setUrl('')} /> : null}
-      {url && (ext === 'pdf' || ext === 'xlsx') ? <FileViewer url={url} kind={ext} name={file.name} title={file.name} onClose={() => setUrl('')} /> : null}
-      <ConfirmDialog open={asking} onOpenChange={setAsking} title="Xóa tệp khỏi hồ sơ?" danger busy={del.isPending} confirmLabel="Xóa" message={<>“{file.name}” vào Thùng rác, khôi phục lại được.</>}
-        onConfirm={() => del.mutate(file.id, { onSuccess: () => { setAsking(false); toast('Đã xóa khỏi hồ sơ'); }, onError: (e) => { setAsking(false); toast(e.message, 'error'); } })} />
+      {dialogs}
     </div>
   );
 }

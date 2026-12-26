@@ -1,7 +1,7 @@
 // SỔ CHẤM CÔNG (PAGES.chamcong sub 0 + MP.cc của mẫu): tuần CN → T7, chọn công trình, bảng công nhân,
 // Copy / Dán tuần, Phiếu lương Zalo (chỉ máy tính), Lưu tuần (mỗi công trình mỗi tuần 1 bản ghi). Điện thoại: mỗi thợ một thẻ.
 import { flushSync } from 'react-dom';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Icon } from '@/components/ui/button';
 import { Combo } from '@/components/ui/combo';
 import { DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger } from '@/components/ui/dropdown';
@@ -9,7 +9,7 @@ import { MobileList, PhoneAction, PhoneHeaderActions } from '@/components/ui/pho
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { FilterBar, FilterSelect, KpiStrip, Money, PhoneKpis } from '@/components/ui/data';
 import { Input, MoneyInput } from '@/components/ui/input';
-import { Card, EmptyState, Note, PageHeader } from '@/components/ui/misc';
+import { Card, EmptyState, Note, PageHeader, KeyHelp } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { calcSheetRow, cycleDayUnit, isOddUnit, payslipData, payslipText, sheetTotals, shiftWeek, weekEnd, weekRangeLabel, weekStartOf, type PayrollIndex } from '@/lib/calc';
 import { formatMoney } from '@/lib/format';
@@ -52,11 +52,10 @@ type Props = {
   onNavigate: (next: { weekStart?: string; projectId?: string }) => void;
   canAdd: boolean;
   phone: boolean;
-  tabs: ReactNode;
   dirtyRef: { current: boolean };
 };
 
-export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, phone, tabs, dirtyRef }: Props) {
+export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, phone, dirtyRef }: Props) {
   const toast = useToast();
   const save = useSaveWeek();
   const del = useDeleteWeek();
@@ -222,22 +221,22 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
   ) : null;
 
   const weekNav = (
-    <span className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface max-sm:flex max-sm:h-11 max-sm:justify-between">
-      <button type="button" aria-label="Tuần trước" className="px-2 py-1.5 text-muted max-sm:grid max-sm:h-full max-sm:w-14 max-sm:place-items-center" onClick={() => step(-1)}><Icon name="chevron_left" /></button>
+    <span className="inline-flex h-9 items-center rounded-lg border border-line bg-surface max-lg:h-11 max-sm:flex max-sm:justify-between">
+      <button type="button" aria-label="Tuần trước" className="grid h-full w-9 place-items-center text-muted hover:text-fg max-lg:w-11 max-sm:w-14" onClick={() => step(-1)}><Icon name="chevron_left" /></button>
       <label className="relative cursor-pointer max-sm:grid max-sm:h-full max-sm:flex-1 max-sm:place-items-center">
-        <b className="num px-1.5 text-[13px] whitespace-nowrap max-sm:text-[16px] max-sm:font-semibold" data-testid="cc-week">{weekRangeLabel(weekStart)}</b>
+        <b className="num px-1.5 text-[14px] font-semibold whitespace-nowrap max-sm:text-[16px]" data-testid="cc-week">{weekRangeLabel(weekStart)}</b>
         <input type="date" aria-label="Chọn ngày trong tuần" className="absolute inset-0 cursor-pointer text-[16px] opacity-0" value={weekStart}
           onChange={(e) => { if (e.target.value) go({ weekStart: weekStartOf(e.target.value) }); }} />
       </label>
-      <button type="button" aria-label="Tuần sau" className="px-2 py-1.5 text-muted max-sm:grid max-sm:h-full max-sm:w-14 max-sm:place-items-center" onClick={() => step(1)}><Icon name="chevron_right" /></button>
+      <button type="button" aria-label="Tuần sau" className="grid h-full w-9 place-items-center text-muted hover:text-fg max-lg:w-11 max-sm:w-14" onClick={() => step(1)}><Icon name="chevron_right" /></button>
     </span>
   );
-  const projectSel = <FilterSelect label="Công trình" value={projectId} onChange={pickProject} options={projectOpts} allLabel={projectId ? null : 'Chọn công trình'} className="max-w-full" />;
+  const projectSel = <FilterSelect label="Công trình" value={projectId} onChange={pickProject} options={projectOpts} allLabel={projectId ? null : 'Chọn công trình'} className="max-w-full" selectClassName="sm:max-lg:max-w-[150px]" />;
 
   const actions = (
     <>
-      <Button onClick={doCopy}><Icon name="content_copy" />Copy tuần</Button>
-      <Button onClick={doPaste} disabled={readOnly || !clip?.length}><Icon name="content_paste" />Dán tuần</Button>
+      <Button onClick={doCopy} aria-label="Copy tuần" title="Copy tuần"><Icon name="content_copy" /><span className="max-lg:hidden">Copy tuần</span></Button>
+      <Button onClick={doPaste} disabled={readOnly || !clip?.length} aria-label="Dán tuần" title="Dán tuần"><Icon name="content_paste" /><span className="max-lg:hidden">Dán tuần</span></Button>
       <Button onClick={doSlip}><Icon name="chat" />Phiếu lương Zalo</Button>
       <Button variant="primary" data-testid="cc-save" onClick={doSave} disabled={readOnly || save.isPending}><Icon name="save" />{save.isPending ? 'Đang lưu…' : 'Lưu tuần'}</Button>
     </>
@@ -373,38 +372,35 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
   const fit = 'w-[1%]';
   return (
     <>
-      <PageHeader title="Chấm Công" sub="Sổ chấm công theo tuần, tổng lương, tạm ứng lương" actions={actions} />
-      {tabs}
+      <PageHeader title="Chấm công" actions={actions} />
       <FilterBar>
         {weekNav}
         {projectSel}
         <ReceiptPhotoButton path={week?.sheet_image_path} />
         {attachPhoto ? <AttachReceiptButton {...attachPhoto} /> : null}
         <div className="flex-1" />
-        <Button variant="ghost" size="sm" aria-pressed={extras} data-testid="cc-extras" onClick={toggleExtras}>
-          <Icon name={extras ? 'visibility_off' : 'visibility'} /><span className="hidden lg:inline">{extras ? 'Ẩn phụ cấp, HĐ lẻ, nội dung' : 'Hiện phụ cấp, HĐ lẻ, nội dung'}</span><span className="lg:hidden">{extras ? 'Ẩn cột phụ' : 'Phụ cấp, HĐ lẻ'}</span>
-        </Button>
+        <label className="inline-flex cursor-pointer items-center gap-2 text-[14px]"><input type="checkbox" className="size-[18px] accent-[var(--accent)]" data-testid="cc-extras" checked={extras} onChange={toggleExtras} />Hiện phụ cấp, HĐ lẻ</label>
         {!readOnly && week ? <Button variant="ghost-danger" onClick={() => setConfirmDelete(true)}><Icon name="delete" />Xóa tuần</Button> : null}
       </FilterBar>
       <KpiStrip items={[
         { label: 'Tổng công', value: cDay(totals.dayUnits), sub: `${rows.filter((r) => r.name.trim()).length} công nhân` },
-        { label: 'Tổng lương', value: formatMoney(totals.wage), sub: 'đ' },
-        { label: 'Phụ cấp + HĐ mua lẻ', value: formatMoney(totals.allowance + totals.retail), sub: 'đ' },
-        ...(totals.deduction ? [{ label: 'Trừ nợ ứng (tuần cũ)', value: formatMoney(totals.deduction), sub: 'đ' }] : []),
-        { label: 'Thực lãnh', value: <span data-testid="cc-net-total">{formatMoney(totals.netPay)}</span>, sub: 'đ', tone: 'pos' },
+        { label: 'Tổng lương', value: formatMoney(totals.wage) },
+        { label: 'Phụ cấp, HĐ lẻ', value: formatMoney(totals.allowance + totals.retail) },
+        ...(totals.deduction ? [{ label: 'Trừ nợ ứng (tuần cũ)', value: formatMoney(totals.deduction) }] : []),
+        { label: 'Thực lãnh', value: <span data-testid="cc-net-total">{formatMoney(totals.netPay)}</span>, tone: 'pos' },
       ]} />
       {status}
       <Card>
         {rows.length === 0 ? (
           <EmptyState icon="calendar_month" title="Tuần này chưa có chấm công">{readOnly ? 'Chọn tuần / công trình khác.' : 'Bấm “Thêm công nhân” hoặc “Dán tuần” (sau khi Copy tuần trước).'}{jumpLast ? <div className="pt-2">{jumpLast}</div> : null}</EmptyState>
         ) : (
-          <div className="tbl">
+          <div className="tbl cc-grid">
             <table data-testid="cc-table">
               <thead>
                 <tr>
-                  <th className={fit}>#</th><th className="w-[240px] min-w-[180px]">Tên CN</th><th className={`${fit} !text-center`}>T/P</th>
-                  {DAY_LABELS.map((d) => <th key={d} className="w-[56px] !text-center">{d}</th>)}
-                  <th className={`${fit} !text-right`}>TC</th><th className={`${fit} !text-center`}>Lương/ngày</th><th className={`${fit} !text-center`}>TC Lương</th>
+                  <th className={`${fit} col-pc`}>#</th><th className="cc-name w-[240px]">Công nhân</th><th className={`${fit} !text-center col-pc`}>Loại</th>
+                  {DAY_LABELS.map((d) => <th key={d} className="w-[56px] !px-0.5 !text-center ">{d}</th>)}
+                  <th className={`${fit} !text-right`}>Tổng công</th><th className={`${fit} !text-center`}>Lương ngày</th><th className={`${fit} !text-center col-pc`}>Tiền công</th>
                   {extras ? <><th className={`${fit} !text-center`}>Phụ cấp</th><th className={`${fit} !text-center`}>HĐ mua lẻ</th><th className="min-w-[240px]">Nội dung</th></> : null}
                   <th className="!text-center">Thực lãnh</th><th className={fit} />
                 </tr>
@@ -415,37 +411,37 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
                   const hid = hiddenParts(r, extras);
                   return (
                     <tr key={r.key} data-row={r.key} className={bad.includes(r.key) ? '[&>td]:bg-bad-soft' : undefined}>
-                      <td className="text-faint">{i + 1}</td>
-                      <td><Combo aria-label={`Tên công nhân dòng ${i + 1}`} placeholder="Tên…" value={r.name} onChange={(v) => setName(r.key, v)} items={workers} groupLabel="Công nhân" onCreate={canAdd ? createName : undefined} disabled={readOnly} className="h-8" /></td>
-                      <td className="text-center"><RoleTag role={r.role} /></td>
+                      <td className="text-muted col-pc">{i + 1}</td>
+                      <td className="cc-name"><Combo aria-label={`Tên công nhân dòng ${i + 1}`} placeholder="Tên…" value={r.name} onChange={(v) => setName(r.key, v)} items={workers} groupLabel="Công nhân" onCreate={canAdd ? createName : undefined} disabled={readOnly} className="min-w-[120px]" /></td>
+                      <td className="col-pc text-center"><RoleTag role={r.role} /></td>
                       {r.days.map((v, d) => (
-                        <td key={d} className="text-center !px-1 [&>button]:min-w-[42px]"><DayCell value={v} disabled={readOnly} label={`${DAY_LABELS[d]} dòng ${i + 1}`} onChange={(nv) => setRow(r.key, { days: r.days.map((x, j) => (j === d ? nv : x)) })} /></td>
+                        <td key={d} className="!px-0.5 text-center"><DayCell value={v} disabled={readOnly} label={`${DAY_LABELS[d]} dòng ${i + 1}`} onChange={(nv) => setRow(r.key, { days: r.days.map((x, j) => (j === d ? nv : x)) })} /></td>
                       ))}
                       <td className={num}>{cDay(c.dayUnits)}</td>
-                      <td className="!px-2"><MoneyInput aria-label={`Lương/ngày dòng ${i + 1}`} value={r.wage} onChange={(v) => setRow(r.key, { wage: v })} disabled={readOnly} className="h-8 w-[118px]" /></td>
-                      <td className={mid}><Money value={c.wage} /></td>
+                      <td className="!px-2"><MoneyInput aria-label={`Lương/ngày dòng ${i + 1}`} value={r.wage} onChange={(v) => setRow(r.key, { wage: v })} disabled={readOnly} className="cc-wage w-[110px]" /></td>
+                      <td className={`${mid} col-pc`}><Money value={c.wage} /></td>
                       {extras ? (
                         <>
-                          <td className="!px-2"><MoneyInput aria-label={`Phụ cấp dòng ${i + 1}`} value={r.allowance} onChange={(v) => setRow(r.key, { allowance: v })} disabled={readOnly} className="h-8 w-[104px]" /></td>
-                          <td className="!px-2"><MoneyInput aria-label={`HĐ mua lẻ dòng ${i + 1}`} value={r.retail} onChange={(v) => setRow(r.key, { retail: v })} disabled={readOnly} className="h-8 w-[104px]" /></td>
-                          <td><Input aria-label={`Nội dung dòng ${i + 1}`} value={r.note} title={r.note || undefined} onChange={(e) => setRow(r.key, { note: e.target.value })} disabled={readOnly} className="h-8 w-full min-w-[230px]" placeholder="Nội dung…" /></td>
+                          <td className="!px-2"><MoneyInput aria-label={`Phụ cấp dòng ${i + 1}`} value={r.allowance} onChange={(v) => setRow(r.key, { allowance: v })} disabled={readOnly} className="w-[104px]" /></td>
+                          <td className="!px-2"><MoneyInput aria-label={`HĐ mua lẻ dòng ${i + 1}`} value={r.retail} onChange={(v) => setRow(r.key, { retail: v })} disabled={readOnly} className="w-[104px]" /></td>
+                          <td><Input aria-label={`Nội dung dòng ${i + 1}`} value={r.note} title={r.note || undefined} onChange={(e) => setRow(r.key, { note: e.target.value })} disabled={readOnly} className="w-full min-w-[230px]" placeholder="Nội dung…" /></td>
                         </>
                       ) : null}
                       <td className={mid}>
                         {hid.length ? <span className="mr-1 inline-block size-[7px] rounded-full bg-warn align-middle" title={`Có khoản không hiện trên bảng:\n${hid.join('\n')}`} aria-label={`Có khoản ẩn: ${hid.join('; ')}`} data-testid="cc-hidden-mark" /> : null}
                         <b className={c.netPay < 0 ? 'text-bad' : ''}>{c.netPay ? (c.netPay < 0 ? `(${formatMoney(-c.netPay)})` : formatMoney(c.netPay)) : '—'}</b>
                       </td>
-                      <td>{!readOnly ? <Button size="icon" variant="ghost" aria-label={`Bỏ dòng ${i + 1}`} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Icon name="close" /></Button> : null}</td>
+                      <td>{!readOnly ? <Button size="icon" variant="ghost" className="max-lg:w-8" aria-label={`Bỏ dòng ${i + 1}`} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Icon name="close" /></Button> : null}</td>
                     </tr>
                   );
                 })}
               </tbody>
               <tfoot>
                 <tr className="font-bold [&>td]:bg-surface-2">
-                  <td colSpan={3}>Tổng tuần</td>
+                  <td className="col-pc" /><td className="cc-name">Tổng tuần</td><td className="col-pc" />
                   {totals.days.map((v, i) => <td key={i} className="num text-center">{v ? cDay(v) : ''}</td>)}
                   <td className={num}>{cDay(totals.dayUnits)}</td><td />
-                  <td className={mid}>{formatMoney(totals.wage)}</td>
+                  <td className={`${mid} col-pc`}>{formatMoney(totals.wage)}</td>
                   {extras ? <><td className={mid}>{formatMoney(totals.allowance)}</td><td className={mid}>{formatMoney(totals.retail)}</td><td /></> : null}
                   <td className={mid} data-testid="cc-foot-net">{formatMoney(totals.netPay)}</td><td />
                 </tr>
@@ -459,7 +455,7 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
           </div>
         ) : null}
       </Card>
-      <Note>Ô ngày: bấm để đổi 1 → ½ → 0, hoặc gõ số rồi Enter / mũi tên — được số lẻ dấu chấm hoặc phẩy (1,3 · 0.75 · 2). Gõ <b>H</b> = nửa công. Phụ cấp / HĐ mua lẻ / nội dung đang ẩn vẫn tính vào Thực lãnh (dòng có khoản ẩn có chấm cam ở Thực lãnh). Trả nợ ứng lương ghi ở tab <b>Tạm ứng lương</b>.</Note>
+      <KeyHelp title="Cách nhập ô ngày">Ô ngày: bấm để đổi 1 → ½ → 0, hoặc gõ số rồi Enter / mũi tên — được số lẻ dấu chấm hoặc phẩy (1,3 · 0.75 · 2). Gõ <b>H</b> = nửa công. Phụ cấp / HĐ mua lẻ / nội dung đang ẩn vẫn tính vào Thực lãnh (dòng có khoản ẩn có chấm cam ở Thực lãnh). Trả nợ ứng lương ghi ở tab <b>Tạm ứng lương</b>.</KeyHelp>
       {dialogs}
     </>
   );

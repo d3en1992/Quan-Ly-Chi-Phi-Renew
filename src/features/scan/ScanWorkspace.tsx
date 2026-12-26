@@ -51,7 +51,7 @@ function AiGuide({ allowed, onPick }: { allowed: Record<ScanRequestKind, boolean
   return (
     <Card className="p-4">
       <h3 className="m-0 mb-3 text-sm font-bold">AI làm được gì</h3>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
         {items.map((g) => (
           <div key={g.kind} className="grid content-start gap-1.5 rounded-lg border border-line-soft bg-surface-2/60 p-3">
             <div className="flex items-center gap-2 text-[13.5px] font-semibold"><Icon name={g.icon} className="text-[19px] text-accent" />{g.title}</div>
@@ -171,7 +171,7 @@ export function ScanWorkspace({ defaultKind = 'auto', lockKind = false, compact 
 
   return (
     <div className="grid gap-3" data-testid="scan-workspace">
-      <ol className={cn('m-0 flex list-none flex-wrap gap-1.5 p-0 text-[12.5px]', step === 0 && 'max-sm:hidden')} aria-label="Các bước">
+      <ol className={cn('m-0 flex list-none flex-wrap gap-1.5 p-0 text-[12.5px]', step === 0 && 'hidden')} aria-label="Các bước">
         {STEPS.map((s, i) => (
           <li key={s} className={cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-1', i < step ? 'border-good/40 bg-good-soft text-good' : i === step ? 'border-accent bg-accent-soft font-semibold text-accent' : 'border-line text-muted')}>
             {i < step ? <Icon name="check" className="text-[15px]" /> : null}{s}
@@ -186,8 +186,8 @@ export function ScanWorkspace({ defaultKind = 'auto', lockKind = false, compact 
       <ImageDuplicateNotice fp={result ? (result.resp.kind === 'id_card' || result.resp.kind === 'shop' ? null : result.fp) : fp} />
 
       {!result ? (
-        <div className={cn('grid gap-3', guide && 'lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)] lg:items-start')}>
-          <Card className={cn('p-4', !compact && !guide && 'max-w-[560px]')}>
+        <div className={cn('grid gap-3', guide && 'xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] xl:items-start')}>
+          <Card className="p-4">
             <CaptureForm
               kind={kind} setKind={setKind} allowed={allowedKinds} note={note} setNote={setNote}
               input={input} onPickFile={(f) => void pickFile(f)} onClearFile={() => { setInput(null); setFp(null); }} onAudio={onAudio}
@@ -195,7 +195,7 @@ export function ScanWorkspace({ defaultKind = 'auto', lockKind = false, compact 
               busy={busy || preparing} busyLabel={busyLabel} onRead={() => void read()} lockKind={lockKind}
             />
           </Card>
-          {guide ? <div data-testid="ai-guide" className="min-w-0 max-lg:order-first"><AiGuide allowed={allowedKinds} onPick={(k, t) => { setKind(k); setNote(t); }} /></div> : null}
+          {guide ? <div data-testid="ai-guide" className="min-w-0 max-xl:order-first"><AiGuide allowed={allowedKinds} onPick={(k, t) => { setKind(k); setNote(t); }} /></div> : null}
         </div>
       ) : r!.kind === 'invoice' ? (
         allowedKinds.invoice ? needLists(<ScanInvoice scan={r!.invoice} image={result.image} lists={lists!} compact={compact} remember={remember} onDone={done} onRetake={reset} />) : noAccess('hóa đơn')

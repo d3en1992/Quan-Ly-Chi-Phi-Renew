@@ -15,9 +15,10 @@ export function dayText(v: number): string {
   if (v >= 1) return v === 1 ? '1' : cDay(v);
   if (v === 0.5) return '½';
   if (v > 0) return cDay(v);
-  return '·';
+  return '–';
 }
-export const dayTone = (v: number) => (v >= 1 ? 'bg-good-soft text-good' : v > 0 ? 'bg-warn-soft text-warn' : 'text-faint font-normal');
+/** 1 công = xanh đậm · ½ = xanh nhạt · số lẻ khác = cam · 0 = trống (cùng màu với điện thoại và bản mẫu) */
+export const dayTone = (v: number) => (v === 1 ? 'border-accent bg-accent text-accent-fg' : v === 0.5 ? 'border-accent bg-accent-soft text-accent' : v > 0 ? 'border-warn bg-warn-soft text-warn' : 'border-line bg-surface text-muted font-normal');
 
 const DAY_ERROR = 'Ô ngày công chỉ nhận số ≥ 0 (vd 1 · 0,5 · 1,3) — không nhận số âm hay chữ';
 
@@ -45,8 +46,8 @@ export function DayCell({ value, onChange, disabled, label }: { value: number; o
       aria-label={label}
       data-day-cell
       disabled={disabled}
-      className={cn('inline-block min-w-[34px] rounded-[5px] px-0.5 py-[3px] text-[13px] font-semibold focus:outline-2 focus:outline-accent disabled:cursor-default',
-        buf !== null ? 'bg-surface text-fg outline-2 outline-accent' : dayTone(value))}
+      className={cn('inline-grid h-8 w-11 place-items-center rounded-lg border text-[14px] font-semibold max-lg:h-11 max-lg:w-10 focus:outline-2 focus:outline-accent disabled:cursor-default',
+        buf !== null ? 'border-accent bg-surface text-fg outline-2 outline-accent' : dayTone(value))}
       onClick={() => { if (bufRef.current !== null) commit(); else onChange(cycleDayUnit(value)); }}
       onBlur={() => { commit(); }}
       onKeyDown={(e) => {

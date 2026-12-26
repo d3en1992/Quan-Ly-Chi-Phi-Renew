@@ -32,6 +32,9 @@ src/components/ui/  nút, ô nhập, bảng trượt (Sheet), hộp xác nhận,
                     data.tsx = dải số tổng (KpiStrip), thanh lọc, HBarList, ProfitPill, Money, Pager, MobileCard, PhoneKpis (dùng lại, đừng viết mới)
                     phone.tsx = KHUÔN ĐIỆN THOẠI (GĐ101): PhoneAction (nút chính ở đáy), PhoneHeaderActions (⋮ góc phải), MobileList (1 khung, kẻ mảnh);
                     bộ lọc luôn dùng PhoneFilters, nút Lưu trong phiếu dùng FormActions (sheet.tsx). Màn mới phải thêm vào e2e/gd101-dien-thoai.spec.ts
+                    misc.tsx = KHUÔN MÁY TÍNH / MÁY TÍNH BẢNG (GĐ102): PageHeader đưa nút lên cùng hàng tên trang (TabbedPage đặt chỗ sẵn, `own` = trang có tên riêng),
+                    SubTabs `seg` cho tab lồng bên trong, KeyHelp cất phím tắt. Bảng: ô dài `max-w-0 truncate` + `w-[%]` ở <th>, cột phụ thêm lớp `col-wide` / `col-pc`
+                    (index.css). Phiếu nhập luôn mở Sheet. Màn mới phải thêm vào e2e/gd102-may-tinh.spec.ts
 src/features/reports/  Lợi nhuận, Dashboard, Tra cứu chi phí (chỉ xem) + api.ts `useReportData()` đọc mọi bảng cho công thức
 src/features/cost-allocation/  Tỉ Trọng & Định Mức (công thức ở lib/calc/cost-allocation.ts; jsonb giữ tên trường app cũ: nhomTay, theoHdtp, nhomLoai…)
 src/features/project-files/  Hồ sơ: tệp hợp đồng, dự toán, quyết toán theo công trình (chỉ lưu trữ, không vào công thức tiền; bấm mới tải tệp)
@@ -65,7 +68,7 @@ tai-lieu/           bản đồ app cũ, dữ liệu cũ, bản đồ giao diệ
   vào tab hợp lý ở `NAV_TABS` (`src/app/nav.ts`) + trang vào `SUB_PAGES` trong `src/app/App.tsx`; hạn chế thêm tab chính.
   Ô số của mục khác nằm trong trang thì kiểm tra quyền mục đó (`hasLevel`). Tiền hợp đồng / đã thu / còn phải thu / lãi lỗ: LUÔN hỏi `moneyView()`
   (`src/lib/permissions.ts`); người không có quyền `receipts` thì mảng phiếu thu rỗng, đừng tính "còn phải thu" từ đó. Ẩn thứ gì thì phần còn lại phải tự lấp chỗ.
-- 3 khổ: máy tính ≥1024 (menu chữ), máy tính bảng 640–1023 (menu biểu tượng, khối 1 cột), điện thoại <640 (thẻ, thanh dưới). Không kéo ngang cả trang; bảng rộng thì cuộn trong `.tbl`.
+- 3 khổ: máy tính ≥1024 (menu chữ), máy tính bảng 640–1023 (menu 92px: biểu tượng + chữ nhỏ, khối 1 cột, nút cao 44), điện thoại <640 (thẻ, thanh dưới). Không kéo ngang cả trang; bảng rộng thì cuộn trong `.tbl`.
 - Dữ liệu đọc qua TanStack Query, kiểm tra bằng Zod trong `api.ts`.
 
 ## Chạy

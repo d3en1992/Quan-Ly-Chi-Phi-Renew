@@ -17,48 +17,24 @@ export type Kpi = { label: string; value: ReactNode; sub?: ReactNode; tone?: Kpi
 
 const toneText = (t?: KpiTone) => (t === 'pos' ? 'text-good' : t === 'neg' ? 'text-bad' : '');
 
-/** Dải số tổng (.kpis của mẫu): máy tính dàn ngang, hẹp thì tự xuống hàng, điện thoại 2 cột */
+/**
+ * Dải số tổng: máy tính 1 hàng; máy tính bảng 5–6 ô thì 3 cột; điện thoại 2 cột. Cỡ số tự co theo bề rộng ô (cqw)
+ * nên số hàng chục tỷ không bị cắt.
+ */
 export function KpiStrip({ items }: { items: (Kpi | null | false)[] }) {
   const list = items.filter(Boolean) as Kpi[];
+  const cols = list.length > 4 ? 'sm:max-[1151px]:grid-cols-3 min-[1152px]:grid-flow-col min-[1152px]:auto-cols-fr min-[1152px]:grid-cols-none' : 'sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none';
   return (
-    <div className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-[var(--r)] border border-line bg-line sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
+    <div className={cn('grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-[var(--r)] border border-line bg-line-soft', cols)}>
       {list.map((k) => (
-        <div key={k.label} className="min-w-0 max-sm:last:odd:col-span-2 bg-surface px-3 py-3 max-sm:px-3.5 max-sm:py-2.5 lg:px-3.5">
-          <small className="block truncate text-[11.5px] font-medium text-muted max-sm:text-[13px] max-sm:font-normal">{k.label}</small>
-          <b className={cn('num block truncate text-[16px] leading-tight font-bold max-sm:text-[clamp(14.5px,4.35vw,17px)] max-sm:leading-snug lg:text-[19px]', toneText(k.tone))}>{k.value}</b>
-          <span className="block min-h-[16px] truncate text-[11.5px] text-faint max-sm:whitespace-normal max-sm:min-h-0 max-sm:text-[12.5px] max-sm:text-muted">{k.sub}</span>
+        <div key={k.label} className="min-w-0 bg-surface px-4 py-3 max-sm:px-3.5 max-sm:py-2.5 max-sm:last:odd:col-span-2">
+          <div className="@container">
+            <small className="block truncate text-[13px] text-muted">{k.label}</small>
+            <b className={cn('num block truncate text-[clamp(14.5px,11.6cqw,22px)] leading-[1.35] font-bold max-sm:text-[clamp(14.5px,4.35vw,17px)]', toneText(k.tone))}>{k.value}</b>
+            {k.sub ? <span className="block truncate text-[12.5px] text-muted max-sm:whitespace-normal" title={typeof k.sub === 'string' ? k.sub : undefined}>{k.sub}</span> : null}
+          </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-export type KpiLine = { label: string; value: ReactNode; tone?: KpiTone; strong?: boolean };
-/** Dải số có ô gom nhiều dòng (nhãn trái, số phải): tự xuống hàng theo bề rộng, dùng cho cả 3 khổ */
-export function KpiBoard({ items }: { items: (Kpi | { key: string; lines: KpiLine[] } | null | false)[] }) {
-  return (
-    <div className="flex shrink-0 flex-wrap gap-px overflow-hidden rounded-[var(--r)] border border-line bg-line">
-      {items.map((k) => {
-        if (!k) return null;
-        if ('lines' in k) return (
-          <dl key={k.key} className="m-0 grid min-w-0 flex-[1.5_1_230px] content-center gap-1 bg-surface px-3 py-2.5 lg:px-3.5">
-            {k.lines.map((l) => (
-              <div key={l.label} className="flex items-baseline justify-between gap-2">
-                <dt className={cn('truncate text-[12px] text-muted', l.strong && 'font-semibold text-fg')}>{l.label}</dt>
-                <dd className={cn('num m-0 shrink-0 text-[14px] font-semibold', l.strong && 'font-bold', toneText(l.tone))}>{l.value}</dd>
-              </div>
-            ))}
-          </dl>
-        );
-        return (
-          <div key={k.label} className="min-w-0 flex-[1_1_150px] bg-surface px-3 py-3 xl:px-3.5">
-            <small className="block truncate text-[11.5px] font-medium text-muted">{k.label}</small>
-            {/* Đủ chỗ cho số hàng tỷ (13 ký tự) khi 5 ô nằm chung 1 hàng ở màn 1024–1366 */}
-            <b className={cn('num block truncate text-[16px] leading-tight font-bold xl:text-[17px] 2xl:text-[19px]', toneText(k.tone))}>{k.value}</b>
-            <span className="block min-h-[16px] truncate text-[11.5px] text-faint">{k.sub}</span>
-          </div>
-        );
-      })}
     </div>
   );
 }
@@ -91,14 +67,14 @@ export function FilterSelect({
   label, value, onChange, options, allLabel = 'Tất cả', className, selectClassName,
 }: { label: string; value: string; onChange: (v: string) => void; options: Option[]; allLabel?: string | null; className?: string; selectClassName?: string }) {
   return (
-    <label className={cn('inline-flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-line bg-surface pl-2.5 text-[13px] max-sm:flex max-sm:h-11 max-sm:w-full max-sm:pl-3 max-sm:text-[16px]', className)}>
-      <small className="shrink-0 text-[11.5px] text-muted max-sm:text-[13px]">{label}</small>
+    <label className={cn('inline-flex h-9 max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-line bg-surface pl-2.5 text-[14px] max-lg:h-11 max-sm:flex max-sm:w-full max-sm:pl-3 max-sm:text-[16px]', className)}>
+      <small className="shrink-0 text-[13px] text-muted">{label}</small>
       <select
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         // Giãn hết phần còn lại của ô → mũi tên luôn ở mép phải (trước 26/12/2026 bị khóa 220px nên mũi tên nằm giữa ô)
-        className={cn('h-full min-w-0 max-sm:flex-1 sm:max-w-[150px] lg:max-w-[220px] rounded-lg bg-transparent pr-7 font-medium text-fg focus:outline-none max-sm:pr-9', selectArrow, selectClassName)}
+        className={cn('h-full min-w-0 max-sm:flex-1 sm:max-w-[190px] lg:max-w-[220px] rounded-lg bg-transparent pr-7 text-fg focus:outline-none max-sm:pr-9', selectArrow, selectClassName)}
       >
         {allLabel !== null ? <option value="">{allLabel}</option> : null}
         {renderOptions(options)}
@@ -112,8 +88,8 @@ export function SearchBox({ value, onChange, placeholder = 'Tìm…', className 
   // Bấm kết quả ở ô tìm chung → ô lọc của trang đích tự điền chữ (app/search-intent.ts)
   useSearchIntent((i) => { if (i.seed !== undefined) onChange(i.seed); });
   return (
-    <label className={cn('inline-flex h-9 min-w-[180px] flex-1 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[13px] max-sm:h-11 max-sm:min-w-0 max-sm:px-3 max-sm:text-[16px] sm:max-w-[320px] sm:min-w-[140px] lg:min-w-[180px]', className)}>
-      <Icon name="search" className="text-[18px] text-faint" />
+    <label className={cn('inline-flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-[14px] max-lg:h-11 max-sm:px-3 max-sm:text-[16px] sm:flex-[0_1_280px]', className)}>
+      <Icon name="search" className="text-muted" />
       <input
         type="search"
         aria-label={placeholder}
@@ -141,7 +117,7 @@ export function HBarList({ items, tone, empty = 'Không có' }: { items: { key: 
   if (items.length === 0) return <div className="px-4 py-6 text-center text-[13px] text-muted">{empty}</div>;
   const max = Math.max(...items.map((i) => Math.abs(i.value))) || 1;
   return (
-    <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 text-[13px] max-sm:px-3.5 max-sm:text-[14px]">
+    <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_auto] items-center gap-x-3 gap-y-2.5 px-4 py-3.5 text-[14px] max-sm:px-3.5">
       {items.map((i) => (
         <div key={i.key} className="contents">
           <span className="truncate max-sm:leading-snug max-sm:break-words max-sm:whitespace-normal" title={i.label}>{i.label}</span>
@@ -185,7 +161,7 @@ export function usePaged<T>(rows: readonly T[], pageSize: number, resetKey: unkn
 export function Pager({ from, to, total, page, pages, setPage }: { from: number; to: number; total: number; page: number; pages: number; setPage: (p: number) => void }) {
   return (
     <div className="flex items-center justify-end gap-2">
-      <span className="num text-[12.5px] text-muted">{from}–{to} / {total}</span>
+      <span className="num text-[13px] text-muted">{from}–{to} / {total}</span>
       <Button size="sm" aria-label="Trang trước" disabled={page <= 0} onClick={() => setPage(page - 1)}><Icon name="chevron_left" /></Button>
       <Button size="sm" aria-label="Trang sau" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}><Icon name="chevron_right" /></Button>
     </div>
@@ -312,14 +288,14 @@ export function PhoneFilters({ search, active, children, onClear }: { search?: R
 /** Nút chọn một trong vài mục (.seg của mẫu) */
 export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
   return (
-    <div className="no-scrollbar inline-flex rounded-lg border border-line bg-surface-2 p-0.5 max-sm:flex max-sm:h-11 max-sm:max-w-full max-sm:overflow-x-auto max-sm:border-transparent">
+    <div className="no-scrollbar inline-flex h-9 rounded-lg bg-surface-2 p-0.5 max-lg:h-11 max-sm:flex max-sm:max-w-full max-sm:overflow-x-auto max-sm:border-transparent">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className="rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-muted aria-pressed:bg-surface aria-pressed:text-fg aria-pressed:shadow-sm max-sm:flex-1 max-sm:text-[14px] max-sm:font-medium max-sm:aria-pressed:font-semibold"
+          className="rounded-md px-3 text-[14px] font-medium whitespace-nowrap text-muted aria-pressed:bg-surface aria-pressed:text-fg aria-pressed:shadow-sm max-sm:flex-1 max-sm:text-[14px] max-sm:font-medium max-sm:aria-pressed:font-semibold"
         >
           {o.label}
         </button>

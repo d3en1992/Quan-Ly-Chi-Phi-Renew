@@ -6,9 +6,9 @@ import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { useYears } from '@/app/year';
 import { Button, Icon } from '@/components/ui/button';
-import { FilterSelect, MobileCard, MobileRow, PhoneFilters, SearchBox, Segmented, signedMoney } from '@/components/ui/data';
+import { FilterBar, FilterSelect, MobileCard, MobileRow, PhoneFilters, SearchBox, Segmented, signedMoney } from '@/components/ui/data';
 import { Field, MoneyInput, Select } from '@/components/ui/input';
-import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill } from '@/components/ui/misc';
+import { Card, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { MobileList } from '@/components/ui/phone';
@@ -29,7 +29,7 @@ type Loaded = { docs: SettlementDoc[]; report: ReportData; rev: RevData; project
 
 export function SettlementDocsPage() {
   const docsQ = useSettlementDocs(), reportQ = useReportData(), revQ = useRevData(), projectsQ = useProjectsFull(), customersQ = useCustomersLite(), rolesQ = useWorkerRoles();
-  const header = <PageHeader title="Bảng Quyết Toán" sub="Tờ quyết toán gửi khách, lập từ chi phí trong app" />;
+  const header = <PageHeader title="Bảng quyết toán" />;
   const qs = [docsQ, reportQ, revQ, projectsQ, rolesQ];
   const failed = qs.find((q) => q.isError);
   const report = reportQ.data, roles = rolesQ.data;
@@ -56,6 +56,8 @@ const guessKind = (p: ProjectFull | undefined, rev: RevData): DocKind => {
   const c = p && rev.contractOf(p.id);
   return p?.kind === 'new_build' || (c && mainContractTotal(c) > 0) ? 'contract' : 'repair';
 };
+
+const LEDGER_OPTS = [{ value: 'match', label: 'Khớp sổ' }, { value: 'diff', label: 'Lệch' }, { value: 'none', label: 'Chưa ghi sổ' }];
 
 function DocList({ docs, report, rev, projects, customers, names, startWith, open, clearStart }: Loaded & { startWith: string | null; open: (id: string) => void; clearStart: () => void }) {
   const access = useAccess();
@@ -111,20 +113,20 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
     : <span title={`Sổ quyết toán đang ghi ${formatMoney(c.ledger)}`}><Pill tone="warn">Lệch {signedMoney(c.diff)}</Pill></span>);
   const total = draftTotal(built, advance);
   const [ledger, setLedger] = useState('');
-  const phoneRows = rows.filter((r) => !ledger || r.check.status === ledger);
+  const shown = rows.filter((r) => !ledger || r.check.status === ledger);
   return (
     <>
-      <PageHeader title="Bảng Quyết Toán" sub="Tờ quyết toán gửi khách, lập từ chi phí trong app"
+      <PageHeader title="Bảng quyết toán"
         actions={canAdd ? <Button variant="primary" data-testid="doc-new" onClick={() => { setProjectId(''); setAdding(true); }}><Icon name="add" />Lập quyết toán</Button> : undefined} />
       {phone ? (
         <>
           <PhoneFilters active={ledger ? 1 : 0} onClear={() => setLedger('')} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm công trình" />}>
-            <FilterSelect label="Đối chiếu sổ" value={ledger} onChange={setLedger} options={[{ value: 'match', label: 'Khớp sổ' }, { value: 'diff', label: 'Lệch' }, { value: 'none', label: 'Chưa ghi sổ' }]} />
+            <FilterSelect label="Đối chiếu sổ" value={ledger} onChange={setLedger} options={LEDGER_OPTS} />
           </PhoneFilters>
           <PhoneViewOnlyNote what="bảng quyết toán" />
-          {phoneRows.length === 0 ? <Card><EmptyState icon="request_quote" title="Chưa có bảng quyết toán trong kỳ này" /></Card> : (
+          {shown.length === 0 ? <Card><EmptyState icon="request_quote" title="Chưa có bảng quyết toán trong kỳ này" /></Card> : (
             <MobileList>
-              {phoneRows.map(({ d, t, check }) => (
+              {shown.map(({ d, t, check }) => (
                 <MobileCard key={d.id} onClick={() => open(d.id)}>
                   <MobileRow><b className="truncate">{name(d)}</b><b className="num">{formatMoney(t.total)}</b></MobileRow>
                   <MobileRow meta><span>{formatDate(d.date)} · {d.doc_no}</span>{pill(d)}</MobileRow>
@@ -135,17 +137,21 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
           )}
         </>
       ) : (
+        <>
+        <FilterBar>
+          <SearchBox value={q} onChange={setQ} placeholder="Tìm công trình" />
+          <FilterSelect label="Đối chiếu sổ" value={ledger} onChange={setLedger} options={LEDGER_OPTS} />
+        </FilterBar>
         <Card>
-          <CardHeader title="Các bảng đã lập" sub={`${rows.length} bảng`} actions={<SearchBox value={q} onChange={setQ} />} />
-          {rows.length === 0 ? <EmptyState icon="request_quote" title="Chưa có bảng quyết toán trong kỳ này">Bấm “Lập quyết toán”, chọn công trình là app tự điền công, vật tư, thầu phụ và tiền ứng.</EmptyState> : (
+          {shown.length === 0 ? <EmptyState icon="request_quote" title="Chưa có bảng quyết toán trong kỳ này">Bấm “Lập quyết toán”, chọn công trình là app tự điền công, vật tư, thầu phụ và tiền ứng.</EmptyState> : (
             <div className="tbl">
               <table data-testid="doc-list">
-                <thead><tr><th>Ngày</th><th>Số</th><th>Công trình</th><th>Kiểu</th><th className="!text-right">Tổng giá trị</th><th className="!text-right">Đã ứng</th><th className="!text-right">Còn lại</th><th>Sổ quyết toán</th><th /></tr></thead>
+                <thead><tr><th>Ngày</th><th className="col-pc">Số</th><th className="w-[34%]">Công trình</th><th className="col-wide">Kiểu</th><th className="!text-right">Tổng giá trị</th><th className="!text-right col-pc">Đã ứng</th><th className="!text-right">Còn lại</th><th>Đối chiếu sổ</th><th /></tr></thead>
                 <tbody>
-                  {rows.map(({ d, t, check }) => (
+                  {shown.map(({ d, t, check }) => (
                     <tr key={d.id} className="cursor-pointer" tabIndex={0} onClick={() => open(d.id)} onKeyDown={(e) => { if (e.key === 'Enter') open(d.id); }}>
-                      <td className="num">{formatDate(d.date)}</td><td>{d.doc_no}</td><td className="wrap"><b>{name(d)}</b></td><td>{KIND_NAME[d.kind]}</td>
-                      <td className="num text-right"><b>{formatMoney(t.total)}</b></td>{advanceKnown(d, seeReceived) ? <><td className="num text-right">{formatMoney(d.advance_amount)}</td><td className="num text-right">{formatMoney(t.remaining)}</td></> : <><td className="text-right text-faint">đang ẩn</td><td className="text-right text-faint">đang ẩn</td></>}<td data-testid="doc-ledger">{ledgerPill(check)}</td><td>{pill(d)}</td>
+                      <td className="num">{formatDate(d.date)}</td><td className="col-pc">{d.doc_no}</td><td className="max-w-0 truncate" title={name(d)}><b className="font-semibold">{name(d)}</b></td><td className="col-wide">{KIND_NAME[d.kind]}</td>
+                      <td className="num text-right"><b className="font-semibold">{formatMoney(t.total)}</b></td>{advanceKnown(d, seeReceived) ? <><td className="num text-right col-pc">{formatMoney(d.advance_amount)}</td><td className="num text-right">{formatMoney(t.remaining)}</td></> : <><td className="text-right text-muted col-pc">đang ẩn</td><td className="text-right text-muted">đang ẩn</td></>}<td data-testid="doc-ledger">{ledgerPill(check)}</td><td>{pill(d)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -153,6 +159,7 @@ function DocList({ docs, report, rev, projects, customers, names, startWith, ope
             </div>
           )}
         </Card>
+        </>
       )}
       <Sheet open={adding} onOpenChange={setAdding} title="Lập quyết toán"
         footer={<><Button variant="primary" className="flex-1" data-testid="doc-create" disabled={!project || create.isPending} onClick={submit}>{create.isPending ? 'Đang lập…' : 'Lập bảng rồi mở để sửa'}</Button><Button onClick={() => setAdding(false)}>Hủy</Button></>}>

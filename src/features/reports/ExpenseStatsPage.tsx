@@ -6,11 +6,11 @@ import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
 import { HasPhotoMark, ReceiptPhoto } from '@/features/scan/ReceiptPhoto';
-import { PhoneKpis, FilterSelect, MiniList, MobileCard, MobileRow, Money, Pager, PhoneFilters, SearchBox, usePaged, type Option } from '@/components/ui/data';
+import { PhoneKpis, KpiStrip, FilterSelect, MiniList, MobileCard, MobileRow, Money, Pager, PhoneFilters, SearchBox, usePaged, type Option } from '@/components/ui/data';
 import { MobileList } from '@/components/ui/phone';
 import { FilterCombo } from '@/components/ui/combo';
 import { matchFilterText } from '@/features/expenses/logic';
-import { Card, EmptyState, ErrorState, LoadingState, PageHeader, Pill } from '@/components/ui/misc';
+import { Card, EmptyState, ErrorState, LoadingState, Pill } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
 import { buildCostEntries, inYear, summarizeExpenses, type CostEntry } from '@/lib/calc';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -171,20 +171,20 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
     <div className="grid shrink-0 gap-2" data-testid="stats-filters">
       {/* 28/11/2026: máy tính (≥1024) 1 hàng: Tìm · Công trình · Loại · NCC · Lọc nâng cao; máy tính bảng 2 hàng (Tìm + Công trình / Loại · NCC · nút);
           điện thoại: Tìm, Công trình mỗi ô 1 hàng, Loại + NCC chung hàng, nút cả hàng. Ba ô lọc gõ để tìm, bấm để xổ danh sách */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-        <SearchBox value={search} onChange={setSearch} placeholder="Tìm nội dung…" className="col-span-2 w-full min-w-0 sm:col-span-1 sm:max-w-none sm:min-w-0 lg:min-w-0" />
-        <FilterCombo label="Công trình" value={project} onChange={setProject} items={options.projects} className="col-span-2 lg:col-span-1" />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_minmax(0,1fr)_auto]">
+        <SearchBox value={search} onChange={setSearch} placeholder="Tìm nội dung" className="col-span-2 w-full sm:col-span-1" />
+        <FilterCombo label="Công trình" value={project} onChange={setProject} items={options.projects} className="col-span-2 xl:col-span-1" />
         <FilterCombo label="Loại chi phí" value={type} onChange={setType} items={options.types} />
         <FilterCombo label="NCC" value={supplier} onChange={setSupplier} items={options.suppliers} />
         <Button data-testid="stats-adv" aria-expanded={advOpen} onClick={() => setAdvOpen((o) => !o)}
-          className={`col-span-2 h-9 sm:col-span-1 ${advCount ? 'border-accent text-accent' : ''}`}>
+          className={`col-span-2 sm:col-span-1 ${advCount ? 'border-accent text-accent' : ''}`}>
           <Icon name={advOpen ? 'expand_less' : 'tune'} />Lọc nâng cao{advCount ? ` (${advCount})` : ''}
         </Button>
       </div>
       {advOpen ? (
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" data-testid="stats-adv-panel">
           {monthSel}{paidSel}{buyerSel}
-          {advCount ? <Button variant="ghost" className={`h-9 ${fill}`} onClick={() => { setMonth(''); setPaid(''); setBuyer(''); }}><Icon name="close" />Bỏ lọc nâng cao</Button> : null}
+          {advCount ? <Button variant="ghost" className={fill} onClick={() => { setMonth(''); setPaid(''); setBuyer(''); }}><Icon name="close" />Bỏ lọc nâng cao</Button> : null}
         </div>
       ) : null}
     </div>
@@ -200,13 +200,6 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
         <FilterCombo label="NCC" value={supplier} onChange={setSupplier} items={options.suppliers} />
         {monthSel}{paidSel}{buyerSel}
       </PhoneFilters>
-    </div>
-  );
-  /** Tổng tiền của các khoản đang lọc — góc phải ngang tiêu đề (điện thoại: một dòng dưới thanh trên) */
-  const total = (
-    <div className="text-right" data-testid="stats-total">
-      <small className="block text-[11.5px] text-muted">Tổng tiền{month ? ` · tháng ${Number(month)}` : ''}</small>
-      <b className="num text-[22px] leading-tight font-bold">{formatMoney(summary.total)}</b> <span className="text-[13px] text-muted">đ</span>
     </div>
   );
   const empty = inScope.length === 0
@@ -239,36 +232,36 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
 
   return (
     <>
-      <PageHeader title="Tra Cứu Chi Phí" sub="Tra cứu mọi khoản chi đã nhập (hóa đơn + lương chấm công)" actions={total} />
       {filters}
+      <div data-testid="stats-total"><KpiStrip items={[{ label: `Tổng tiền${month ? ` tháng ${Number(month)}` : ''}`, value: formatMoney(summary.total) }, { label: 'Số khoản chi', value: rows.length.toLocaleString('vi-VN') }]} /></div>
       {empty ?? (
         <Card>
           <div className="tbl tbl-tight">
             <table data-testid="expense-table">
               <thead>
                 <tr>
-                  <th>Ngày</th><th>Loại chi phí</th><th>Công trình</th><th>Nội dung</th><th>Người lập phiếu</th><th>Nhà cung cấp</th>
-                  <th>Thanh toán</th><th>Nguồn</th><th className="!text-right">Số tiền</th>
+                  <th>Ngày</th><th className="w-[15%]">Loại chi phí</th><th className="w-[22%]">Công trình</th><th className="w-[24%]">Nội dung</th><th className="col-pc">Người lập</th><th className="w-[15%] col-pc">Nhà cung cấp</th>
+                  <th>Thanh toán</th><th className="col-wide">Nguồn</th><th className="!text-right">Số tiền</th>
                 </tr>
               </thead>
               <tbody>
                 {paged.slice.map((r) => (
                   <tr key={r.id} className="cursor-pointer" onClick={() => setOpen(r)}>
                     <td className="num">{formatDate(r.date)}</td>
-                    <td className="max-w-[130px] truncate" title={r.type}>{r.type}</td>
-                    <td className="max-w-[190px] truncate" title={r.project}>{r.project}</td>
-                    <td className="max-w-[220px] min-w-[140px] truncate text-muted" title={r.description}>{r.description}</td>
-                    <td className="whitespace-nowrap">{r.buyer}</td>
-                    <td className="max-w-[150px] truncate" title={r.supplier}>{r.supplier}</td>
+                    <td className="max-w-0 truncate font-semibold" title={r.type}>{r.type}</td>
+                    <td className="max-w-0 truncate" title={r.project}>{r.project}</td>
+                    <td className="max-w-0 truncate text-muted" title={r.description}>{r.description}</td>
+                    <td className="col-pc">{r.buyer}</td>
+                    <td className="col-pc max-w-0 truncate" title={r.supplier}>{r.supplier}</td>
                     <td><PaidPill paid={r.paid} /></td>
-                    <td className="whitespace-nowrap text-muted">{SOURCE_LABEL[r.source] ?? r.source}<HasPhotoMark path={r.photo} /></td>
+                    <td className="col-wide text-muted">{SOURCE_LABEL[r.source] ?? r.source}<HasPhotoMark path={r.photo} /></td>
                     <td className="text-right"><Money value={r.amount} /></td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr className="font-bold [&>td]:border-t [&>td]:border-line [&>td]:bg-surface-2">
-                  <td colSpan={8}>Tổng {rows.length.toLocaleString('vi-VN')} khoản chi đang lọc</td>
+                  <td colSpan={4}>Tổng {rows.length.toLocaleString('vi-VN')} khoản chi đang lọc</td><td className="col-pc" /><td className="col-pc" /><td /><td className="col-wide" />
                   <td className="text-right" data-testid="expense-total"><Money value={summary.total} /></td>
                 </tr>
               </tfoot>

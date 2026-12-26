@@ -70,7 +70,7 @@ for (const size of [{ name: '1440', width: 1440, height: 900 }, { name: '800', w
     expect(await noSideScroll(page)).toBe(true);
     await page.screenshot({ path: `${SHOTS}/so-cham-cong-${size.name}.png`, fullPage: true });
     await page.getByRole('tab', { name: 'TỔNG LƯƠNG & LỊCH SỬ' }).click();
-    await expect(page.getByText(size.width < 640 ? 'Tuần đã chấm' : 'Lịch sử chấm công')).toBeVisible();
+    await expect(page.getByText('Tuần đã chấm')).toBeVisible();
     expect(await noSideScroll(page)).toBe(true);
     await page.screenshot({ path: `${SHOTS}/tong-luong-${size.name}.png`, fullPage: true });
     await page.getByRole('tab', { name: 'TẠM ỨNG LƯƠNG' }).click();
@@ -133,7 +133,7 @@ test('Sổ chấm công: thêm thợ, chấm ½ công → Lưu tuần; dòng "Tr
 
   // Tạm ứng lương: nợ 1.000.000 − 300.000 = 700.000
   await page.getByRole('tab', { name: 'TẠM ỨNG LƯƠNG' }).click();
-  await page.getByPlaceholder('Tìm công nhân…').fill(WORKER);
+  await page.getByPlaceholder('Tìm công nhân').fill(WORKER);
   await expect(page.getByRole('row', { name: new RegExp(WORKER) })).toContainText('700.000');
   await page.getByRole('row', { name: new RegExp(WORKER) }).click();
   await expect(page.getByText('Trừ nợ CC')).toBeVisible();
@@ -142,7 +142,7 @@ test('Sổ chấm công: thêm thợ, chấm ½ công → Lưu tuần; dòng "Tr
   // Tổng lương tuần: lọc tuần → Thực lãnh 2.500.000; phiếu lương
   await page.getByRole('tab', { name: 'TỔNG LƯƠNG & LỊCH SỬ' }).click();
   await page.getByLabel('Tuần').selectOption(WEEK);
-  await page.getByPlaceholder('Tìm tên công nhân…').fill(WORKER);
+  await page.getByPlaceholder('Tìm công nhân').fill(WORKER);
   await expect(page.getByRole('row', { name: new RegExp(WORKER) })).toContainText('2.500.000');
   await page.getByRole('row', { name: new RegExp(WORKER) }).click();
   await page.getByRole('button', { name: 'Phiếu lương Zalo' }).click();

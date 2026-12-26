@@ -9,7 +9,7 @@ import { ConfirmDialog } from '@/components/ui/confirm';
 import { FilterBar, FilterSelect, KpiStrip, MiniList, MobileCard, MobileRow, Money, PhoneFilters, SearchBox } from '@/components/ui/data';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Checkbox, Field, Input, MoneyInput, Select } from '@/components/ui/input';
-import { Card, EmptyState, Note, Pill } from '@/components/ui/misc';
+import { Card, EmptyState, Note, PageHeader, Pill } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { MobileList, PhoneAction } from '@/components/ui/phone';
@@ -215,13 +215,16 @@ export function AdvancesTab({ data, ix, years, yearLabel, phone, canAdd }: { dat
           </PhoneFilters>
           {canAdd ? <PhoneAction><Button variant="primary" data-testid="adv-add" onClick={() => setDraft(blank())}><Icon name="add" />Ghi tạm ứng / trả</Button></PhoneAction> : null}
         </>
-      ) : <FilterBar className="sm:flex-nowrap">
-        <FilterSelect label="Tháng" value={month} onChange={setMonth} options={monthOpts} allLabel={`Cả kỳ (${yearLabel})`} />
-        <FilterSelect label="Công trình" value={project} onChange={setProject} options={projOpts} />
-        <SearchBox value={q} onChange={setQ} placeholder="Tìm công nhân…" className="sm:min-w-[110px]" />
-        <div className="flex-1" />
-        {canAdd ? <Button variant="primary" className="shrink-0" data-testid="adv-add" onClick={() => setDraft(blank())}><Icon name="add" />Ghi tạm ứng / trả</Button> : null}
-      </FilterBar>}
+      ) : (
+        <>
+          <PageHeader title="Chấm công" actions={canAdd ? <Button variant="primary" data-testid="adv-add" onClick={() => setDraft(blank())}><Icon name="add" />Ghi tạm ứng / trả</Button> : null} />
+          <FilterBar>
+            <SearchBox value={q} onChange={setQ} placeholder="Tìm công nhân" />
+            <FilterSelect label="Tháng" value={month} onChange={setMonth} options={monthOpts} allLabel={`Cả kỳ (${yearLabel})`} />
+            <FilterSelect label="Công trình" value={project} onChange={setProject} options={projOpts} />
+          </FilterBar>
+        </>
+      )}
       <KpiStrip items={[
         { label: 'Nợ cũ mang sang', value: formatMoney(T.before), sub: start === '0000-01-01' ? 'từ đầu' : `trước ${vn(start)}` },
         { label: 'Ứng trong kỳ (+)', value: formatMoney(T.adv), sub: periodLabel },
@@ -244,7 +247,7 @@ export function AdvancesTab({ data, ix, years, yearLabel, phone, canAdd }: { dat
         ) : (
           <div className="tbl">
             <table data-testid="adv-table">
-              <thead><tr><th>Tên công nhân</th><th className="!text-center">T/P</th><th>Công trình gần nhất</th><th className="!text-right">Nợ cũ mang sang</th><th className="!text-right">Ứng trong kỳ (+)</th><th className="!text-right">Trả trong kỳ (−)</th><th className="!text-right">Tổng nợ hiện tại</th><th /></tr></thead>
+              <thead><tr><th>Công nhân</th><th className="!text-center">Loại</th><th>Công trình gần nhất</th><th className="!text-right">Nợ cũ</th><th className="!text-right">Ứng</th><th className="!text-right">Trả</th><th className="!text-right">Còn nợ</th><th className="w-[1%]" /></tr></thead>
               <tbody>
                 {rows.map((r) => {
                   const w = data.workerById.get(r.workerId);
@@ -252,12 +255,12 @@ export function AdvancesTab({ data, ix, years, yearLabel, phone, canAdd }: { dat
                     <tr key={r.workerId} className="cursor-pointer" tabIndex={0} onClick={() => setHist(r.workerId)} onKeyDown={(e) => { if (e.key === 'Enter') setHist(r.workerId); }}>
                       <td className="whitespace-nowrap"><b className="font-semibold">{w?.name ?? '?'}</b></td>
                       <td className="text-center"><RoleTag role={w?.role} /></td>
-                      <td className="max-w-[240px] truncate">{r.lastProjectId ? data.projectName(r.lastProjectId) : '—'}</td>
+                      <td className="w-full max-w-0 truncate">{r.lastProjectId ? data.projectName(r.lastProjectId) : '—'}</td>
                       <td className="text-right"><DebtCell v={r.before} /></td>
-                      <td className="text-right">{r.advances ? <span className="num">+{formatMoney(r.advances)}</span> : <span className="text-faint">—</span>}</td>
-                      <td className="text-right">{r.repays ? <span className="num">−{formatMoney(r.repays)}</span> : <span className="text-faint">—</span>}</td>
+                      <td className="text-right">{r.advances ? <span className="num">{formatMoney(r.advances)}</span> : <span className="text-faint">—</span>}</td>
+                      <td className="text-right">{r.repays ? <span className="num">{formatMoney(r.repays)}</span> : <span className="text-faint">—</span>}</td>
                       <td className="text-right"><b><DebtCell v={r.total} /></b></td>
-                      <td><Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setHist(r.workerId); }}><Icon name="history" />Lịch sử</Button></td>
+                      <td><Button size="sm" onClick={(e) => { e.stopPropagation(); setHist(r.workerId); }}>Lịch sử</Button></td>
                     </tr>
                   );
                 })}

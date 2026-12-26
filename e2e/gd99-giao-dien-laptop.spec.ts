@@ -96,7 +96,7 @@ test('1536px: menu trái ≈ 200px; sổ chấm công gõ 1.3, không cuộn nga
   await page.keyboard.type('-1');
   await page.keyboard.press('Enter');
   await expect(page.getByText(/Ô ngày công chỉ nhận số ≥ 0/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'T5 dòng 1' })).toHaveText('·');
+  await expect(page.getByRole('button', { name: 'T5 dòng 1' })).toHaveText('–');
 
   // TC = 1,3 + 1,5 + 0,5 = 3,3; Thực lãnh = 3,3 × 500.000
   const row = page.getByTestId('cc-table').locator('tbody tr').first();
@@ -106,7 +106,7 @@ test('1536px: menu trái ≈ 200px; sổ chấm công gõ 1.3, không cuộn nga
   // Không cột Trừ nợ; 3 cột ẩn mặc định → không cuộn ngang
   const heads = await page.getByTestId('cc-table').locator('thead th').allInnerTexts();
   expect(heads.join('|')).not.toMatch(/Trừ nợ|Phụ cấp|HĐ mua lẻ|Nội dung/);
-  expect(heads.join('|')).toMatch(/Tên CN.*Thực lãnh/);
+  expect(heads.join('|')).toMatch(/Công nhân.*Thực lãnh/);
   expect(await tableFits(page)).toBe(true);
   await page.screenshot({ path: `${SHOTS}/so-cham-cong-1536-an-3-cot.png` });
 
@@ -137,7 +137,7 @@ test('1536px: menu trái ≈ 200px; sổ chấm công gõ 1.3, không cuộn nga
   // Tổng lương & lịch sử: bảng Tổng lương rộng hơn Lịch sử, thấy trọn cột Thực lãnh không cuộn ngang
   await page.getByRole('tab', { name: 'TỔNG LƯƠNG & LỊCH SỬ' }).click();
   await page.getByLabel('Tuần').selectOption(WEEK);
-  await expect(page.getByText('Lịch sử chấm công')).toBeVisible();
+  await expect(page.getByText('Tuần đã chấm')).toBeVisible();
   const tlt = await page.getByTestId('tlt-table').evaluate((t) => { const b = t.closest('.tbl') ?? t.parentElement!; return { w: b.getBoundingClientRect().width, sw: b.scrollWidth, cw: b.clientWidth, fits: b.scrollWidth <= b.clientWidth + 1 }; });
   const hist = await page.getByTestId('cc-history').evaluate((t) => { const b = t.closest('.tbl') ?? t.parentElement!; return { w: b.getBoundingClientRect().width, sw: b.scrollWidth, cw: b.clientWidth, fits: b.scrollWidth <= b.clientWidth + 1 }; });
   expect(tlt.w).toBeGreaterThan(hist.w);

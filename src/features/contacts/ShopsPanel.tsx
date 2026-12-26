@@ -1,7 +1,7 @@
 // Danh Bạ › CỬA HÀNG: tìm theo tên, mặt hàng ("tôn lá", "chống thấm", "giàn giáo"), khu vực; thẻ có ảnh mặt tiền.
 // Bấm thẻ → xem đủ: ảnh (phóng to), địa chỉ (mở bản đồ), SĐT (gọi), mặt hàng; nút Gửi Zalo (ảnh + chữ) / Copy / Tải ảnh cho thợ đi mua đồ.
 // Thêm: tay (form) hoặc "Chụp bảng hiệu" (Trợ lý AI đọc tên, địa chỉ, SĐT, mặt hàng → anh kiểm tra rồi lưu).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
@@ -9,7 +9,7 @@ import { ConfirmDialog } from '@/components/ui/confirm';
 import { PhoneFilters, FilterBar, FilterSelect, SearchBox } from '@/components/ui/data';
 import { PhoneAction } from '@/components/ui/phone';
 import { ZoomableImage } from '@/components/ui/image-zoom';
-import { Card, EmptyState, ErrorState, LoadingState, Pill } from '@/components/ui/misc';
+import { Card, EmptyState, ErrorState, LoadingState, Pill, PageHeader } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { copyText } from '@/lib/clipboard';
@@ -22,7 +22,7 @@ import { useContacts } from './api';
 import { ShopFields, ShopPhotoPicker, type LinkDraft } from './ShopFields';
 import { detailLines, mapsLink, shopShareText, useDeleteShop, useSaveShop, useShopPhotoUrl, useShops, type Shop, type ShopFieldsInput } from './shops-api';
 
-export function ShopsPanel() {
+export function ShopsPanel({ tabs }: { /** Nút chuyển nhóm danh bạ (máy tính, máy tính bảng) */ tabs?: ReactNode }) {
   const access = useAccess();
   const toast = useToast();
   const mode = useLayoutMode();
@@ -69,16 +69,21 @@ export function ShopsPanel() {
             </PhoneAction>
           ) : null}
         </>
-      ) : <FilterBar>
-        <SearchBox value={search} onChange={setSearch} placeholder="Tìm tên, mặt hàng (tôn lá, chống thấm…), khu vực…" className="basis-full sm:basis-auto sm:max-w-[420px]" />
-        {areas.length ? <FilterSelect label="Khu vực" value={area} onChange={setArea} options={areas.map((a) => ({ value: a, label: a }))} /> : null}
-        {canEdit ? (
-          <>
-            <Button onClick={() => setScanOpen(true)} aria-label="Chụp bảng hiệu cửa hàng"><Icon name="add_a_photo" />Chụp bảng hiệu</Button>
-            <Button variant="primary" onClick={() => setEditing({ id: null })} aria-label="Thêm cửa hàng"><Icon name="add_business" />Thêm cửa hàng</Button>
-          </>
-        ) : null}
-      </FilterBar>}
+      ) : (
+        <>
+          <PageHeader title="Cửa hàng" actions={canEdit ? (
+            <>
+              <Button onClick={() => setScanOpen(true)} aria-label="Chụp bảng hiệu cửa hàng"><Icon name="add_a_photo" />Chụp bảng hiệu</Button>
+              <Button variant="primary" onClick={() => setEditing({ id: null })} aria-label="Thêm cửa hàng"><Icon name="add_business" />Thêm cửa hàng</Button>
+            </>
+          ) : null} />
+          <FilterBar>
+            <SearchBox value={search} onChange={setSearch} placeholder="Tìm tên, mặt hàng, khu vực" />
+            {areas.length ? <FilterSelect label="Khu vực" value={area} onChange={setArea} options={areas.map((a) => ({ value: a, label: a }))} /> : null}
+            <div className="flex-1" />{tabs}
+          </FilterBar>
+        </>
+      )}
       {list.length === 0 ? (
         <Card><EmptyState icon="storefront" title={q.data.length === 0 ? 'Chưa có cửa hàng nào' : 'Không có cửa hàng khớp'}>
           {q.data.length === 0 && canEdit ? 'Bấm "Chụp bảng hiệu": AI đọc tên, địa chỉ, SĐT, mặt hàng — anh kiểm tra rồi lưu.' : null}

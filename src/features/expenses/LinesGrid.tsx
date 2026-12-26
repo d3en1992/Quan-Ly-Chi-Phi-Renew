@@ -3,7 +3,7 @@
 // Delete, Ctrl+D, Ctrl+Z. Chọn tên vật tư từ gợi ý → tự điền ĐVT + đơn giá lần mua trước (nếu ô còn trống).
 import { useRef, type Dispatch, type SetStateAction } from 'react';
 import { Icon } from '@/components/ui/button';
-import { cleanMoney, cleanQuantity, sheetCellClass, useSheetGrid, type SheetSuggestCol } from '@/components/ui/sheet-grid';
+import { cleanMoney, cleanQuantity, sheetCellClass, sheetInputClass, useSheetGrid, type SheetSuggestCol } from '@/components/ui/sheet-grid';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { LineHistory } from './InvoiceForm';
@@ -75,11 +75,10 @@ export function LinesGrid({ draft, setDraft, suggestions, compact, bad, unsure, 
     setLines((ls) => (ls.length > 1 ? ls.filter((l) => l.key !== key) : [blankLine()]));
   };
 
-  const cellInput = 'block h-[34px] w-full min-w-0 truncate bg-transparent px-2.5 text-[13px] text-fg outline-none placeholder:text-faint';
   return (
     <div className={cn('tbl rounded-lg border', bad ? 'border-bad' : 'border-line')}>
       <table ref={tableRef} data-testid="invoice-lines" className="!w-full table-fixed select-none [&_th]:border-r [&_th]:border-line-soft [&_tr>*:last-child]:border-r-0"
-        style={{ minWidth: compact ? 640 : 720 }} onCopy={grid.onCopy} onPaste={(e) => grid.onPaste(e, (c) => LCOLS[c] === 'name')}>
+        style={{ minWidth: compact ? 600 : 640 }} onCopy={grid.onCopy} onPaste={(e) => grid.onPaste(e, (c) => LCOLS[c] === 'name')}>
         <colgroup><col style={{ width: 34 }} /><col /><col style={{ width: 60 }} /><col style={{ width: 78 }} /><col style={{ width: 104 }} /><col style={{ width: 108 }} /><col style={{ width: 36 }} /></colgroup>
         <thead>
           <tr><th className="!px-0 !text-center">#</th><th>Tên vật tư</th><th>ĐVT</th><th className="!text-right">Số lượng</th><th className="!text-right">Đơn giá</th><th className="!text-right">Thành tiền</th><th /></tr>
@@ -87,7 +86,7 @@ export function LinesGrid({ draft, setDraft, suggestions, compact, bad, unsure, 
         <tbody>
           {lines.map((l, r) => (
             <tr key={l.key}>
-              <td className="cursor-pointer !px-0 !py-0 text-center text-[12px] text-faint" onMouseDown={(e) => { e.preventDefault(); grid.selectRow(r); }}>{r + 1}</td>
+              <td className="cursor-pointer !px-0 !py-0 text-center text-[13px] text-muted" onMouseDown={(e) => { e.preventDefault(); grid.selectRow(r); }}>{r + 1}</td>
               {LCOLS.map((col, c) => {
                 const shown = col === 'unitPrice' ? (l.unitPrice ? formatMoney(l.unitPrice) : '') : l[col];
                 const td = sheetCellClass({ inRange: grid.inRange(r, c), multi, active: grid.isActive(r, c), fill: grid.inFill(r, c) });
@@ -97,7 +96,7 @@ export function LinesGrid({ draft, setDraft, suggestions, compact, bad, unsure, 
                       data-r={r} data-c={c} aria-label={`${LABEL[col]} dòng ${r + 1}`} autoComplete="off" spellCheck={false}
                       inputMode={col === 'quantity' ? 'decimal' : col === 'unitPrice' ? 'numeric' : undefined}
                       maxLength={col === 'name' ? 300 : col === 'unit' ? 30 : undefined}
-                      className={cn(cellInput, (col === 'quantity' || col === 'unitPrice') && 'num text-right')}
+                      className={cn(sheetInputClass, (col === 'quantity' || col === 'unitPrice') && 'num text-right')}
                       value={shown} title={shown || undefined}
                       onChange={(e) => {
                         const v = e.target.value;
@@ -113,7 +112,7 @@ export function LinesGrid({ draft, setDraft, suggestions, compact, bad, unsure, 
                 );
               })}
               <td className="num text-right">{lineIsBlank(l) ? '' : formatMoney(lineTotal(l))}{l.discount.trim() ? <div className="text-[11px] text-muted">CK {l.discount}</div> : null}</td>
-              <td className="!p-0 text-center"><button type="button" tabIndex={-1} aria-label={`Xóa dòng ${r + 1}`} className="grid h-[34px] w-full place-items-center text-faint hover:text-bad" onClick={() => removeLine(l.key)}><Icon name="close" className="text-[17px]" /></button></td>
+              <td className="!p-0 text-center"><button type="button" tabIndex={-1} aria-label={`Xóa dòng ${r + 1}`} className="grid h-[38px] w-full place-items-center text-faint hover:text-bad" onClick={() => removeLine(l.key)}><Icon name="close" className="text-[17px]" /></button></td>
             </tr>
           ))}
         </tbody>

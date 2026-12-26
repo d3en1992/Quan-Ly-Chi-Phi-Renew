@@ -40,12 +40,12 @@ export function SuggestPanel({ anchor, header, items, active, createText, onPick
     maxHeight: Math.max(120, Math.min(280, (up ? anchor.top : below) - 12)),
     ...(up ? { bottom: vh - anchor.top + 2 } : { top: anchor.bottom + 2 }),
   };
-  const row = 'cursor-pointer truncate rounded-[5px] px-2.5 py-1.5 max-sm:py-2.5 max-sm:text-[15px] data-[on="1"]:bg-accent-soft data-[on="1"]:text-accent hover:bg-surface-2';
+  const row = 'cursor-pointer truncate rounded-[5px] px-2.5 py-1.5 max-lg:py-2.5 max-lg:text-[15px] data-[on="1"]:bg-accent-soft data-[on="1"]:text-accent hover:bg-surface-2';
   return (
     <div ref={ref} role="listbox" data-testid="suggest" style={style}
-      className="fixed z-[70] overflow-auto rounded-lg border border-line bg-surface p-1 text-[13px] font-normal text-fg shadow-card"
+      className="fixed z-[70] overflow-auto rounded-lg border border-line bg-surface p-1 text-[14px] font-normal text-fg shadow-card"
       onMouseDown={(e) => e.preventDefault()}>
-      {header ? <small className="block px-2.5 py-1 text-[11px] text-faint">{header}</small> : null}
+      {header ? <small className="block px-2.5 py-1 text-[12px] text-muted">{header}</small> : null}
       {items.map((it, i) => (
         <div key={it.id} role="option" aria-selected={i === active} data-on={i === active ? '1' : '0'} className={row} title={it.name} onClick={() => onPick(i)}>{it.name}</div>
       ))}
@@ -73,7 +73,7 @@ type ComboProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChang
   plain?: boolean;
 };
 
-const fieldClass = 'h-9 w-full min-w-0 rounded-[7px] border border-line bg-surface px-2.5 text-[13px] text-fg placeholder:text-faint focus:outline-2 focus:outline-accent disabled:bg-surface-2 disabled:text-muted max-sm:h-11 max-sm:rounded-lg max-sm:px-3 max-sm:text-[16px]';
+const fieldClass = 'h-9 w-full min-w-0 rounded-lg border border-line bg-surface px-2.5 text-[14px] text-fg placeholder:text-faint focus:outline-2 focus:outline-accent disabled:bg-surface-2 disabled:text-muted max-lg:h-11 max-sm:rounded-lg max-sm:px-3 max-lg:text-[16px]';
 
 /** Ô chọn có gợi ý cho form: mũi tên lên / xuống để chọn, Enter / Tab để điền, Esc để đóng. Rời ô thì tự sửa về đúng tên trong danh sách. */
 export function Combo({ value, onChange, items, groupLabel, onCreate, free = false, invalid, plain, className, onBlur, onFocus, onKeyDown, ...rest }: ComboProps) {
@@ -141,8 +141,8 @@ export function FilterCombo({ label, value, onChange, items, className }: {
   label: string; value: string; onChange: (text: string) => void; items: readonly SuggestItem[]; className?: string;
 }) {
   return (
-    <label className={cn('flex h-9 min-w-0 items-center gap-1 rounded-lg border border-line bg-surface pl-2.5 text-[13px] max-sm:h-11 max-sm:pl-3', className)}>
-      <small className="shrink-0 text-[11.5px] text-muted max-sm:text-[13px]">{label}</small>
+    <label className={cn('flex h-9 min-w-0 items-center gap-1 rounded-lg border border-line bg-surface pl-2.5 text-[14px] max-lg:h-11 max-sm:pl-3', className)}>
+      <small className="shrink-0 text-[13px] text-muted">{label}</small>
       <Combo aria-label={label} value={value} onChange={onChange} items={items} groupLabel={label} invalid={false} placeholder="Tất cả"
         className="!h-full !min-w-0 flex-1 !rounded-none !border-0 !bg-transparent !px-1 font-medium placeholder:!text-fg focus:placeholder:!text-faint focus:!outline-none" plain={!!value} />
       {value ? (

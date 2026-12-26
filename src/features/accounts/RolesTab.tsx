@@ -161,7 +161,7 @@ export function RolesTab() {
             ) : null
           }
         />
-        <div className="tbl">
+        <div className="tbl tbl-tight tbl-sticky">
           <table data-testid="perm-table">
             <thead>
               <tr>
@@ -199,7 +199,7 @@ export function RolesTab() {
                           </DropdownMenu>
                         ) : null}
                       </div>
-                      <div className="max-w-[150px] truncate font-normal text-faint" title={people.join(', ')}>
+                      <div className="mx-auto max-w-[110px] truncate font-normal text-muted" title={people.join(', ')}>
                         {people.length ? people.join(', ') : 'chưa có ai'}
                       </div>
                     </th>

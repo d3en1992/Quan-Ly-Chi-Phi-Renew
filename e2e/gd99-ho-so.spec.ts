@@ -48,7 +48,7 @@ test('thêm dự toán ở chi tiết công trình, xem Excel, tìm ở trang H�
   await expect(page.getByTestId('project-file')).toHaveCount(1);
   expect((await live())[0]).toMatchObject({ kind: 'estimate', name: 'DU TOAN NHA A NHUT.xlsx' });
   await page.goto('/thu-lai/ho-so');
-  await page.getByPlaceholder('Tìm công trình, tên tệp…').fill('nha a nhut');
+  await page.getByPlaceholder('Tìm công trình, tên tệp').fill('nha a nhut');
   await expect(page.getByTestId('hoso-list').getByText(NAME)).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/ho-so-1440.png` });
   await page.getByText('DU TOAN NHA A NHUT.xlsx').click();
@@ -61,14 +61,15 @@ test('thêm dự toán ở chi tiết công trình, xem Excel, tìm ở trang H�
 test('số hợp đồng, bảo hành tự vào bảng quyết toán; mở hồ sơ từ bảng', async ({ page }) => {
   await open(page, 1440, 900);
   await page.goto('/thu-lai/hop-dong');
-  const m = page.locator('main');
+  await page.getByTestId('hdc-add').click();
+  const m = page.getByRole('dialog');
   await m.getByLabel('Công trình', { exact: true }).selectOption(pid);
   await m.getByLabel('Số hợp đồng').fill('03 - XDHT');
   await m.getByLabel('Ngày hợp đồng').fill('2026-07-25');
   await m.getByLabel('Giá trị HĐ chính').fill('728400000');
   await m.getByLabel('Giữ bảo hành').fill('20000000');
   await page.getByTestId('hdc-save').click();
-  await expect(m.getByLabel('Số hợp đồng')).toHaveValue('');
+  await expect(m).toHaveCount(0);
   await page.goto(`/quyet-toan/bang?moi=${pid}`);
   await page.getByTestId('doc-create').click();
   await expect(page.getByLabel('Căn cứ hợp đồng')).toHaveValue('Hợp đồng số 03 - XDHT ngày 25/07/2026');

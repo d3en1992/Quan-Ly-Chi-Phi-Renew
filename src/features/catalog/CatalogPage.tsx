@@ -6,7 +6,7 @@ import { Button, Icon } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { SearchBox } from '@/components/ui/data';
 import { Field, Input } from '@/components/ui/input';
-import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill, SubTabs } from '@/components/ui/misc';
+import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, Pill, SubTabs } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { formatDate } from '@/lib/format';
@@ -29,8 +29,7 @@ export function CatalogPage() {
   const [tab, setTab] = useState<Tab>('catalog');
   return (
     <>
-      {mode !== 'phone' ? <PageHeader title="Danh Mục & Sao Lưu" sub="Danh sách dùng chung khi nhập liệu, thông tin công ty, sao lưu" /> : null}
-      <SubTabs<Tab> tabs={[{ key: 'catalog', label: 'DANH SÁCH' }, { key: 'company', label: 'CÔNG TY & SAO LƯU' }]} value={tab} onChange={setTab} />
+      <SubTabs<Tab> seg={mode !== 'phone'} tabs={[{ key: 'catalog', label: 'DANH SÁCH' }, { key: 'company', label: 'CÔNG TY & SAO LƯU' }]} value={tab} onChange={setTab} />
       {tab === 'catalog' ? <CatalogTab canEdit={hasLevel(access.permissions, 'catalog', 'add')} /> : <CompanyTab isAdmin={access.role.is_admin} />}
     </>
   );
@@ -101,18 +100,18 @@ function CatalogTab({ canEdit }: { canEdit: boolean }) {
           : (
             <div className="tbl">
               <table data-testid="catalog-table">
-                <thead><tr><th>Tên</th>{kind !== 'template' ? <th className="!text-right">Đang dùng</th> : null}<th>Cập nhật</th>{canEdit ? <th /> : null}</tr></thead>
+                <thead><tr><th>Tên</th>{kind !== 'template' ? <th className="!text-right">Đang dùng</th> : null}<th className="col-pc">Cập nhật</th>{canEdit ? <th /> : null}</tr></thead>
                 <tbody>
                   {rows.map((r) => {
                     const used = q.data.usage.get(r.id) ?? 0;
                     return (
                       <tr key={r.id}>
-                        <td>{r.name}</td>
+                        <td className="whitespace-normal">{r.name}</td>
                         {kind !== 'template' ? <td className="num text-right">{used ? `${used.toLocaleString('vi-VN')} khoản` : <span className="text-faint">—</span>}</td> : null}
-                        <td className="num text-muted">{formatDate(r.updated_at)}</td>
+                        <td className="num col-pc text-muted">{formatDate(r.updated_at)}</td>
                         {canEdit ? (
                           <td className="text-right whitespace-nowrap">
-                            <Button size="sm" variant="ghost" onClick={() => setRenaming({ id: r.id, name: r.name })}><Icon name="edit" />Đổi tên</Button>
+                            <Button size="sm" variant="ghost" aria-label="Đổi tên" onClick={() => setRenaming({ id: r.id, name: r.name })}><Icon name="edit" /><span className="max-lg:hidden">Đổi tên</span></Button>
                             <Button size="sm" variant="ghost-danger" aria-label={`Xóa ${r.name}`} onClick={() => setDeleting({ id: r.id, name: r.name, used })}><Icon name="delete" /></Button>
                           </td>
                         ) : null}

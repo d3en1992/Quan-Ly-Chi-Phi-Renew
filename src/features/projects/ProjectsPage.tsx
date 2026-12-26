@@ -92,27 +92,21 @@ function ProjectCard({ p, see, onOpen, customer, nums }: CardProps) {
   const pct = percentOf(nums.received, nums.contractValue);
   return (
     <button type="button" data-testid="project-card" data-project-id={p.id} onClick={onOpen}
-      className="grid min-w-0 content-start gap-2 rounded-[var(--r)] border border-line bg-surface p-3.5 text-left hover:border-accent">
+      className="grid min-w-0 content-start gap-2.5 rounded-[var(--r)] border border-line bg-surface px-4 py-3.5 text-left hover:border-accent">
       <div className="flex items-start justify-between gap-2">
-        <b className="min-w-0 break-words text-[14px]" data-testid="project-name">{p.name}</b>
+        <b className="min-w-0 text-[16px] leading-snug font-semibold break-words" data-testid="project-name">{p.name}</b>
         <Pill tone={STATUS_TONE[p.status] ?? 'neutral'}>{STATUS_LABEL[p.status] ?? p.status}</Pill>
       </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-muted">
-        <span className="inline-flex items-center gap-1"><Icon name="person" className="!text-[15px]" />{customer || p.owner_name || 'Chưa gắn khách'}</span>
-        <span className="inline-flex items-center gap-1"><Icon name="event" className="!text-[15px]" />{formatDate(p.start_date)}</span>
-        <span className="inline-flex items-center gap-1"><Icon name="tune" className="!text-[15px]" />k = {k2s(p.cost_weight_k)}</span>
-      </div>
+      <span className="truncate text-[13px] text-muted">{customer || p.owner_name || 'Chưa gắn khách'} · {formatDate(p.start_date)} · k {k2s(p.cost_weight_k)}</span>
       {see.receivable ? (
-        <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2 text-[12px] text-muted">
-          <span>Đã thu</span><HBar percent={pct ?? 0} tone="good" /><span className="num">{pct ?? 0}%</span>
-        </div>
+        <div className="grid grid-cols-[1fr_auto] items-center gap-2 text-[13px] text-muted"><HBar percent={pct ?? 0} tone="good" /><span className="num">thu {pct ?? 0}%</span></div>
       ) : null}
-      <dl className="m-0 grid grid-cols-2 gap-2">
+      <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-2">
         {cardCells(nums, see).map((c) => (
           <div key={c.label} className="min-w-0" data-card-cell>
-            <dt className="truncate text-[11.5px] text-muted">{c.label}</dt>
-            <dd data-testid={c.testId} className={cn('num m-0 font-bold', c.cls)}>{c.value}</dd>
-            {c.note ? <dd className="m-0 text-[11px] text-faint">{c.note}</dd> : null}
+            <dt className="truncate text-[13px] text-muted">{c.label}</dt>
+            <dd data-testid={c.testId} className={cn('num m-0 text-[15px] font-semibold', c.cls)}>{c.value}</dd>
+            {c.note ? <dd className="m-0 text-[12.5px] text-muted">{c.note}</dd> : null}
           </div>
         ))}
       </dl>
@@ -184,8 +178,8 @@ function ProjectsPage() {
 
   const filters = (
     <FilterBar>
+      <SearchBox value={search} onChange={setSearch} placeholder="Tìm công trình, khách hàng" />
       <FilterSelect label="Trạng thái" value={status} onChange={setStatus} allLabel="Tất cả" options={[{ value: 'live', label: 'Đang chạy + Hoàn thành' }, ...PROJECT_STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))]} />
-      <SearchBox value={search} onChange={setSearch} placeholder="Tìm tên công trình, khách hàng…" />
     </FilterBar>
   );
 
@@ -207,7 +201,7 @@ function ProjectsPage() {
       <MobileList key={label} title={label} count={list.length}>{list.map(cardOf)}</MobileList>
     ) : (
       <section key={label} className="grid gap-2.5">
-        <div className="flex items-baseline gap-2"><h3 className="m-0 text-sm font-bold">{label}</h3><span className="text-[12px] text-muted">{list.length} công trình</span></div>
+        <div className="flex items-baseline gap-2"><h3 className="m-0 text-[16px] font-semibold">{label}</h3><span className="text-[13px] text-muted">{list.length} công trình</span></div>
         <div className="grid grid-cols-1 gap-2 sm:gap-3 md:grid-cols-2 xl:grid-cols-3">{list.map(cardOf)}</div>
       </section>
     )))
@@ -215,7 +209,7 @@ function ProjectsPage() {
 
   const tail = companyCard && mode === 'phone' ? <div className="grid">{companyCard}</div> : companyCard ? (
     <section className="grid gap-2.5">
-      <div className="flex items-baseline gap-2"><h3 className="m-0 text-sm font-bold">Công ty</h3><span className="text-[12px] text-muted">chi phí chung, phân bổ theo số ngày thi công × hệ số k</span></div>
+      <div className="flex items-baseline gap-2"><h3 className="m-0 text-[16px] font-semibold">Công ty</h3><span className="text-[13px] text-muted">chi phí chung, phân bổ theo số ngày thi công × hệ số k</span></div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{companyCard}</div>
     </section>
   ) : null;

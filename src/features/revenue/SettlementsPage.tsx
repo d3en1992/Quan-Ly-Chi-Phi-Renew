@@ -7,9 +7,9 @@ import { useLayoutMode } from '@/app/useLayoutMode';
 import { useYears } from '@/app/year';
 import { Button, Icon } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { MobileCard, MobileRow, PhoneFilters, SearchBox, Segmented, signedMoney } from '@/components/ui/data';
+import { MobileCard, MobileRow, PhoneFilters, SearchBox, Segmented, signedMoney, FilterBar, FilterSelect } from '@/components/ui/data';
 import { Checkbox, Field, Input, MoneyInput, Select } from '@/components/ui/input';
-import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill } from '@/components/ui/misc';
+import { Card, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill, KeyHelp } from '@/components/ui/misc';
 import { FormActions, Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { MobileList } from '@/components/ui/phone';
@@ -61,6 +61,7 @@ export function SettlementsPage() {
   const [draft, setDraft] = useState<Draft>(blank);
   const [formOpen, setFormOpen] = useState(false);
   const [q, setQ] = useState('');
+  const [kindPick, setKindPick] = useState('');
   const [checking, setChecking] = useState(false);
   const [ask, setAsk] = useState<string[] | null>(null);
   const [confirmDel, setConfirmDel] = useState(false);
@@ -95,7 +96,7 @@ export function SettlementsPage() {
     setParams({}, { replace: true });
   }, [data, params, setParams, phone]);
 
-  const header = <PageHeader title={phone ? 'Quyết toán' : 'Quyết Toán'} sub={phone ? `${rows.length} lần quyết toán` : 'Điều chỉnh giá trị hợp đồng khi quyết toán'} />;
+  const header = <PageHeader title="Quyết toán" actions={canAdd && !phone ? <Button variant="primary" data-testid="qt-add" onClick={() => { setDraft(blank()); setFormOpen(true); }}><Icon name="add" />Thêm quyết toán</Button> : null} />;
   if (query.isPending) return <>{header}<Card><LoadingState label="Đang tải quyết toán…" /></Card></>;
   if (query.isError || !data) return <>{header}<Card><ErrorState error={query.error} onRetry={() => void query.refetch()} /></Card></>;
 
@@ -184,10 +185,11 @@ export function SettlementsPage() {
           <Button onClick={reset}>Hủy</Button>
           <Button variant="primary" data-testid="qt-save" disabled={save.isPending || checking} onClick={submit}><Icon name="save" />{save.isPending ? 'Đang lưu…' : draft.id ? 'Cập nhật' : 'Lưu'}</Button>
         </FormActions>
-      ) : canAdd ? <FormActions><Button onClick={reset}><Icon name="close" />Đóng, nhập mới</Button></FormActions> : null}
+      ) : canAdd ? <FormActions><Button onClick={reset}><Icon name="close" />Đóng</Button></FormActions> : null}
     </>
   );
-  const open = (s: Settlement) => { load(s); setFormOpen(true); if (!phone) window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const shown = rows.filter((x) => !kindPick || x.s.kind === kindPick);
+  const open = (s: Settlement) => { load(s); setFormOpen(true); };
   const valueText = (s: Settlement) => `${s.kind === 'increase' ? '+' : s.kind === 'decrease' ? '−' : ''}${formatMoney(s.amount)}`;
   const kindPill = (s: Settlement) => <Pill tone={SETTLEMENT_KIND[s.kind]?.tone ?? 'accent'}>{SETTLEMENT_KIND[s.kind]?.label ?? s.kind}</Pill>;
   const dialogs = (
@@ -224,35 +226,34 @@ export function SettlementsPage() {
   return (
     <>
       {header}
-      {/* Chỉ xem: bảng rộng hết hàng, bấm 1 dòng thì xem ở bảng trượt */}
-      {canAdd ? null : <Sheet open={formOpen} onOpenChange={(o) => { if (!o) reset(); }} title="Quyết toán"><div className="-m-4">{form}</div></Sheet>}
-      <div className={canAdd ? 'grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]' : 'grid min-w-0 gap-4'}>
-        {canAdd ? <Card><CardHeader title={draft.id ? 'Sửa quyết toán' : 'Thêm quyết toán'} sub="mỗi công trình 1 bản" />{form}</Card> : null}
-        <Card>
-          <CardHeader title="Lịch sử quyết toán" sub={`${rows.length} lần`} actions={<SearchBox value={q} onChange={setQ} />} />
-          {rows.length === 0 ? <EmptyState icon="fact_check" title="Chưa có quyết toán trong kỳ này" /> : (
-            <div className="tbl tbl-tight">
-              <table data-testid="qt-history">
-                <thead><tr><th>Ngày</th><th>Công trình</th><th>Loại</th><th className="!text-right">HĐ trước</th><th className="!text-right">Giá trị</th><th>Nội dung</th><th /></tr></thead>
-                <tbody>
-                  {rows.map(({ s, before, auto }) => (
-                    <tr key={s.id} className="cursor-pointer" tabIndex={0} onClick={() => open(s)} onKeyDown={(e) => { if (e.key === 'Enter') open(s); }}>
-                      <td className="num whitespace-nowrap">{formatDate(s.date)}</td>
-                      <td className="max-w-[170px] truncate" title={data.projectName(s.project_id)}>{data.projectName(s.project_id)}</td>
-                      <td>{kindPill(s)}</td>
-                      <td className="num text-right text-muted">{before ? formatMoney(before) : <span className="text-faint">—</span>}</td>
-                      <td className="num text-right"><b>{valueText(s)}</b></td>
-                      <td className="max-w-[110px] truncate text-muted" title={s.note ?? ''}>{s.note}</td>
-                      <td className="whitespace-nowrap">{s.is_final ? <Pill tone="good">Đã chốt</Pill> : null}{auto ? <> <Pill>Thu {formatMoney(auto.amount)}</Pill></> : null}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-      </div>
-      <Note>Tăng / Giảm cộng trừ vào giá trị hợp đồng; Thay thế tổng = số nhập là tổng giá trị mới.{seeReceivable ? ' Lợi nhuận vẫn tính theo tiền thực thu − thực chi; quyết toán chỉ đổi “Giá trị HĐ” và “Còn phải thu”.' : ''}</Note>
+      <FilterBar>
+        <SearchBox value={q} onChange={setQ} placeholder="Tìm công trình, nội dung" />
+        <FilterSelect label="Loại" value={kindPick} onChange={setKindPick} options={KIND_OPTS.map((k) => ({ value: k.value, label: k.label }))} />
+      </FilterBar>
+      <Card>
+        {shown.length === 0 ? <EmptyState icon="fact_check" title="Chưa có quyết toán trong kỳ này" /> : (
+          <div className="tbl">
+            <table data-testid="qt-history">
+              <thead><tr><th>Ngày</th><th className="w-[32%]">Công trình</th><th className="w-[28%] col-pc">Nội dung</th><th>Loại</th><th className="!text-right">Giá trị trước</th><th className="!text-right">Số quyết toán</th><th /></tr></thead>
+              <tbody>
+                {shown.map(({ s, before, auto }) => (
+                  <tr key={s.id} className="cursor-pointer" tabIndex={0} onClick={() => open(s)} onKeyDown={(e) => { if (e.key === 'Enter') open(s); }}>
+                    <td className="num">{formatDate(s.date)}</td>
+                    <td className="max-w-0 truncate" title={data.projectName(s.project_id)}><b className="font-semibold">{data.projectName(s.project_id)}</b></td>
+                    <td className="col-pc max-w-0 truncate text-muted" title={s.note ?? ''}>{s.note}</td>
+                    <td>{kindPill(s)}</td>
+                    <td className="num text-right text-muted">{before ? formatMoney(before) : <span className="text-faint">—</span>}</td>
+                    <td className="num text-right"><b className="font-semibold">{valueText(s)}</b></td>
+                    <td><span className="inline-flex gap-1">{s.is_final ? <Pill tone="good">Đã chốt</Pill> : null}{auto ? <span className="col-wide"><Pill>Thu {formatMoney(auto.amount)}</Pill></span> : null}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+      <Sheet open={formOpen} onOpenChange={(o) => { if (!o) reset(); }} title={!editable ? 'Quyết toán' : draft.id ? 'Sửa quyết toán' : 'Thêm quyết toán'}><div className="-m-4">{form}</div></Sheet>
+      <KeyHelp title="Tăng, Giảm, Thay thế tổng nghĩa là gì">Tăng / Giảm cộng trừ vào giá trị hợp đồng; Thay thế tổng = số nhập là tổng giá trị mới.{seeReceivable ? ' Lợi nhuận vẫn tính theo tiền thực thu − thực chi; quyết toán chỉ đổi “Giá trị HĐ” và “Còn phải thu”.' : ''}</KeyHelp>
       {dialogs}
     </>
   );

@@ -9,7 +9,7 @@ import { ConfirmDialog } from '@/components/ui/confirm';
 import { Segmented, signedMoney } from '@/components/ui/data';
 import { DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger } from '@/components/ui/dropdown';
 import { Checkbox, Field, Input, MoneyInput } from '@/components/ui/input';
-import { Card, CardHeader, Note, PageHeader, Pill } from '@/components/ui/misc';
+import { Card, CardHeader, Note, PageHeader, Pill, KeyHelp } from '@/components/ui/misc';
 import { PhoneAction, PhoneHeaderActions, usePhoneTitle } from '@/components/ui/phone';
 import { Sheet } from '@/components/ui/sheet';
 import { SheetKeysHint } from '@/components/ui/sheet-grid';
@@ -227,7 +227,7 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
               ) : null}
             </div>
           )}
-          {!phone && s === 'up' && !locked ? <SheetKeysHint /> : null}
+          {!phone && s === 'up' && !locked ? <KeyHelp><SheetKeysHint /></KeyHelp> : null}
         </div>
       </Card>
     );
@@ -296,14 +296,14 @@ export function DocEditor({ server, docs, report, rev, names, onOpen, onClose }:
 
   return (
     <>
-      <button type="button" className="inline-flex items-center gap-1 justify-self-start text-[12.5px] text-accent max-sm:-my-1 max-sm:min-h-10 max-sm:text-[14px]" onClick={() => void flush().then((ok) => { if (ok) onClose(); })}><Icon name="arrow_back" className="!text-[16px]" />Danh sách bảng quyết toán</button>
+      {phone ? <button type="button" className="inline-flex items-center gap-1 justify-self-start text-[12.5px] text-accent max-sm:-my-1 max-sm:min-h-10 max-sm:text-[14px]" onClick={() => void flush().then((ok) => { if (ok) onClose(); })}><Icon name="arrow_back" className="!text-[16px]" />Danh sách bảng quyết toán</button> : null}
       {phone ? (
         <>
           <div className="flex flex-wrap items-center gap-2 text-[14px] text-muted">{KIND_NAME[doc.kind]} · {status}</div>
           <PhoneHeaderActions>{more}</PhoneHeaderActions>
           <PhoneAction>{printBtn}{excelBtn}</PhoneAction>
         </>
-      ) : <PageHeader title={projectName} sub={<>{KIND_NAME[doc.kind]} · {status}</>} actions={<>{excelBtn}{printBtn}{more}</>} />}
+      ) : <PageHeader own title={projectName} onBack={() => void flush().then((ok) => { if (ok) onClose(); })} sub={<>{KIND_NAME[doc.kind]} · {status}</>} actions={<>{excelBtn}{printBtn}{more}</>} />}
       <div><Segmented value={view} onChange={setView} options={[{ value: 'edit', label: editable ? 'Sửa' : 'Chi tiết' }, { value: 'paper', label: 'Xem tờ gửi khách' }]} /></div>
       {view === 'paper' ? (
         <div className="overflow-x-auto rounded-[var(--r)] border border-line bg-surface-2 p-3 sm:p-6"><div className="mx-auto w-[210mm] max-sm:[zoom:.6] [&_.qt-page]:mb-4 [&_.qt-page]:shadow-card"><Paper doc={paper} /></div></div>

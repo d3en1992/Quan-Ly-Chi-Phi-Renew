@@ -69,7 +69,7 @@ test('Số trên thẻ / chi tiết công trình = số tab Lợi Nhuận', asyn
     const row = rows.nth(i);
     const id = await row.getAttribute('data-project');
     if (!ids.includes(id)) continue;
-    const spent = digits(await row.locator('td').nth(5).locator('b').textContent());
+    const spent = digits(await row.locator('td').nth(5).locator('.num').first().textContent());
     await page.goto(`/cong-trinh/${id}`);
     await expect(page.getByTestId('detail-spent')).toBeVisible();
     expect(digits(await page.getByTestId('detail-spent').textContent()), `tổng đã chi của ${id}`).toBe(spent);
@@ -92,20 +92,20 @@ test('Đổi tên công trình → Chi tiết, Lợi Nhuận, Thống Kê CP/HĐ
   const newName = `${oldName} ZZ`;
   try {
     await page.goto(`/cong-trinh/${pick!.id}`);
-    await page.getByRole('button', { name: 'Sửa công trình' }).click();
+    await page.locator('main').getByRole('button', { name: 'Sửa', exact: true }).click();
     await page.getByLabel('Tên công trình', { exact: true }).fill(newName);
     await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
     await expect(page.getByTestId('project-title').or(page.locator('h2')).filter({ hasText: newName }).first()).toBeVisible();
     await page.goto('/loi-nhuan');
     await expect(page.locator(`tr[data-project="${pick!.id}"]`)).toContainText(newName);
     await page.goto('/thong-ke-cp-hd');
-    await page.getByLabel('Tìm nội dung…').fill('');
+    await page.getByLabel('Tìm nội dung').fill('');
     await expect(page.getByTestId('expense-table')).toBeVisible();
     await page.getByLabel('Công trình', { exact: true }).fill(newName);
     await expect(page.getByTestId('expense-table').locator('tbody tr').first()).toContainText(newName);
   } finally {
     await page.goto(`/cong-trinh/${pick!.id}`);
-    await page.getByRole('button', { name: 'Sửa công trình' }).click();
+    await page.locator('main').getByRole('button', { name: 'Sửa', exact: true }).click();
     await page.getByLabel('Tên công trình', { exact: true }).fill(oldName);
     await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
     await expect(page.getByText('Đã cập nhật công trình')).toBeVisible();

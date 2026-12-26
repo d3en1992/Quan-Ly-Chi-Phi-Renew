@@ -129,7 +129,7 @@ test('Chụp CCCD ở Danh Bạ (giả lập) → tạo công nhân mới', asyn
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page, 'e2e.admin');
   await page.goto('/danh-ba');
-  await page.getByRole('button', { name: 'Chụp CCCD / giấy tờ' }).click();
+  await page.getByRole('button', { name: 'Chụp giấy tờ' }).click();
   await pickImageAndRead(page);
   const card = page.getByTestId('scan-idcard');
   await expect(card).toBeVisible();

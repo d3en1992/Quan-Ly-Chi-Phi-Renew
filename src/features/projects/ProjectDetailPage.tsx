@@ -12,7 +12,7 @@ import { ProjectFilesSheet } from '@/features/project-files/ProjectFiles';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { Money, HBarList, KpiBoard, MiniList, PhoneKpis, signedMoney } from '@/components/ui/data';
+import { Money, HBarList, KpiStrip, MiniList, PhoneKpis, signedMoney } from '@/components/ui/data';
 import { DropdownContent, DropdownItem, DropdownMenu, DropdownTrigger } from '@/components/ui/dropdown';
 import { Field, Input } from '@/components/ui/input';
 import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill, SubTabs } from '@/components/ui/misc';
@@ -159,13 +159,14 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
   ) : null;
   const actions = canEdit || canDoc || canFiles ? (
     <>
-      {canFiles ? <Button data-testid="open-files" onClick={() => setFilesOpen(true)}><Icon name="folder_open" />Hồ sơ</Button> : null}
+      {canFiles && mode !== 'tablet' ? <Button data-testid="open-files" onClick={() => setFilesOpen(true)}><Icon name="folder_open" />Hồ sơ</Button> : null}
       {canDoc && mode !== 'phone' ? <Button onClick={() => navigate(`${pathOfSub('bangqt')}?moi=${project.id}`)}><Icon name="request_quote" />Lập quyết toán</Button> : null}
       {canEdit ? <>
-      <Button onClick={() => setEditing(true)}><Icon name="edit" />Sửa công trình</Button>
+      <Button onClick={() => setEditing(true)}><Icon name="edit" />Sửa</Button>
       <DropdownMenu>
-        <DropdownTrigger asChild><Button aria-label="Thêm thao tác"><Icon name="more_horiz" />Khác</Button></DropdownTrigger>
+        <DropdownTrigger asChild><Button size="icon" aria-label="Thêm thao tác"><Icon name="more_vert" /></Button></DropdownTrigger>
         <DropdownContent>
+          {canFiles && mode === 'tablet' ? <DropdownItem onSelect={() => setFilesOpen(true)}><Icon name="folder_open" />Hồ sơ</DropdownItem> : null}
           {statusItems}
         </DropdownContent>
       </DropdownMenu>
@@ -173,39 +174,19 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
     </>
   ) : null;
 
-  const sub = `Khách hàng: ${customer || '—'} · Bắt đầu ${formatDate(project.start_date)} · ${STATUS_LABEL[project.status] ?? project.status} · ${yearLabel}`;
-  const crumb = (
-    <div className="flex items-center gap-1 text-[12.5px] text-muted">
-      <Link to="/cong-trinh" className="text-accent">Công Trình</Link><Icon name="chevron_right" className="!text-[16px]" />Chi tiết
-    </div>
+  const sub = (
+    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1"><Icon name="person" className="text-muted" /><span>Khách hàng: <b className="font-semibold text-fg">{customer || '—'}</b></span><Pill tone={STATUS_TONE[project.status] ?? 'neutral'}>{STATUS_LABEL[project.status] ?? project.status}</Pill><span>Bắt đầu {formatDate(project.start_date)} · {yearLabel}</span></span>
   );
 
   const pctSpent = see.received ? percentOf(n.spent, n.received) : null;
-  const kpis = [
-    // Một mình giá trị hợp đồng thì thành ô thường, không để khối 3 dòng còn trống 2
-    see.contract && !see.received ? { label: 'Giá trị hợp đồng', value: <span data-testid="kpi-contract">{n.revenue.contractValue > 0 ? formatMoney(n.revenue.contractValue) : 'Chưa có HĐ'}</span>, sub: n.revenue.hasSettlement ? 'sau quyết toán' : 'theo hợp đồng chính' } : null,
-    see.received && { key: 'revenue', lines: [
-      ...(see.contract ? [{ label: 'Giá trị hợp đồng', value: formatMoney(n.revenue.contractValue), strong: true }] : []),
-      { label: pct === null || !see.contract ? 'Đã thu' : `Đã thu (${pct}%)`, value: formatMoney(n.received), tone: 'pos' as const },
-      ...(see.receivable ? [{ label: 'Còn phải thu', value: formatMoney(n.revenue.receivable), tone: (n.revenue.receivable > 0 ? 'neg' : '') as 'neg' | '' }] : []),
-    ] },
-    { label: 'Tổng chi phí', value: <span data-testid="kpi-total-cost">{formatMoney(cost.totalCost)}</span>, sub: 'đã chi + còn phải trả' },
-    { label: 'Tổng đã chi', value: formatMoney(n.spent), sub: pctSpent === null ? 'A + B + C' : `${pctSpent}% đã thu` },
-    { key: 'payable', lines: [
-      { label: 'Thầu phụ còn phải trả', value: formatMoney(cost.subcontractDebt) },
-      { label: 'NCC còn phải trả', value: formatMoney(n.supplierDebt) },
-      { label: 'Tổng còn phải trả', value: formatMoney(cost.payable), strong: true },
-    ] },
-    see.profit && { label: 'Lãi / lỗ', value: signedMoney(n.profit), sub: 'đã thu − đã chi', tone: (Math.round(n.profit) >= 0 ? 'pos' : 'neg') as 'pos' | 'neg' },
-  ];
-
   const phoneKpis = [
     ...(see.contract ? [{ label: 'Giá trị hợp đồng', value: <span data-testid="kpi-contract">{n.revenue.contractValue > 0 ? formatMoney(n.revenue.contractValue) : 'Chưa có HĐ'}</span> }] : []),
     ...(see.received ? [{ label: 'Đã thu', value: formatMoney(n.received), sub: see.contract && pct !== null ? `${pct}% hợp đồng` : undefined, tone: 'pos' as const }] : []),
     ...(see.receivable ? [{ label: 'Còn phải thu', value: formatMoney(n.revenue.receivable), tone: (n.revenue.receivable > 0 ? 'neg' : '') as 'neg' | '' }] : []),
-    { label: 'Đã chi', value: formatMoney(n.spent), sub: pctSpent === null ? undefined : `${pctSpent}% đã thu` },
+    { label: 'Đã chi', value: <span data-testid="kpi-spent">{formatMoney(n.spent)}</span>, sub: pctSpent === null ? undefined : `${pctSpent}% đã thu` },
     { label: 'Còn phải trả', value: formatMoney(cost.payable), sub: 'thầu phụ và NCC' },
-    { label: 'Tổng chi phí', value: <span data-testid="kpi-total-cost">{formatMoney(cost.totalCost)}</span>, sub: 'đã chi + còn phải trả' },
+    // Máy tính: 6 ô một hàng như bản mẫu; Tổng chi phí nằm ngay bảng "Cấu thành tổng chi" bên dưới
+    ...(mode === 'phone' || !see.profit ? [{ label: 'Tổng chi phí', value: <span data-testid="kpi-total-cost">{formatMoney(cost.totalCost)}</span>, sub: 'đã chi + còn phải trả' }] : []),
     ...(see.profit ? [{ label: 'Lãi / lỗ', value: signedMoney(n.profit), sub: 'đã thu − đã chi', tone: (Math.round(n.profit) >= 0 ? 'pos' : 'neg') as 'pos' | 'neg', wide: true }] : []),
   ];
 
@@ -219,13 +200,12 @@ function Detail({ data, project, customer }: { data: ReportData; project: Projec
           <span className="text-[13px] text-muted">Bắt đầu {formatDate(project.start_date)} · {yearLabel}</span>
         </div>
       ) : (
-        <PageHeader title={project.name} sub={sub} actions={actions} />
+        <PageHeader own title={project.name} sub={sub} actions={actions} onBack={() => navigate('/cong-trinh')} />
       )}
-      {mode !== 'phone' ? crumb : null}
       {/* Tiến độ đang ẩn khỏi menu thì ở đây cũng không hiện (nav.ts) */}
       {findSub('tiendo')?.sub.hidden ? null : <Note icon="view_timeline"><ScheduleLine projectId={project.id} /></Note>}
       <SubTabs tabs={tabs} value={tab} onChange={setTab} />
-      {tab === 'summary' ? (mode === 'phone' ? <PhoneKpis items={phoneKpis} /> : <KpiBoard items={kpis} />) : null}
+      {tab === 'summary' ? (mode === 'phone' ? <PhoneKpis items={phoneKpis} /> : <KpiStrip items={phoneKpis} />) : null}
 
       {tab === 'summary' ? (
         <div className="grid items-start gap-3.5 lg:grid-cols-2">
@@ -306,19 +286,19 @@ function InvoicesTab({ data, projectId, years, onOpen }: { data: ReportData; pro
       <CardHeader title="Hóa đơn" sub={`${rows.length} khoản · ${formatMoney(total)} đ`} />
       <div className="tbl">
         <table data-testid="detail-invoices">
-          <thead><tr><th>Ngày</th><th>Loại chi phí</th><th>Nội dung</th><th>Người lập phiếu</th><th>Nhà cung cấp</th><th>Thanh toán</th><th>Nguồn</th><th className="!text-right">Số tiền</th></tr></thead>
+          <thead><tr><th>Ngày</th><th>Loại chi phí</th><th className="w-[36%]">Nội dung</th><th className="col-pc">Người lập</th><th className="w-[20%] col-pc">Nhà cung cấp</th><th>Thanh toán</th><th className="col-wide">Nguồn</th><th className="!text-right">Số tiền</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className="cursor-pointer" onClick={() => onOpen(r)}>
-                <td className="num">{formatDate(r.date)}</td><td className="whitespace-nowrap">{r.type}</td>
-                <td className="max-w-[260px] min-w-[140px] truncate text-muted" title={r.description}>{r.description}</td>
-                <td className="whitespace-nowrap">{r.buyer}</td><td className="whitespace-nowrap">{r.supplier}</td>
-                <td><PaidPill paid={r.paid} /></td><td className="whitespace-nowrap text-muted">{SOURCE_LABEL[r.source] ?? r.source}</td>
+                <td className="num">{formatDate(r.date)}</td><td><b className="font-semibold">{r.type}</b></td>
+                <td className="max-w-0 truncate text-muted" title={r.description}>{r.description}</td>
+                <td className="col-pc">{r.buyer}</td><td className="col-pc max-w-0 truncate" title={r.supplier}>{r.supplier}</td>
+                <td><PaidPill paid={r.paid} /></td><td className="col-wide text-muted">{SOURCE_LABEL[r.source] ?? r.source}</td>
                 <td className="text-right"><Money value={r.amount} /></td>
               </tr>
             ))}
           </tbody>
-          <tfoot><tr className="font-bold [&>td]:border-t [&>td]:border-line [&>td]:bg-surface-2"><td colSpan={7}>Tổng {rows.length} hóa đơn</td><td className="num text-right">{formatMoney(total)}</td></tr></tfoot>
+          <tfoot><tr className="font-bold [&>td]:border-t [&>td]:border-line [&>td]:bg-surface-2"><td colSpan={3}>Tổng {rows.length} hóa đơn</td><td className="col-pc" /><td className="col-pc" /><td /><td className="col-wide" /><td className="num text-right">{formatMoney(total)}</td></tr></tfoot>
         </table>
       </div>
     </Card>

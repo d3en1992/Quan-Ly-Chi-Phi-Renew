@@ -286,7 +286,7 @@ export function CostAllocationPage({ tab, onTabChange: setTab }: { tab: AllocTab
         <Card>
           <CardHeader title="Chi phí theo loại × nhóm" sub="hóa đơn tính cả mua nợ · thầu phụ theo hợp đồng · bấm một ô để xem các khoản chi trong đó và gán tay" />
           {matrix.length === 0 ? <EmptyState icon="pie_chart" title="Chưa có khoản chi phí nào trong kỳ này" /> : (
-            <div className="tbl" data-testid="tyt-matrix">
+            <div className="tbl tbl-tight tbl-sticky" data-testid="tyt-matrix">
               <table>
                 <thead><tr><th>Loại chi phí</th>{cols.map((n) => <th key={n} className="!text-right" title={COST_GROUPS[n]!.mo}>{n === 0 ? 'Chưa xếp' : `${n} · ${COST_GROUPS[n]!.ngan}`}</th>)}<th className="!text-right">Tổng</th><th className="!text-right">đ/m²</th></tr></thead>
                 <tbody>
@@ -295,7 +295,7 @@ export function CostAllocationPage({ tab, onTabChange: setTab }: { tab: AllocTab
                       <td className="whitespace-nowrap">{r.loai}</td>
                       {cols.map((n) => (
                         <td key={n} className="num cursor-pointer text-right" onClick={() => { if (r.nhom[n]) setCell({ loai: r.loai, nhom: n }); }}>
-                          {r.nhom[n] ? <span className="inline-block min-w-[92px] rounded-[5px] px-2 py-[3px]" style={{ background: `color-mix(in srgb, var(--${n === 0 ? 'bad' : 'accent'}) ${Math.max(4, Math.round((r.nhom[n]! / maxCell) * 35))}%, transparent)` }}>{formatMoney(r.nhom[n]!)}</span> : ''}
+                          {r.nhom[n] ? <span className="inline-block min-w-[84px] rounded-[5px] px-2 py-[3px]" style={{ background: `color-mix(in srgb, var(--${n === 0 ? 'bad' : 'accent'}) ${Math.max(4, Math.round((r.nhom[n]! / maxCell) * 35))}%, transparent)` }}>{formatMoney(r.nhom[n]!)}</span> : ''}
                         </td>
                       ))}
                       <td className="num cursor-pointer text-right" onClick={() => setCell({ loai: r.loai, nhom: null })}><b>{formatMoney(r.tong)}</b></td>

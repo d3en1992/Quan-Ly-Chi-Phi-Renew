@@ -2,7 +2,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useLayoutMode } from '@/app/useLayoutMode';
 import { cn } from '@/lib/utils';
 import { Button, Icon } from './button';
 
@@ -16,17 +15,16 @@ type Props = {
   wide?: boolean;
 };
 
-const FOOTER = 'flex shrink-0 gap-2 border-t border-line px-4 py-3 max-sm:pt-2.5 max-sm:pb-[calc(10px+env(safe-area-inset-bottom))] max-sm:[&>button]:h-12 max-sm:[&>button]:text-[15px] max-sm:[&>button.bg-accent]:order-last max-sm:[&>button.bg-accent]:flex-1 max-sm:[&>div.flex-1]:hidden';
+const FOOTER = 'flex shrink-0 gap-2 border-t border-line px-4 py-3 max-sm:pt-2.5 max-sm:pb-[calc(10px+env(safe-area-inset-bottom))] max-sm:[&>button]:h-12 max-sm:[&>button]:text-[15px] max-sm:[&>button.bg-accent]:order-last max-sm:[&>button.bg-accent]:flex-1 [&>div.flex-1]:hidden sm:justify-end sm:[&>button]:flex-none sm:[&>button.bg-accent]:order-last sm:[&>button.text-bad]:mr-auto';
 const FooterSlot = createContext<HTMLElement | null>(null);
 
 /**
  * Hàng nút Lưu / Hủy của phiếu có thể vừa đứng trong trang vừa đứng trong tấm trượt (HĐ chính, Thu tiền, Sổ QT, HĐ thầu phụ).
- * Điện thoại: đưa xuống đáy cố định của tấm trượt như mọi phiếu khác. Khổ khác: nằm ngay tại chỗ.
+ * Trong tấm trượt: đưa xuống đáy cố định như mọi phiếu khác. Đứng riêng trong trang: nằm ngay tại chỗ.
  */
 export function FormActions({ children }: { children: ReactNode }) {
   const slot = useContext(FooterSlot);
-  const phone = useLayoutMode() === 'phone';
-  if (phone && slot) return createPortal(children, slot);
+  if (slot) return createPortal(children, slot);
   return <div className="flex flex-wrap justify-end gap-2 border-t border-line-soft px-4 py-3">{children}</div>;
 }
 
@@ -36,11 +34,11 @@ export function Sheet({ open, onOpenChange, title, children, footer, wide }: Pro
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/20 max-sm:bg-black/50" />
-        <Dialog.Content className={`fixed inset-y-0 right-0 z-50 flex h-dvh max-h-dvh w-full flex-col border-l border-line bg-surface shadow-[-12px_0_32px_rgba(0,0,0,.12)] max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:h-auto max-sm:max-h-[calc(100dvh-44px)] max-sm:min-h-[45dvh] max-sm:rounded-t-2xl max-sm:border-l-0 ${wide ? 'sm:w-[min(680px,100vw)]' : 'sm:w-[400px]'}`}>
-          <header className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-3.5 max-sm:py-1.5 max-sm:pr-1.5">
-            <Dialog.Title className="m-0 min-w-0 flex-1 text-[15px] font-bold max-sm:text-[17px] max-sm:font-semibold">{title}</Dialog.Title>
+        <Dialog.Content className={`fixed inset-y-0 right-0 z-50 flex h-dvh max-h-dvh w-full flex-col border-l border-line bg-surface shadow-[-12px_0_32px_rgba(0,0,0,.12)] max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:h-auto max-sm:max-h-[calc(100dvh-44px)] max-sm:min-h-[45dvh] max-sm:rounded-t-2xl max-sm:border-l-0 ${wide ? 'sm:w-[min(640px,100vw)] lg:w-[720px]' : 'sm:w-[440px]'}`}>
+          <header className="flex shrink-0 items-center gap-2 border-b border-line-soft py-1.5 pr-1.5 pl-4">
+            <Dialog.Title className="m-0 min-w-0 flex-1 text-[16px] font-semibold max-sm:text-[17px]">{title}</Dialog.Title>
             <Dialog.Close asChild>
-              <Button size="icon" aria-label="Đóng" className="max-sm:border-transparent max-sm:bg-transparent">
+              <Button size="icon" aria-label="Đóng" className="border-transparent bg-transparent">
                 <Icon name="close" />
               </Button>
             </Dialog.Close>

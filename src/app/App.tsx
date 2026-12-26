@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from '@/components/ui/toast';
-import { ErrorState, LoadingState, PageHeader } from '@/components/ui/misc';
+import { ErrorState, LoadingState } from '@/components/ui/misc';
 import { Button } from '@/components/ui/button';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { AssistantPage } from '@/features/scan/AssistantPage';
@@ -86,8 +86,8 @@ const SUB_PAGES: Record<string, (go: (subKey: string) => void) => ReactNode> = {
   cauhinh: (go) => <CostAllocationPage tab="config" onTabChange={(t) => go(ALLOC_SUB[t])} />,
   danhba: () => <ContactsPage />,
   danhmuc: () => <CatalogPage />,
-  taikhoan: () => <><div className="hidden sm:block"><PageHeader title="Tài Khoản" sub="Tài khoản đăng nhập của mọi người" /></div><AccountsTab /></>,
-  phanquyen: () => <><div className="hidden sm:block"><PageHeader title="Phân Quyền" sub="Quyền xem / nhập từng mục, xếp theo tab trên menu" /></div><RolesTab /></>,
+  taikhoan: () => <AccountsTab />,
+  phanquyen: () => <RolesTab />,
   xuat: () => <ExportPage />,
   thungrac: () => <TrashPage />,
   bvchucnang: () => <DrawingFeaturesPage />,

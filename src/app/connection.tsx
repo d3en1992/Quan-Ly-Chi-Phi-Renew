@@ -49,16 +49,16 @@ const VIEW: Record<ConnState, { text: string; hint: string; cls: string; dot: st
   offline: { text: 'Mất mạng', hint: 'Máy không có mạng, chưa lưu được. Giữ nguyên trang, có mạng lại rồi bấm Lưu.', cls: 'font-semibold text-bad', dot: 'bg-bad' },
 };
 
-/** Thanh trên của máy tính / máy tính bảng. `compact` = chỉ còn chấm màu khi mọi thứ bình thường */
+/** Thanh trên của máy tính / máy tính bảng. `compact` = chữ ngắn khi mọi thứ bình thường */
 export function ConnectionBadge({ compact = false }: { compact?: boolean }) {
   const state = useConnection();
   const v = VIEW[state];
-  const short = compact && (state === 'online' || state === 'connecting');
+  const short = compact && state === 'online';
   return (
     <span data-testid="conn-state" data-state={state} role="status" title={v.hint} aria-label={v.text}
-      className={cn('inline-flex shrink-0 items-center gap-1.5 text-[12.5px] whitespace-nowrap', v.cls)}>
-      <i className={cn('inline-block size-[7px] rounded-full', v.dot)} />
-      {short ? null : v.text}
+      className={cn('inline-flex shrink-0 items-center gap-1.5 text-[13px] whitespace-nowrap', v.cls)}>
+      <i className={cn('inline-block size-2 rounded-full', v.dot)} />
+      {short ? 'Có mạng' : v.text}
     </span>
   );
 }

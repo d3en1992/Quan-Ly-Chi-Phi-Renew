@@ -68,13 +68,14 @@ test('xem ảnh trong bảng trượt bằng chuột', async ({ page }) => {
 });
 
 for (const [w, h] of [[1536, 864], [1024, 768], [800, 1000], [390, 844]] as const) {
-  test(`chi tiết công trình ${w}px: ô Tổng chi phí = dòng Tổng chi phí, không kéo ngang`, async ({ page }) => {
+  test(`chi tiết công trình ${w}px: ô Đã chi = dòng Tổng đã chi, không kéo ngang`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await login(page);
     await page.goto('/cong-trinh');
     await page.getByTestId('project-card').first().click();
-    const total = await page.getByTestId('kpi-total-cost').textContent();
-    expect(await page.getByTestId('detail-total-cost').textContent()).toBe(total);
+    expect(await page.getByTestId('detail-spent').textContent()).toBe(await page.getByTestId('kpi-spent').textContent());
+    // Máy tính, máy tính bảng: 6 ô, Tổng chi phí chỉ còn ở bảng Cấu thành; điện thoại có thêm ô này
+    if (w < 640) expect(await page.getByTestId('detail-total-cost').textContent()).toBe(await page.getByTestId('kpi-total-cost').textContent());
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.screenshot({ path: `${SHOTS}/chi-tiet-${w}.png` });
   });

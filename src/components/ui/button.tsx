@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 
 // Nút theo giao diện mẫu: .btn / .btn.pri / .btn.ghost / .btn.sm / .btn.danger
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium whitespace-nowrap transition-colors disabled:opacity-50 disabled:pointer-events-none [&_.ms]:text-[18px]',
+  'inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium whitespace-nowrap transition-colors disabled:opacity-50 disabled:pointer-events-none [&_.ms]:text-[20px]',
   {
     variants: {
       variant: {
@@ -16,11 +16,11 @@ const buttonVariants = cva(
         'ghost-danger': 'border-transparent bg-transparent text-bad hover:bg-bad-soft',
       },
       size: {
-        // max-sm: điện thoại — vùng chạm 44px
-        default: 'px-3 py-[7px] text-[13px] max-sm:min-h-11 max-sm:px-3.5 max-sm:text-[14px]',
-        sm: 'px-2 py-1 text-xs max-sm:min-h-10 max-sm:px-3 max-sm:text-[13px]',
+        // max-lg: máy tính bảng + điện thoại — vùng chạm 44px
+        default: 'min-h-9 px-3.5 py-1.5 text-[14px] max-lg:min-h-11',
+        sm: 'min-h-[30px] px-2.5 py-1 text-[13px] max-lg:min-h-10 max-lg:px-3',
         lg: 'px-4 py-3 text-[15px] font-bold rounded-xl',
-        icon: 'size-[34px] p-0 text-muted max-sm:size-11',
+        icon: 'size-9 p-0 text-muted max-lg:size-11',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

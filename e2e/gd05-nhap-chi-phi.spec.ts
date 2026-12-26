@@ -300,7 +300,7 @@ test('Tra cứu chi phí: lọc Thanh toán, mở dòng → Sửa hóa đơn', a
   await expect(page.getByTestId('expense-table')).toBeVisible();
   await page.getByTestId('stats-adv').click(); // Thanh toán nằm trong Lọc nâng cao
   await page.getByLabel('Thanh toán').selectOption('credit');
-  await page.getByPlaceholder('Tìm nội dung…').fill(`${TAG} dòng 2`);
+  await page.getByPlaceholder('Tìm nội dung').fill(`${TAG} dòng 2`);
   const rows = page.getByTestId('expense-table').locator('tbody tr', { hasText: `${TAG} dòng 2` });
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('Mua nợ');

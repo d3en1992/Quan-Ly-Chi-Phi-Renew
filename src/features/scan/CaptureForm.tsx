@@ -6,6 +6,7 @@ import type { ScanRequestKind } from '@shared/scan';
 import { ZoomableImage } from '@/components/ui/image-zoom';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/misc';
 import { PhoneAction } from '@/components/ui/phone';
 import { Textarea } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -97,11 +98,14 @@ export function CaptureForm({ kind, setKind, allowed, note, setNote, input, onPi
     } catch { setPasteErr('Trình duyệt chưa cho đọc bộ nhớ tạm — bấm Ctrl + V để dán.'); }
   };
   // Điện thoại (trang Trợ lý AI): 3 nút lớn Chụp · Nói · Chọn tệp, nút Gửi nằm cố định ở đáy
-  const phone = useLayoutMode() === 'phone' && !lockKind;
+  const isPhone = useLayoutMode() === 'phone';
+  const phone = isPhone && !lockKind;
+  /** Máy tính, máy tính bảng ở trang Trợ lý AI: khung thả tệp rộng, hàng nút Chụp · Nói · Chọn tệp · Dán, nút Gửi ở hàng tiêu đề */
+  const desk = !isPhone && !lockKind;
   const canRead = !busy && !!allowed[kind] && (!!input || !!note.trim() || !!audio);
 
   const sendBtn = (
-    <Button variant="primary" size={phone ? undefined : 'lg'} data-testid="scan-read" disabled={!canRead} onClick={onRead} className="justify-center">
+    <Button variant="primary" size={phone || desk ? undefined : 'lg'} data-testid="scan-read" disabled={!canRead} onClick={onRead} className="justify-center">
       <Icon name={busy ? 'hourglass_top' : 'auto_awesome'} />{busy ? 'AI đang đọc…' : 'Gửi cho AI'}
     </Button>
   );
@@ -111,11 +115,11 @@ export function CaptureForm({ kind, setKind, allowed, note, setNote, input, onPi
       {phone ? (
         <div className="grid grid-cols-3 gap-2">
           <button type="button" className={TILE} onClick={() => camRef.current?.click()}><Icon name="photo_camera" className="!text-[30px] text-accent" />{input ? 'Chụp lại' : 'Chụp'}</button>
-          <Recorder tile disabled={busy || !allowed[kind]} onAudio={onAudio} />
+          <Recorder look="tile" disabled={busy || !allowed[kind]} onAudio={onAudio} />
           <button type="button" className={TILE} onClick={() => pickRef.current?.click()}><Icon name="upload_file" className="!text-[30px] text-accent" />{input ? 'Tệp khác' : 'Chọn tệp'}</button>
         </div>
       ) : null}
-      {!phone && (!lockKind || kind !== 'id_card') ? <Recorder disabled={busy || !allowed[kind]} onAudio={onAudio} /> : null}
+      {lockKind && kind !== 'id_card' ? <Recorder disabled={busy || !allowed[kind]} onAudio={onAudio} /> : null}
       {audio && audioUrl ? (
         <div className="grid gap-2 rounded-xl border border-accent/40 bg-accent-soft/40 p-3" data-testid="kept-audio">
           <div className="flex items-center gap-2 text-[13px] font-medium">
@@ -128,7 +132,8 @@ export function CaptureForm({ kind, setKind, allowed, note, setNote, input, onPi
       ) : null}
 
       <div
-        className={cn('relative grid min-h-[120px] place-items-center overflow-hidden rounded-xl border-2 border-dashed border-line bg-surface-2 text-center text-[13px] text-muted', input && 'border-solid', phone && !input && 'hidden')}
+        className={cn('relative grid min-h-[120px] place-items-center overflow-hidden rounded-xl border-2 border-dashed border-line bg-surface-2 text-center text-[13px] text-muted', input && 'border-solid', phone && !input && 'hidden', desk && 'lg:min-h-[180px]', desk && !input && 'cursor-pointer hover:border-accent')}
+        onClick={desk && !input ? () => pickRef.current?.click() : undefined}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0]); }}
       >
@@ -142,6 +147,7 @@ export function CaptureForm({ kind, setKind, allowed, note, setNote, input, onPi
             {input.fileNote ? <span className={cn('text-[12px]', input.store ? 'text-good' : 'font-semibold text-warn')} data-testid="file-note">{input.fileNote}{input.store ? '' : ' AI vẫn đọc được.'}</span> : null}
           </div>
         ) : (
+          desk ? <div className="grid justify-items-center gap-1.5 p-4 text-[14px]"><span className="inline-flex items-center gap-2"><Icon name="add_photo_alternate" className="!text-[24px] text-accent" />Kéo thả, dán ảnh (Ctrl + V) hoặc bấm để chọn tệp</span><span className="text-[13px]">Hóa đơn, phiếu chấm công, ảnh chuyển khoản, hợp đồng, bảng hiệu cửa hàng · ảnh, PDF, Excel</span></div> :
           <div className="grid gap-1 p-4">
             <Icon name="add_photo_alternate" className="text-[30px] text-accent" />
             <span>{lockKind ? (kind === 'shop' ? 'Chụp mặt tiền / bảng hiệu cửa hàng' : 'Chụp hoặc chọn ảnh CCCD') : 'Chụp hóa đơn, phiếu chấm công, bảng hiệu cửa hàng, ảnh chuyển khoản, hợp đồng… hoặc chọn PDF / Excel (CCCD thì chọn loại Lưu thông tin)'}</span>
@@ -154,7 +160,8 @@ export function CaptureForm({ kind, setKind, allowed, note, setNote, input, onPi
           </button>
         ) : null}
       </div>
-      {phone ? <Button variant="ghost" size="sm" onClick={() => void pasteButton()} className="justify-self-start text-accent" data-testid="scan-paste"><Icon name="content_paste" />Dán ảnh đã copy (Zalo)</Button> : <div className="grid grid-cols-3 gap-2">
+      {phone ? <Button variant="ghost" size="sm" onClick={() => void pasteButton()} className="justify-self-start text-accent" data-testid="scan-paste"><Icon name="content_paste" />Dán ảnh đã copy (Zalo)</Button> : <div className={desk ? 'flex flex-wrap gap-2' : 'grid grid-cols-3 gap-2'}>
+        {desk ? <Recorder look="button" disabled={busy || !allowed[kind]} onAudio={onAudio} /> : null}
         <Button onClick={() => camRef.current?.click()} className="justify-center"><Icon name="photo_camera" />{input ? 'Chụp lại' : 'Chụp'}</Button>
         <Button onClick={() => pickRef.current?.click()} className="justify-center"><Icon name="upload" />{input ? 'Tệp khác' : lockKind ? 'Chọn ảnh' : 'Chọn tệp'}</Button>
         <Button onClick={() => void pasteButton()} className="justify-center" data-testid="scan-paste"><Icon name="content_paste" />Dán ảnh</Button>
@@ -164,21 +171,21 @@ export function CaptureForm({ kind, setKind, allowed, note, setNote, input, onPi
       <input ref={pickRef} type="file" accept={lockKind ? 'image/*' : ACCEPT_FILES} className="hidden" data-testid="scan-file" aria-label="Chọn tệp" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
 
       {lockKind ? null : (
-        <div className="grid gap-1 text-xs font-medium text-muted max-sm:gap-2 max-sm:text-[13px]">
+        <div className="grid gap-1 text-[13px] font-medium text-muted max-sm:gap-2 max-sm:text-[13px]">
           <span>Loại (không bắt buộc — AI tự nhận)</span>
           <div className="flex flex-wrap gap-1.5 max-sm:gap-2" role="radiogroup" aria-label="Loại giấy tờ">
             {KIND_OPTIONS.map((o) => (
               <button
                 key={o.value} type="button" role="radio" aria-checked={kind === o.value} disabled={!allowed[o.value]}
                 onClick={() => setKind(o.value)}
-                className="rounded-full border border-line bg-surface px-3 py-1.5 text-[13px] font-medium text-fg max-sm:h-10 max-sm:px-3.5 max-sm:text-[14px] disabled:opacity-40 aria-checked:border-accent aria-checked:bg-accent-soft aria-checked:text-accent"
+                className="rounded-full border border-line bg-surface px-3 py-1.5 text-[13px] font-medium text-fg h-9 max-lg:h-10 sm:px-3.5 sm:text-[14px] max-sm:px-3.5 max-sm:text-[14px] disabled:opacity-40 aria-checked:border-accent aria-checked:bg-accent-soft aria-checked:text-accent"
               >{o.label}</button>
             ))}
           </div>
         </div>
       )}
 
-      <label className="grid gap-1 text-xs font-medium text-muted max-sm:gap-1.5 max-sm:text-[13px]">
+      <label className="grid gap-1 text-[13px] font-medium text-muted max-sm:gap-1.5 max-sm:text-[13px]">
         <span>{lockKind ? (kind === 'shop' ? 'Ghi chú cho AI (không bắt buộc) — cửa hàng bán gì, tốt / rẻ chỗ nào' : 'Ghi chú cho AI') : 'Lời nhắn cho AI (gõ, hoặc dán tin nhắn Zalo)'}</span>
         <Textarea
           aria-label="Ghi chú cho AI" value={note} maxLength={4000} rows={lockKind ? 2 : 3}
@@ -188,7 +195,7 @@ export function CaptureForm({ kind, setKind, allowed, note, setNote, input, onPi
       </label>
       <p className="m-0 text-[12px] text-muted">AI đọc rồi điền sẵn để anh kiểm tra — app không tự lưu.</p>
 
-      {phone ? <PhoneAction>{sendBtn}</PhoneAction> : sendBtn}
+      {phone ? <PhoneAction>{sendBtn}</PhoneAction> : desk ? <PageHeader title="Trợ lý AI" actions={sendBtn} /> : sendBtn}
       {/* Lời báo đang tự thử lại: dòng chữ riêng dưới nút (xuống dòng được) — để trong nút thì chữ dài kéo nút tràn ngang trên điện thoại */}
       {busy && busyLabel ? <p className="m-0 text-center text-[12.5px] text-muted" role="status" data-testid="scan-retry-note">{busyLabel}</p> : null}
       {busy ? <Button className="h-auto min-h-9 justify-center whitespace-normal py-1.5 text-center" data-testid="scan-cancel" onClick={onCancel}><Icon name="close" />Thôi chờ (giữ lại ghi âm, ảnh, lời nhắn)</Button> : null}
@@ -200,7 +207,7 @@ export function CaptureForm({ kind, setKind, allowed, note, setNote, input, onPi
  * Nút mic lớn: bấm để nói. Đang ghi có 3 nút: Tạm dừng / Ghi tiếp (các đoạn ghép vào 1 bản ghi), Hủy (bỏ hết), Gửi (gửi cho AI).
  * Trình duyệt không cho ghi âm → ẩn.
  */
-function Recorder({ disabled, onAudio, tile }: { disabled: boolean; onAudio: (blob: Blob, seconds: number) => void; /** Điện thoại: nút lớn "Nói" ngang hàng Chụp, Chọn tệp; đang ghi thì khung ghi chiếm cả hàng trên */ tile?: boolean }) {
+function Recorder({ disabled, onAudio, look }: { disabled: boolean; onAudio: (blob: Blob, seconds: number) => void; /** 'tile' = điện thoại, nút lớn ngang hàng Chụp, Chọn tệp · 'button' = máy tính, nút thường. Đang ghi thì khung ghi chiếm cả hàng */ look?: 'tile' | 'button' }) {
   type Rec = { mr: MediaRecorder; stream: MediaStream; chunks: Blob[]; timer: number; /** giây đã ghi của các đoạn trước */ before: number; segStart: number | null; send: boolean };
   const [sec, setSec] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
@@ -257,14 +264,20 @@ function Recorder({ disabled, onAudio, tile }: { disabled: boolean; onAudio: (bl
 
   const on = sec !== null;
   const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  if (tile && !on) return (
+  if (look === 'button' && !on) return (
+    <>
+      <Button disabled={disabled} onClick={() => void start()} aria-label="Bấm để nói" data-testid="recorder"><Icon name="mic" />Nói</Button>
+      {err ? <span className="order-last basis-full text-[13px] text-bad">{err}</span> : null}
+    </>
+  );
+  if (look && !on) return (
     <>
       <button type="button" className={TILE} disabled={disabled} onClick={() => void start()} aria-label="Bấm để nói" data-testid="recorder"><Icon name="mic" className="!text-[30px] text-accent" />Nói</button>
       {err ? <span className="order-last col-span-3 text-[13px] text-bad">{err}</span> : null}
     </>
   );
   return (
-    <div className={cn('grid justify-items-center gap-1.5 rounded-xl bg-accent-soft/40 p-3 text-center', tile && 'order-first col-span-3')} data-testid="recorder">
+    <div className={cn('grid justify-items-center gap-1.5 rounded-xl bg-accent-soft/40 p-3 text-center', look && 'order-first col-span-3 basis-full')} data-testid="recorder">
       {!on ? (
         <>
           <button

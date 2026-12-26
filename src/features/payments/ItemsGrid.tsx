@@ -3,7 +3,7 @@
 // kéo góc điền xuống, Delete, Ctrl+D, Ctrl+Z. Thành tiền + tổng tính bằng contractItemsTotal (lib/calc).
 import { useRef, useState, type SetStateAction } from 'react';
 import { Button, Icon } from '@/components/ui/button';
-import { cleanMoney, cleanQuantity, sheetCellClass, useSheetGrid } from '@/components/ui/sheet-grid';
+import { cleanMoney, cleanQuantity, sheetCellClass, sheetInputClass, useSheetGrid } from '@/components/ui/sheet-grid';
 import { contractItemsTotal, type ContractItem } from '@/lib/calc';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -59,7 +59,6 @@ export function ItemsGrid({ items, onChange, disabled }: { items: ContractItem[]
   const { multi } = grid;
   const remove = (i: number) => { grid.snapshot(); setItems((xs) => xs.filter((_, j) => j !== i)); };
 
-  const cellInput = 'block h-[34px] w-full min-w-0 truncate bg-transparent px-2.5 text-[13px] text-fg outline-none placeholder:text-faint';
   return (
     <div className="tbl rounded-lg border border-line">
       <table ref={tableRef} data-testid="items-table" className="!w-full table-fixed select-none [&_th]:border-r [&_th]:border-line-soft [&_tr>*:last-child]:border-r-0"
@@ -71,7 +70,7 @@ export function ItemsGrid({ items, onChange, disabled }: { items: ContractItem[]
         <tbody>
           {items.map((it, r) => (
             <tr key={r}>
-              <td className="cursor-pointer !px-0 !py-0 text-center text-[12px] text-faint" onMouseDown={(e) => { e.preventDefault(); grid.selectRow(r); }}>{r + 1}</td>
+              <td className="cursor-pointer !px-0 !py-0 text-center text-[13px] text-muted" onMouseDown={(e) => { e.preventDefault(); grid.selectRow(r); }}>{r + 1}</td>
               {ICOLS.map((col, c) => {
                 const shown = col === 'sl' ? (buf && buf.r === r ? buf.text : slText(it.sl)) : col === 'donGia' ? (it.donGia ? formatMoney(it.donGia) : '') : it[col];
                 return (
@@ -79,7 +78,7 @@ export function ItemsGrid({ items, onChange, disabled }: { items: ContractItem[]
                     <input
                       data-r={r} data-c={c} aria-label={`${LABEL[col]} ${r + 1}`} autoComplete="off" spellCheck={false} readOnly={disabled}
                       inputMode={col === 'sl' ? 'decimal' : col === 'donGia' ? 'numeric' : undefined}
-                      className={cn(cellInput, (col === 'sl' || col === 'donGia') && 'num text-right')}
+                      className={cn(sheetInputClass, (col === 'sl' || col === 'donGia') && 'num text-right')}
                       value={shown} title={shown || undefined}
                       onChange={(e) => {
                         const v = e.target.value;

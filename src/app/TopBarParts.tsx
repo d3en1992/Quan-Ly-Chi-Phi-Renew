@@ -36,11 +36,11 @@ export function YearPicker({ compact = false, tiny = false }: { compact?: boolea
         <button
           type="button"
           aria-label="Chọn năm"
-          className={tiny ? 'inline-flex h-11 shrink-0 items-center gap-0.5 rounded-lg border border-line bg-surface pr-1.5 pl-3 text-[14px] font-semibold whitespace-nowrap' : 'inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[13px] whitespace-nowrap'}
+          className={tiny ? 'inline-flex h-11 shrink-0 items-center gap-0.5 rounded-lg border border-line bg-surface pr-1.5 pl-3 text-[14px] font-semibold whitespace-nowrap' : 'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface pr-2 pl-3 text-[14px] font-medium whitespace-nowrap hover:bg-surface-2 max-lg:h-11'}
         >
-          {tiny ? null : <Icon name="event" className="text-[17px] text-faint" />}
+          {tiny ? null : <Icon name="event" className="text-[20px] text-muted" />}
           <span data-testid="year-label">{compact && years !== 'all' && years.length > 1 ? `${years.length} năm` : label}</span>
-          <Icon name="expand_more" className="text-[17px] text-faint" />
+          <Icon name="expand_more" className="text-[20px] text-muted" />
         </button>
       </DropdownTrigger>
       <DropdownContent className="min-w-[180px]">
@@ -80,7 +80,7 @@ export function AccountMenu({ compact = false }: { compact?: boolean }) {
             type="button"
             aria-label="Tài khoản"
             data-testid="account-chip"
-            className="inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-line bg-surface py-[3px] pr-2.5 pl-1 text-[13px] whitespace-nowrap"
+            className="inline-flex min-w-0 items-center gap-1.5 h-9 rounded-lg border border-line bg-surface px-1 pr-2.5 text-[14px] font-medium whitespace-nowrap hover:bg-surface-2 max-lg:h-11 max-lg:px-2"
           >
             <Avatar name={access.profile.display_name} />
             {compact ? null : (

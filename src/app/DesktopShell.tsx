@@ -1,8 +1,8 @@
 // Bố cục máy tính (≥1024: menu trái đầy đủ chữ) và máy tính bảng / Z Fold mở (640–1023: menu cột biểu tượng)
 import { Fragment } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { AI_GRADIENT, AiBadge } from '@/components/ui/ai-badge';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Icon } from '@/components/ui/button';
+import { pageLabel } from '@/components/ui/misc';
 import { cn } from '@/lib/utils';
 import { useAccess } from './auth';
 import { ConnectionBadge, OfflineBanner } from './connection';
@@ -12,47 +12,27 @@ import { visibleTabs, type NavItem } from './nav';
 import { AccountMenu, YearPicker } from './TopBarParts';
 import { PreviewBanner, ReadOnlyBanner } from './ReadOnlyBanner';
 
+/** Máy tính: biểu tượng + chữ một hàng. Máy tính bảng: biểu tượng trên, chữ nhỏ dưới (cột 92px) */
 function SideLink({ item, compact }: { item: NavItem; compact: boolean }) {
   const { pathname } = useLocation();
   const active = pathname === item.path || pathname.startsWith(item.path + '/');
-  if (item.featured) {
-    // Trợ lý AI: ô biểu tượng chuyển sắc + chữ chuyển sắc, nổi hơn các tab khác
-    return (
-      <NavLink
-        to={item.path}
-        title={item.label}
-        aria-label={compact ? item.label : undefined}
-        aria-current={active ? 'page' : undefined}
-        data-nav={item.key}
-        className={cn(
-          'my-1 flex min-w-0 items-center gap-2 rounded-[10px] font-semibold transition hover:bg-surface-2',
-          compact ? 'justify-center p-1' : 'w-full px-1.5 py-1.5 text-[13.5px]',
-          active && 'bg-accent-soft ring-2 ring-[#7c3aed]/60',
-        )}
-      >
-        <AiBadge size={compact ? 38 : 30} />
-        {compact ? null : (
-          <span className="truncate bg-clip-text text-transparent" style={{ backgroundImage: AI_GRADIENT }}>{item.label}</span>
-        )}
-      </NavLink>
-    );
-  }
+  const label = pageLabel(item.label);
   return (
-    <NavLink
+    <Link
       to={item.path}
-      title={item.label}
-      aria-label={compact ? item.label : undefined}
+      title={label}
+      aria-label={compact && item.rail ? label : undefined}
       aria-current={active ? 'page' : undefined}
       data-nav={item.key}
       className={cn(
-        'flex min-w-0 items-center gap-2 rounded-[7px] text-[13.5px] font-medium text-muted hover:bg-surface-2 hover:text-fg',
-        compact ? 'w-11 justify-center py-[9px]' : 'w-full px-2 py-[7px]',
+        'flex min-w-0 shrink-0 items-center rounded-lg font-medium text-muted hover:bg-surface-2 hover:text-fg',
+        compact ? 'h-[58px] w-full flex-col justify-center gap-[3px] px-0.5 text-center text-[12px] leading-[1.15]' : 'h-[38px] w-full gap-2.5 px-2.5 text-[14px]',
         active && 'bg-accent-soft font-semibold text-accent hover:bg-accent-soft hover:text-accent',
       )}
     >
-      <Icon name={item.icon} className={cn('shrink-0', compact ? 'text-[21px]' : 'text-[19px]')} />
-      {compact ? null : <span className="truncate">{item.label}</span>}
-    </NavLink>
+      <Icon name={item.icon} className="shrink-0" />
+      <span className={compact ? 'line-clamp-2' : 'truncate'}>{compact ? item.rail ?? label : label}</span>
+    </Link>
   );
 }
 
@@ -69,30 +49,30 @@ export function DesktopShell({ compact }: { compact: boolean }) {
   return (
     <div
       data-layout={compact ? 'tablet' : 'desktop'}
-      className={cn('grid h-dvh', compact ? 'grid-cols-[64px_minmax(0,1fr)]' : 'grid-cols-[200px_minmax(0,1fr)]')}
+      className={cn('grid h-dvh', compact ? 'grid-cols-[92px_minmax(0,1fr)]' : 'grid-cols-[200px_minmax(0,1fr)]')}
     >
       <aside
         aria-label="Menu chính"
         className={cn(
-          'flex flex-col gap-0.5 overflow-y-auto border-r border-line bg-surface',
-          compact ? 'items-center px-2 py-3' : 'px-2 py-3.5',
+          'no-scrollbar flex flex-col gap-0.5 overflow-y-auto border-r border-line bg-surface',
+          compact ? 'px-1.5 py-3' : 'px-2.5 py-3.5',
         )}
       >
-        <div className={cn('flex items-center', compact ? 'gap-2.5 pb-3' : 'gap-2 px-1.5 pt-1 pb-3.5')}>
+        <div className={cn('flex items-center', compact ? 'justify-center pb-2' : 'gap-2.5 px-1.5 pb-3.5')}>
           {/* Logo công ty (Danh mục) nếu có, không thì logo app mới (cùng ảnh với icon tab / icon cài app) */}
-          <img src={access.company.logo_url || '/pwa-192x192.png'} alt="" className="size-8 shrink-0 rounded-lg object-cover" />
+          <img src={access.company.logo_url || '/pwa-192x192.png'} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
           {compact ? null : (
             <div className="min-w-0">
               <b className="block truncate text-sm leading-tight" title={companyShort}>{companyShort}</b>
-              <small className="block truncate text-[10.5px] text-faint" title="Quản lý chi phí công trình">Quản lý chi phí công trình</small>
+              <small className="block truncate text-[12px] text-muted" title="Quản lý chi phí công trình">Chi phí công trình</small>
             </div>
           )}
         </div>
-        <nav className={cn('flex flex-col gap-0.5', compact && 'items-center')}>
+        <nav className="flex flex-col gap-0.5">
           {main.map((i, n) => (
             <Fragment key={i.key}>
               {/* Đường ngăn nhóm: chỉ có giữa hai nhóm còn tab hiện, nên ẩn hết một nhóm thì đường kẻ cũng mất */}
-              {n > 0 && main[n - 1]!.group !== i.group ? <hr data-nav-sep className={cn('my-1.5 border-0 border-t border-line-soft', compact ? 'w-8' : 'mx-2')} /> : null}
+              {n > 0 && main[n - 1]!.group !== i.group ? <hr data-nav-sep className={cn('w-full border-0 border-t border-line-soft', compact ? 'my-1' : 'my-2')} /> : null}
               <SideLink item={i} compact={compact} />
             </Fragment>
           ))}
@@ -104,18 +84,18 @@ export function DesktopShell({ compact }: { compact: boolean }) {
       <div className="flex min-w-0 flex-col overflow-hidden">
         <div
           className={cn(
-            'flex items-center gap-3 border-b border-line bg-surface',
-            compact ? 'px-4 py-2.5' : 'px-6 py-2.5',
+            'flex h-[60px] shrink-0 items-center gap-2.5 border-b border-line bg-surface',
+            compact ? 'px-5' : 'px-6',
           )}
         >
           <button
             type="button"
             onClick={() => search.onOpenChange(true)}
             data-testid="open-search"
-            className="flex min-w-0 flex-[0_1_380px] items-center gap-2 rounded-lg bg-surface-2 px-2.5 py-[7px] text-left text-[13px] text-faint"
+            className="flex h-9 min-w-0 flex-[0_1_400px] items-center gap-2 rounded-lg bg-surface-2 px-2.5 text-left text-[14px] text-muted max-lg:h-11"
           >
             <Icon name="search" />
-            <span className="truncate">Tìm công trình, hóa đơn, công nhân…</span>
+            <span className="truncate">Tìm công trình, hóa đơn, công nhân</span>
             {compact ? null : (
               <kbd className="ml-auto rounded border border-line bg-surface px-1.5 font-[inherit] text-[11px]">Ctrl K</kbd>
             )}
@@ -125,7 +105,7 @@ export function DesktopShell({ compact }: { compact: boolean }) {
           <YearPicker compact={compact} />
           <AccountMenu compact={compact} />
         </div>
-        <main className={cn('flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto', compact ? 'px-4 pt-[18px] pb-8' : 'px-6 pt-[22px] pb-10')}>
+        <main className={cn('flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto', compact ? 'px-5 pt-5 pb-7' : 'px-6 pt-5 pb-7')}>
           <OfflineBanner />
           <PreviewBanner />
           <ReadOnlyBanner />

@@ -7,8 +7,8 @@ import { Button, Icon } from '@/components/ui/button';
 import { Field, Select } from '@/components/ui/input';
 import { MobileList, PhoneAction } from '@/components/ui/phone';
 import { Sheet } from '@/components/ui/sheet';
-import { FilterSelect, PhoneFilters, SearchBox } from '@/components/ui/data';
-import { Card, CardHeader, EmptyState, ErrorState, LoadingState, PageHeader } from '@/components/ui/misc';
+import { FilterBar, FilterSelect, PhoneFilters, SearchBox } from '@/components/ui/data';
+import { Card, EmptyState, ErrorState, LoadingState, PageHeader } from '@/components/ui/misc';
 import { canEditRow } from '@/features/payments/shared';
 import { useProjectsFull } from '@/features/projects/api';
 import { useProjectIdsInYear } from '@/features/reports/api';
@@ -29,7 +29,7 @@ export function ProjectFilesPage() {
   const [kind, setKind] = useState('');
   const [project, setProject] = useState('');
   const seeSettlement = hasLevel(access.permissions, 'receipts');
-  const header = <PageHeader title="Hồ Sơ Công Trình" sub="Hợp đồng, dự toán, quyết toán đã lưu" />;
+  const header = <PageHeader title="Hồ sơ" actions={!phone && hasLevel(access.permissions, 'revenue', 'add') ? <Button variant="primary" data-testid="hoso-add" onClick={() => { setAddTo(project); setAdding(true); }}><Icon name="upload_file" />Thêm hồ sơ</Button> : null} />;
   const groups = useMemo(() => {
     if (!filesQ.data || !projectsQ.data) return [];
     // Đang tìm thì tìm mọi năm
@@ -55,11 +55,10 @@ export function ProjectFilesPage() {
           <span className="text-[13px] text-muted" data-testid="hoso-count">{groups.length} công trình · {count} tệp</span>
         </>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <SearchBox value={q} onChange={setQ} placeholder="Tìm công trình, tên tệp…" />
-          {kindSel}{projectSel}
-          <span className="text-[12.5px] text-muted" data-testid="hoso-count">{groups.length} công trình · {count} tệp</span>
-        </div>
+        <FilterBar>
+          <SearchBox value={q} onChange={setQ} placeholder="Tìm công trình, tên tệp" />{kindSel}{projectSel}
+          <span className="text-[13px] text-muted" data-testid="hoso-count">{groups.length} công trình · {count} tệp</span>
+        </FilterBar>
       )}
       <HiddenSettlementNote />
       {phone && hasLevel(access.permissions, 'revenue', 'add') ? <PhoneAction><Button variant="primary" data-testid="hoso-add" onClick={() => { setAddTo(project); setAdding(true); }}><Icon name="upload_file" />Thêm hồ sơ</Button></PhoneAction> : null}
@@ -73,19 +72,21 @@ export function ProjectFilesPage() {
             <MobileList key={p.id} title={p.name} count={`${files.length} tệp`}>{files.map((f) => <FileRow key={f.id} file={f} canEdit={canEditRow(access, 'revenue', f.created_by)} />)}</MobileList>
           ))}
         </div>
-      ) : groups.length && !phone ? (
-        <div className="grid items-start gap-3 lg:grid-cols-2" data-testid="hoso-list">
-          {groups.map(({ p, files }) => (
-            <Card key={p.id}>
-              <CardHeader title={p.name} sub={p.created_year ? String(p.created_year) : undefined} />
-              <div className="grid gap-2 px-4 py-2">
-                <div className="divide-y divide-line-soft">{files.map((f) => <FileRow key={f.id} file={f} canEdit={canEditRow(access, 'revenue', f.created_by)} />)}</div>
-                {project ? <AddFiles projectId={p.id} /> : null}
-              </div>
-            </Card>
-          ))}
-        </div>
-      ) : <Card><EmptyState icon="folder_open" title={`Chưa có hồ sơ${years.length ? ' trong năm đang chọn' : ''}`}><Icon name="info" className="align-middle !text-[16px]" /> {phone ? 'Bấm Thêm hồ sơ ở dưới để thêm tệp.' : 'Chọn một công trình ở ô trên để thêm tệp.'}</EmptyState></Card>}
+      ) : groups.some((g) => g.files.length) && !phone ? (
+        <Card>
+          <div className="tbl" data-testid="hoso-list">
+            <table>
+              <thead><tr><th className="w-[56%]">Tên tệp</th><th>Loại</th><th className="!text-right col-pc">Giá trị</th><th className="!text-right col-pc">Dung lượng</th><th>Ngày lưu</th><th className="w-[1%]" /></tr></thead>
+              {groups.filter((g) => g.files.length).map(({ p, files }) => (
+                <tbody key={p.id}>
+                  <tr className="gr"><td colSpan={6}>{p.name}{p.created_year ? <span className="font-normal text-muted"> · {p.created_year}</span> : null}</td></tr>
+                  {files.map((f) => <FileRow key={f.id} table file={f} canEdit={canEditRow(access, 'revenue', f.created_by)} />)}
+                </tbody>
+              ))}
+            </table>
+          </div>
+        </Card>
+      ) : <Card><EmptyState icon="folder_open" title={`Chưa có hồ sơ${years.length ? ' trong năm đang chọn' : ''}`}><Icon name="info" className="align-middle !text-[16px]" /> Bấm Thêm hồ sơ để thêm tệp.</EmptyState></Card>}
     </>
   );
 }

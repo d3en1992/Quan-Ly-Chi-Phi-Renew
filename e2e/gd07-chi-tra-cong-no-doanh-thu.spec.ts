@@ -95,14 +95,14 @@ for (const size of [{ name: '1440', width: 1440, height: 900 }, { name: '800', w
 
     await page.goto('/doanh-thu');
     await page.getByRole('tab', { name: 'HỢP ĐỒNG CHÍNH' }).click();
-    await expect(page.getByText(phone ? 'Hợp đồng chính' : 'Danh sách hợp đồng', { exact: true })).toBeVisible();
+    await expect(phone ? page.locator('[data-mobile-list]').getByText('Hợp đồng chính', { exact: true }) : page.getByTestId('hdc-table')).toBeVisible();
     await shot('doanh-thu-hop-dong');
     await page.getByRole('tab', { name: 'THU TIỀN' }).click();
-    await expect(page.getByText(phone ? 'Phiếu thu gần đây' : 'Sổ thu tiền')).toBeVisible();
+    await expect(phone ? page.getByText('Phiếu thu gần đây') : page.getByTestId('thu-ledger')).toBeVisible();
     await shot('doanh-thu-thu-tien');
 
     await page.goto('/quyet-toan/so');
-    await expect(page.getByText('Lịch sử quyết toán')).toBeVisible();
+    await expect(phone ? page.getByText('Lịch sử quyết toán') : page.getByTestId('qt-history')).toBeVisible();
     await shot('quyet-toan');
     expect(errors).toEqual([]);
   });
@@ -114,7 +114,7 @@ test('Trả NCC theo cục 50 tr → chia vào hóa đơn cũ nhất trước; C
   await login(page, 'e2e.gd');
   await page.goto('/chi-tra');
   await page.getByRole('button', { name: 'Trả nợ NCC', exact: true }).click();
-  await page.getByLabel('Ngày dòng 1').fill('2030-10-31');
+  await page.getByLabel('Ngày dòng 1').fill('31/10/2030');
   await page.getByRole('combobox', { name: 'Đối tác dòng 1' }).fill(NCC.toLowerCase());
   await page.keyboard.press('Enter');
   await expect(page.getByRole('combobox', { name: 'Đối tác dòng 1' })).toHaveValue(NCC);
@@ -132,13 +132,13 @@ test('Trả NCC theo cục 50 tr → chia vào hóa đơn cũ nhất trước; C
   expect(allocs).toEqual([{ expense_id: inv.n1, project_id: nhutId, amount: 20_000_000 }, { expense_id: inv.h1, project_id: huynhId, amount: 30_000_000 }]);
 
   // Lịch sử phiếu chi
-  await page.getByPlaceholder('Tìm thầu phụ, NCC…').fill(NCC);
+  await page.getByPlaceholder('Tìm thầu phụ, NCC, nội dung').fill(NCC);
   await expect(page.getByTestId('pay-history').getByRole('row', { name: new RegExp(NCC) })).toContainText('Theo cục · 2 công trình');
 
   // Công nợ NCC: còn 30.147.000; Đối chiếu từng hóa đơn
   await page.goto('/cong-no');
   await page.getByRole('tab', { name: 'NHÀ CUNG CẤP' }).click();
-  await page.getByPlaceholder('Tìm nhà cung cấp…').fill(NCC);
+  await page.getByPlaceholder('Tìm nhà cung cấp').fill(NCC);
   const row = page.getByTestId('ncc-table').getByRole('row', { name: new RegExp(NCC) });
   await expect(row).toContainText('80.147.000');
   await expect(row).toContainText('30.147.000');
@@ -159,7 +159,7 @@ test('Trả NCC theo cục 50 tr → chia vào hóa đơn cũ nhất trước; C
 
   // Xóa phiếu → dòng chia bị gỡ, nợ quay lại 80.147.000
   await page.goto('/chi-tra');
-  await page.getByPlaceholder('Tìm thầu phụ, NCC…').fill(NCC);
+  await page.getByPlaceholder('Tìm thầu phụ, NCC, nội dung').fill(NCC);
   await page.getByTestId('pay-history').getByRole('row', { name: new RegExp(NCC) }).click();
   await page.getByRole('button', { name: 'Xóa', exact: true }).click();
   await page.getByRole('alertdialog').or(page.getByRole('dialog')).last().getByRole('button', { name: 'Xóa', exact: true }).click();
@@ -198,7 +198,7 @@ test('HĐ thầu phụ: thêm, trả nhanh, Chi Trả hiện "còn phải trả"
   await page.getByTestId('hdtp-save').click();
   await expect(page.getByText(/Đã thêm hợp đồng thầu phụ/)).toBeVisible();
 
-  await page.getByPlaceholder('Tìm thầu phụ…').fill(TP);
+  await page.getByPlaceholder('Tìm thầu phụ, nội dung').fill(TP);
   const row = page.getByTestId('hdtp-table').getByRole('row', { name: new RegExp(TP) });
   await expect(row).toContainText('10.000.000');
   await row.click();
@@ -220,7 +220,9 @@ test('HĐ thầu phụ: thêm, trả nhanh, Chi Trả hiện "còn phải trả"
   await page.goto('/chi-tra');
   await page.getByRole('combobox', { name: 'Đối tác dòng 1' }).fill(TP);
   await page.keyboard.press('Enter');
-  await page.getByLabel('Công trình dòng 1').selectOption(nhutId);
+  await page.getByLabel('Công trình dòng 1').fill(NHUT);
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Công trình dòng 1').focus();
   await expect(page.getByTestId('pay-grid-debt')).toContainText('6.000.000');
 
   // Tab Tất toán đã bỏ (18/11/2026): đường dẫn cũ chuyển về trang Thầu phụ
@@ -237,8 +239,9 @@ test('HĐ chính + phiếu thu + quyết toán (chốt) → phiếu thu tự đ�
   // Hợp đồng chính 100 tr (lấy từ hạng mục: 10 m² × 10.000.000)
   await page.goto('/doanh-thu');
   await page.getByRole('tab', { name: 'HỢP ĐỒNG CHÍNH' }).click();
-  await page.getByLabel('Công trình', { exact: true }).first().selectOption(nhutId);
-  await expect(page.getByLabel('Chủ đầu tư')).toHaveValue('E2E CHỦ NHÀ');
+  await page.getByTestId('hdc-add').click();
+  await page.getByRole('dialog').getByLabel('Công trình', { exact: true }).selectOption(nhutId);
+  await expect(page.getByLabel('Chủ đầu tư', { exact: true })).toHaveValue('E2E CHỦ NHÀ');
   await page.getByLabel('Ngày hợp đồng').fill('2030-09-01');
   await page.getByRole('button', { name: 'Thêm dòng' }).click();
   await page.getByLabel('Hạng mục 1', { exact: true }).fill('Phần thô');
@@ -267,10 +270,11 @@ test('HĐ chính + phiếu thu + quyết toán (chốt) → phiếu thu tự đ�
 
   // Phiếu thu 30 tr → còn phải thu 70 tr
   await page.getByRole('tab', { name: 'THU TIỀN' }).click();
-  await page.getByLabel('Công trình', { exact: true }).first().selectOption(nhutId);
+  await page.getByTestId('thu-add').click();
+  await page.getByRole('dialog').getByLabel('Công trình', { exact: true }).selectOption(nhutId);
   await page.getByLabel('Ngày thu').fill('2030-10-15');
   await page.getByLabel('Số tiền thu').fill('30000000');
-  await page.getByLabel('Ghi chú').fill('Đợt 1');
+  await page.getByLabel('Ghi chú', { exact: true }).fill('Đợt 1');
   await expect(page.getByTestId('thu-after')).toHaveText('70.000.000');
   await page.getByTestId('thu-save').click();
   await expect(page.getByText(/Đã lưu phiếu thu 30\.000\.000/)).toBeVisible();
@@ -283,7 +287,8 @@ test('HĐ chính + phiếu thu + quyết toán (chốt) → phiếu thu tự đ�
 
   // Quyết toán tăng 5 tr, chốt + phiếu thu còn lại → 105 tr, phiếu tự động 75 tr
   await page.goto('/quyet-toan/so');
-  await page.getByLabel('Công trình', { exact: true }).first().selectOption(nhutId);
+  await page.getByTestId('qt-add').click();
+  await page.getByRole('dialog').getByLabel('Công trình', { exact: true }).selectOption(nhutId);
   await page.getByLabel('Ngày quyết toán').fill('2030-11-01');
   await page.getByLabel('Số tiền quyết toán').fill('5000000');
   await page.getByLabel('Nội dung quyết toán').fill('Phát sinh lan can');
@@ -308,7 +313,7 @@ test('HĐ chính + phiếu thu + quyết toán (chốt) → phiếu thu tự đ�
   // Sổ thu: phiếu tự động có nhãn, bấm vào không sửa được; Lợi Nhuận: đã thu 105 tr
   await page.goto('/doanh-thu');
   await page.getByRole('tab', { name: 'THU TIỀN' }).click();
-  await page.getByPlaceholder('Tìm…').fill(NHUT);
+  await page.getByPlaceholder('Tìm công trình, ghi chú').fill(NHUT);
   const autoRow = page.getByTestId('thu-ledger').getByRole('row', { name: /75\.000\.000/ });
   await expect(autoRow).toContainText('Tự động');
   await autoRow.click();
@@ -318,7 +323,7 @@ test('HĐ chính + phiếu thu + quyết toán (chốt) → phiếu thu tự đ�
 
   // Sửa quyết toán: bỏ tick phiếu thu → phiếu tự động bị gỡ
   await page.goto('/quyet-toan/so');
-  await page.getByPlaceholder('Tìm…').fill(NHUT);
+  await page.getByPlaceholder('Tìm công trình, nội dung').fill(NHUT);
   await page.getByTestId('qt-history').getByRole('row', { name: new RegExp(NHUT) }).click();
   await page.getByText('Ghi nhận phiếu thu tiền còn lại (tự động)').click();
   await page.getByTestId('qt-save').click();

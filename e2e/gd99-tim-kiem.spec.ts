@@ -35,7 +35,7 @@ test('máy tính: gõ "cadivi" → nhóm Khoản chi; bấm dòng → Tra cứu 
   await group.locator('button').first().click();
   await expect(page).toHaveURL(/\/chi-phi\/tra-cuu/);
   await expect(box).toBeHidden();
-  await expect(page.getByLabel('Tìm nội dung…').first()).not.toHaveValue('');
+  await expect(page.getByLabel('Tìm nội dung').first()).not.toHaveValue('');
   await expect(page.locator('.search-flash').first()).toBeVisible({ timeout: 8000 });
   await page.screenshot({ path: `${SHOTS}/may-tinh-mo-trang.png` });
 });

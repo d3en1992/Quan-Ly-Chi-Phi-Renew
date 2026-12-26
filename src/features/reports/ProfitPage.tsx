@@ -2,10 +2,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLayoutMode } from '@/app/useLayoutMode';
-import { Button, Icon } from '@/components/ui/button';
-import { PhoneFilters, PhoneKpis, FilterBar, FilterSelect, HBarList, MobileCard, MobileRow, Money, ProfitPill, SearchBox, signedMoney } from '@/components/ui/data';
+import { PhoneFilters, PhoneKpis, FilterBar, FilterSelect, KpiStrip, MobileCard, MobileRow, Money, SearchBox, signedMoney } from '@/components/ui/data';
 import { MobileList } from '@/components/ui/phone';
-import { Card, CardHeader, EmptyState, Note, PageHeader, Pill } from '@/components/ui/misc';
+import { Card, EmptyState, KeyHelp, PageHeader, Pill } from '@/components/ui/misc';
 import { percentOf, profitReport, sumProfitRows, type ProfitRow } from '@/lib/calc';
 import { formatMoney, formatShortMoney } from '@/lib/format';
 import type { ReportData } from './api';
@@ -34,7 +33,6 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
   const [kind, setKind] = useState('');
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState('');
-  const [compact, setCompact] = useState(false);
 
   const report = useMemo(() => profitReport(data, years, data.loadedAt), [data, years]);
   const rows = useMemo(() => {
@@ -49,35 +47,17 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
 
   const t = useMemo(() => sumProfitRows(rows), [rows]);
   const navigate = useNavigate();
-  const losing = rows.filter((r) => Math.round(r.profit) < 0);
-  const top = rows.filter((r) => Math.round(r.profit) > 0).slice(0, 3);
   const sub = (id: string) => {
     const p = data.projectById.get(id);
     const owner = (p?.customer_id && data.customerName.get(p.customer_id)) || p?.owner_name;
     return [p?.status ? STATUS_LABEL[p.status] : null, owner].filter(Boolean).join(' · ');
   };
 
-  const header = (
-    <div className="hidden sm:block">
-      <PageHeader
-        title="Lợi Nhuận"
-        sub={`${yearLabel} · tính như app cũ: Lợi nhuận = Tổng đã thu − Tổng đã chi`}
-        actions={
-          <Button onClick={() => setCompact((v) => !v)}>
-            <Icon name={compact ? 'visibility' : 'visibility_off'} />
-            {compact ? 'Hiện đủ cột' : 'Thu gọn cột'}
-          </Button>
-        }
-      />
-    </div>
-  );
+  const header = mode === 'phone' ? null : <PageHeader title="Lợi nhuận" />;
   const kindSel = <FilterSelect label="Loại" value={kind} onChange={setKind} options={Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label }))} />;
   const statusSel = <FilterSelect label="Trạng thái" value={status} onChange={setStatus} options={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))} />;
   const filters = (
-    <FilterBar>
-      {kindSel}{statusSel}
-      <SearchBox value={search} onChange={setSearch} placeholder="Tìm công trình, chủ đầu tư…" />
-    </FilterBar>
+    <FilterBar><SearchBox value={search} onChange={setSearch} placeholder="Tìm công trình, chủ đầu tư" />{kindSel}{statusSel}</FilterBar>
   );
 
   if (report.rows.length === 0) {
@@ -115,83 +95,58 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
     <>
       {header}
       {filters}
-      <div className="grid gap-3.5 lg:grid-cols-2">
-        <Card>
-          <CardHeader title="Lãi cao nhất" />
-          <HBarList tone="good" items={top.map((r) => ({ key: r.projectId, label: r.name, value: r.profit, display: formatShortMoney(r.profit) }))} />
-        </Card>
-        <Card>
-          <CardHeader title="Đang lỗ" sub="thường là CT mới, chưa thu đợt sau" />
-          <HBarList tone="bad" items={[...losing].reverse().slice(0, 5).map((r) => ({ key: r.projectId, label: r.name, value: r.profit, display: formatShortMoney(r.profit) }))} />
-        </Card>
-      </div>
+      <KpiStrip items={[
+        { label: 'Tổng đã thu', value: <span data-testid="total-received">{formatMoney(t.received)}</span> },
+        { label: 'Tổng đã chi', value: <span data-testid="total-spent">{formatMoney(t.spent)}</span> },
+        { label: `Lãi / lỗ · ${yearLabel}`, value: <span data-testid="total-profit">{signedMoney(t.profit)}</span>, sub: 'đã thu − đã chi', tone: t.profit >= 0 ? 'pos' : 'neg' },
+      ]} />
       <Card>
         <div className="tbl">
           <table data-testid="profit-table">
             <thead>
               <tr>
-                <th rowSpan={2} className="sticky left-0 z-[1]" style={{ verticalAlign: 'bottom', minWidth: compact ? 220 : 300 }}>Công trình</th>
-                <th rowSpan={2} className="!text-right" style={{ verticalAlign: 'bottom' }}>Tổng đã thu</th>
-                <th colSpan={compact ? 1 : 4} className="!text-center">Chi phí (tiền đã chi)</th>
-                <th rowSpan={2} className="!text-right" style={{ verticalAlign: 'bottom' }}>Lợi nhuận</th>
-              </tr>
-              <tr>
-                {compact ? null : <th className="!text-right" title="Hóa đơn đã thanh toán + tiền đã trả NCC mua nợ + nhân công">A · Hóa đơn</th>}
-                {compact ? null : <th className="!text-right" title="Tiền đã chi cho thầu phụ">B · Thầu phụ</th>}
-                {compact ? null : <th className="!text-right">C · CP chung</th>}
-                <th className="!text-right">Tổng đã chi <span className="font-normal">(% thu)</span></th>
+                <th className="w-[32%]">Công trình</th><th className="!text-right">Đã thu</th>
+                <th className="!text-right col-pc" title="Hóa đơn đã thanh toán + tiền đã trả NCC mua nợ + nhân công">Hóa đơn, nhân công</th>
+                <th className="!text-right col-pc" title="Tiền đã chi cho thầu phụ">Thầu phụ</th><th className="!text-right col-pc">Chi phí chung</th>
+                <th className="!text-right">Tổng đã chi</th><th className="!text-right">Lãi / lỗ</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => {
                 const p = percentOf(r.spent, r.received);
                 return (
-                  <tr key={r.projectId} data-project={r.projectId} className="cursor-pointer hover:bg-surface-2" title="Bấm để mở chi tiết công trình" onClick={() => navigate(`/cong-trinh/${r.projectId}`)}>
-                    <td className="sticky left-0 z-[1] bg-surface">
-                      <div className="flex items-center gap-1.5 font-semibold whitespace-nowrap">{r.name} {modeBadge(r)}</div>
-                      <div className="text-xs text-muted">{sub(r.projectId)}</div>
+                  <tr key={r.projectId} data-project={r.projectId} className="cursor-pointer" title="Bấm để mở chi tiết công trình" onClick={() => navigate(`/cong-trinh/${r.projectId}`)}>
+                    <td className="max-w-0">
+                      <b className="block truncate font-semibold" title={r.name}>{r.name}</b>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted">{modeBadge(r)}<span className="min-w-0 truncate">{sub(r.projectId)}</span></div>
                     </td>
-                    <td className="text-right font-bold"><Money value={r.received} /></td>
-                    {compact ? null : (
-                      <td className="text-right">
-                        <Money value={r.A} />
-                        {Math.round(r.supplierPaid) ? <div className="text-[11px] text-muted" title={`Hóa đơn đã thanh toán: ${formatMoney(r.paidInvoices)} · Đã trả NCC mua nợ: ${formatMoney(r.supplierPaid)}`}>gồm trả NCC</div> : null}
-                      </td>
-                    )}
-                    {compact ? null : <td className="text-right"><Money value={r.B} /></td>}
-                    {compact ? null : <td className="text-right"><Money value={r.C} /></td>}
-                    <td className="text-right whitespace-nowrap">
-                      <b><Money value={r.spent} /></b>{' '}
-                      {Math.round(r.spent) ? <Pill tone={r.spent > r.received ? 'bad' : 'neutral'}>{p === null ? '—' : `${p}%`}</Pill> : null}
-                    </td>
-                    <td className="text-right">{Math.round(r.profit) ? <ProfitPill value={r.profit} /> : <span className="text-faint">—</span>}</td>
+                    <td className="text-right"><Money value={r.received} /></td>
+                    <td className="text-right col-pc" title={Math.round(r.supplierPaid) ? `Hóa đơn đã thanh toán: ${formatMoney(r.paidInvoices)} · Đã trả NCC mua nợ: ${formatMoney(r.supplierPaid)}` : undefined}><Money value={r.A} /></td>
+                    <td className="text-right col-pc"><Money value={r.B} /></td>
+                    <td className="text-right col-pc"><Money value={r.C} /></td>
+                    <td className="text-right"><Money value={r.spent} />{Math.round(r.spent) && p !== null ? <div className={`text-[13px] ${r.spent > r.received ? 'text-bad' : 'text-muted'}`}>{p}% đã thu</div> : null}</td>
+                    <td className={`num text-right font-semibold ${Math.round(r.profit) >= 0 ? 'text-good' : 'text-bad'}`}>{Math.round(r.profit) ? signedMoney(r.profit) : <span className="font-normal text-faint">—</span>}</td>
                   </tr>
                 );
               })}
-              {rows.length === 0 ? (
-                <tr><td colSpan={compact ? 4 : 7} className="!py-8 text-center text-muted">Không có công trình / chủ đầu tư nào khớp</td></tr>
-              ) : null}
+              {rows.length === 0 ? <tr><td colSpan={7} className="!py-8 text-center text-muted">Không có công trình / chủ đầu tư nào khớp</td></tr> : null}
             </tbody>
             <tfoot>
-              <tr className="font-bold [&>td]:border-t [&>td]:border-line [&>td]:bg-surface-2">
-                <td className="sticky left-0 z-[1]">Tổng cộng ({rows.length} công trình)</td>
-                <td className="text-right" data-testid="total-received"><Money value={t.received} /></td>
-                {compact ? null : <td className="text-right"><Money value={t.A} /></td>}
-                {compact ? null : <td className="text-right"><Money value={t.B} /></td>}
-                {compact ? null : <td className="text-right"><Money value={t.C} /></td>}
-                <td className="text-right" data-testid="total-spent"><Money value={t.spent} /></td>
-                <td className={`text-right ${t.profit >= 0 ? 'text-good' : 'text-bad'}`} data-testid="total-profit"><Money value={t.profit} signed /></td>
+              <tr>
+                <td>{rows.length} công trình</td><td className="text-right"><Money value={t.received} /></td>
+                <td className="text-right col-pc"><Money value={t.A} /></td><td className="text-right col-pc"><Money value={t.B} /></td><td className="text-right col-pc"><Money value={t.C} /></td>
+                <td className="text-right"><Money value={t.spent} /></td><td className={`text-right ${t.profit >= 0 ? 'text-good' : 'text-bad'}`}><Money value={t.profit} signed /></td>
               </tr>
             </tfoot>
           </table>
         </div>
       </Card>
-      <Note>
-        <b>A · Hóa đơn</b> = hóa đơn đã thanh toán lúc mua + tiền đã trả cho NCC mua nợ (thay cho hóa đơn của NCC đó) + lương chấm công.{' '}
-        <b>B</b> = tiền đã chi thầu phụ, không phải giá trị HĐ. <b>C</b> = chi phí CÔNG TY trong năm × (số ngày thi công × hệ số k) ÷ tổng của mọi công trình.
+      <KeyHelp title="Cách tính các cột">
+        <b>Hóa đơn, nhân công</b> = hóa đơn đã thanh toán lúc mua + tiền đã trả cho NCC mua nợ (thay cho hóa đơn của NCC đó) + lương chấm công.{' '}
+        <b>Thầu phụ</b> = tiền đã chi thầu phụ, không phải giá trị HĐ. <b>Chi phí chung</b> = chi phí CÔNG TY trong năm × (số ngày thi công × hệ số k) ÷ tổng của mọi công trình.
         Giá trị hợp đồng, quyết toán, tổng chi phí mọi hóa đơn: bấm vào một công trình để xem.
         {years.length ? <> Khi lọc năm: công trình có một năm chiếm ≥ 80% hóa đơn (<b>HT</b>) chỉ hiện ở năm đó với số cả vòng đời; công trình <b>Nhiều năm</b> hiện số theo năm, riêng lợi nhuận là số toàn thời gian.</> : null}
-      </Note>
+      </KeyHelp>
     </>
   );
 }

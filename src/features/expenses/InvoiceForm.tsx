@@ -5,7 +5,7 @@ import { Button, Icon } from '@/components/ui/button';
 import { Combo, type SuggestItem } from '@/components/ui/combo';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { Checkbox, Field, Input, MoneyInput } from '@/components/ui/input';
-import { Pill } from '@/components/ui/misc';
+import { Pill, KeyHelp } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { sheetClip, SheetKeysHint } from '@/components/ui/sheet-grid';
 import { cn } from '@/lib/utils';
@@ -191,7 +191,7 @@ export function InvoiceFields({ draft, setDraft, lists, suggestions, description
           {lineActions}
         </div>
       ) : null}
-      {draft.lines && !compact ? <SheetKeysHint /> : null}
+      {draft.lines && !compact ? <KeyHelp><SheetKeysHint /></KeyHelp> : null}
       {draft.lines ? descriptionField : null}
       <ConfirmDialog open={!!askPaste} onOpenChange={(o) => { if (!o) setAskPaste(null); }} title="Ghi đè dòng vật tư?" confirmLabel="Ghi đè"
         message="Bảng đang có dòng vật tư. Dán sẽ thay toàn bộ bằng các dòng đã copy (đầu phiếu và nội dung giữ nguyên)."

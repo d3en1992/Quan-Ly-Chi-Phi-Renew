@@ -19,6 +19,7 @@ import { projectNumbers } from '@/features/projects/numbers';
 import { linkedSubOf, useDeleteContact, useContacts, useToggleCredit, type ContactKind, type ContactsData } from './api';
 import { ContactForm, KIND_TITLE } from './ContactForm';
 import { Sheet } from '@/components/ui/sheet';
+import { cn } from '@/lib/utils';
 import { ScanWorkspace } from '@/features/scan/ScanWorkspace';
 import { ShopsPanel } from './ShopsPanel';
 
@@ -32,6 +33,10 @@ const ROLE_LABEL: Record<string, string> = { C: 'Cai', T: 'Thợ', P: 'Phụ' };
 const dim = (t: string) => <span className="text-faint">{t}</span>;
 
 type Col = { head: string; right?: boolean; wrap?: boolean; cell: ReactNode };
+/** Cột phụ ẩn khi màn hẹp (index.css: col-wide dưới 1344, col-pc dưới 1152); bấm dòng vẫn xem đủ */
+const HIDE: Record<string, string> = {
+  'Họ tên đầy đủ': 'col-pc', CCCD: 'col-pc', 'Năm sinh': 'col-pc', 'Quê quán': 'col-wide', 'TK nhận lương': 'col-wide', 'Tài khoản app': 'col-pc', 'Ngày vào làm': 'col-pc', 'Người liên hệ': 'col-pc', 'Lĩnh vực': 'col-pc',
+};
 type RowDef = { id: string; kind: ContactKind; name: string; tel?: string; haystack: (string | null | undefined)[]; cols: Col[]; mobileTitle: ReactNode; mobileMeta: ReactNode[]; extra?: Record<string, string> };
 
 export function ContactsPage() {
@@ -65,13 +70,12 @@ export function ContactsPage() {
     return buildRows(tab, data, reportQ.data ?? null, { money, canSeeIds, canEdit, onToggleCredit: (id, value) => void toggle.mutateAsync({ id, value }).catch((e: Error) => toast(e.message, 'error')) });
   }, [q.data, reportQ.data, tab, money, canSeeIds, canEdit]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const subTabs = <SubTabs tabs={TABS} value={tabSel} onChange={(t) => { setTab(t); setSearch(''); setFilter(''); }} />;
+  const subTabs = <SubTabs seg={mode !== 'phone'} tabs={TABS} value={tabSel} onChange={(t) => { setTab(t); setSearch(''); setFilter(''); }} />;
   if (tabSel === 'shop') {
     return (
       <>
-        {mode === 'phone' ? null : <PageHeader title="Danh Bạ" sub="Cửa hàng vật tư: địa chỉ, ảnh mặt tiền, mặt hàng — để anh em tìm và đi mua đồ" />}
-        {subTabs}
-        <ShopsPanel />
+        {mode === 'phone' ? subTabs : null}
+        <ShopsPanel tabs={mode === 'phone' ? null : subTabs} />
       </>
     );
   }
@@ -94,15 +98,14 @@ export function ContactsPage() {
 
   const actions = (
     <>
-      {canScanId ? <Button onClick={() => setScanOpen(true)}><Icon name="badge" />Chụp CCCD / giấy tờ</Button> : null}
-      {canEdit ? <Button variant="primary" onClick={() => setForm({ kind: tab, id: null })}><Icon name="person_add" />Thêm</Button> : null}
+      {canScanId ? <Button onClick={() => setScanOpen(true)}><Icon name="badge" />Chụp giấy tờ</Button> : null}
+      {canEdit ? <Button variant="primary" onClick={() => setForm({ kind: tab, id: null })}><Icon name="person_add" />Thêm {KIND_TITLE[tab]}</Button> : null}
     </>
   );
 
   return (
     <>
-      {mode === 'phone' ? null : <PageHeader title="Danh Bạ" sub="Thông tin khách hàng, công nhân, nhân viên, nhà cung cấp, thầu phụ" actions={actions} />}
-      {subTabs}
+      {mode === 'phone' ? subTabs : <PageHeader title="Danh bạ" actions={actions} />}
       {mode === 'phone' ? (
         <>
           <PhoneFilters active={filter ? 1 : 0} onClear={() => setFilter('')} search={<SearchBox value={search} onChange={setSearch} placeholder="Tìm tên, SĐT, địa chỉ" />}>
@@ -117,8 +120,9 @@ export function ContactsPage() {
         </>
       ) : (
         <FilterBar>
-          <SearchBox value={search} onChange={setSearch} placeholder="Tìm tên, SĐT, địa chỉ…" />
+          <SearchBox value={search} onChange={setSearch} placeholder="Tìm tên, SĐT, địa chỉ" />
           {filterOptions.length ? <FilterSelect label={filterLabel} value={filter} onChange={setFilter} options={filterOptions} /> : null}
+          <div className="flex-1" />{subTabs}
         </FilterBar>
       )}
       {filtered.length === 0 ? (
@@ -140,15 +144,15 @@ export function ContactsPage() {
         <Card>
           <div className="tbl">
             <table data-testid="contacts-table">
-              <thead><tr>{heads.map((h) => <th key={h.head} className={h.right ? '!text-right' : ''}>{h.head}</th>)}{canEdit ? <th /> : null}</tr></thead>
+              <thead><tr>{heads.map((h) => <th key={h.head} className={cn(h.right && '!text-right', HIDE[h.head])}>{h.head}</th>)}{canEdit ? <th className="w-[1%]" /> : null}</tr></thead>
               <tbody>
                 {filtered.map((r) => (
                   <tr key={r.id} className={canEdit ? 'cursor-pointer' : ''} onClick={() => openRow(r)}>
-                    {r.cols.map((c, i) => <td key={i} className={c.right ? 'text-right' : c.wrap ? 'wrap' : ''}>{c.cell}</td>)}
+                    {r.cols.map((c, i) => <td key={i} className={cn(c.right ? 'text-right' : c.wrap ? 'wrap' : '', HIDE[c.head])}>{c.cell}</td>)}
                     {canEdit ? (
-                      <td className="text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <Button size="sm" variant="ghost" aria-label={`Sửa ${r.name}`} onClick={() => openRow(r)}><Icon name="edit" /></Button>
-                        {canDelete ? <Button size="sm" variant="ghost-danger" aria-label={`Xóa ${r.name}`} onClick={() => setDeleting({ kind: r.kind, id: r.id, name: r.name })}><Icon name="delete" /></Button> : null}
+                      <td className="!px-1 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <Button size="icon" variant="ghost" className="max-lg:w-9" aria-label={`Sửa ${r.name}`} onClick={() => openRow(r)}><Icon name="edit" /></Button>
+                        {canDelete ? <Button size="icon" variant="ghost-danger" className="max-lg:w-9" aria-label={`Xóa ${r.name}`} onClick={() => setDeleting({ kind: r.kind, id: r.id, name: r.name })}><Icon name="delete" /></Button> : null}
                       </td>
                     ) : null}
                   </tr>
@@ -172,8 +176,8 @@ export function ContactsPage() {
 
 function columnHeads(tab: ContactKind, money: boolean) {
   const map: Record<ContactKind, { head: string; right?: boolean }[]> = {
-    customer: [{ head: 'Khách hàng' }, { head: 'Họ tên đầy đủ' }, { head: 'Số điện thoại' }, { head: 'Địa chỉ' }, { head: 'CCCD' }, { head: 'Số CT', right: true }, ...(money ? [{ head: 'Tổng giá trị HĐ', right: true }] : [])],
-    worker: [{ head: 'Tên gọi' }, { head: 'T/P' }, { head: 'Họ tên (theo CCCD)' }, { head: 'Năm sinh' }, { head: 'Quê quán' }, { head: 'Số điện thoại' }, { head: 'CCCD' }, { head: 'Tài khoản nhận lương' }],
+    customer: [{ head: 'Khách hàng' }, { head: 'Họ tên đầy đủ' }, { head: 'Số điện thoại' }, { head: 'Địa chỉ' }, { head: 'CCCD' }, { head: 'Số CT', right: true }, ...(money ? [{ head: 'Giá trị HĐ', right: true }] : [])],
+    worker: [{ head: 'Tên gọi' }, { head: 'T/P' }, { head: 'Họ tên' }, { head: 'Năm sinh' }, { head: 'Quê quán' }, { head: 'Số điện thoại' }, { head: 'CCCD' }, { head: 'TK nhận lương' }],
     employee: [{ head: 'Nhân viên' }, { head: 'Chức danh' }, { head: 'Tài khoản app' }, { head: 'Số điện thoại' }, { head: 'Ngày vào làm' }, { head: 'Ghi chú' }],
     supplier: [{ head: 'Nhà cung cấp' }, { head: 'Địa chỉ' }, { head: 'Số điện thoại' }, { head: 'Mua nợ' }, { head: 'Hóa đơn', right: true }],
     subcontractor: [{ head: 'Thầu phụ' }, { head: 'Lĩnh vực' }, { head: 'Người liên hệ' }, { head: 'Số điện thoại' }, { head: 'Số HĐ', right: true }, { head: 'Còn phải trả', right: true }],
@@ -210,7 +214,7 @@ function buildRows(tab: ContactKind, d: ContactsData, report: ReturnType<typeof 
           { head: 'Khách hàng', cell: <b className="font-semibold">{c.name}</b> }, { head: 'Họ tên đầy đủ', cell: <span className={c.full_name ? '' : 'text-faint'}>{c.full_name || 'chưa có'}</span> },
           { head: 'Số điện thoại', cell: phoneOf(c.id) }, { head: 'Địa chỉ', wrap: true, cell: text(c.address) },
           { head: 'CCCD', cell: d.masked.get(c.id)?.id_number ? <Pill tone="good">Đã có</Pill> : dim('—') }, { head: 'Số CT', right: true, cell: <span className="num">{s.n}</span> },
-          ...(ctx.money ? [{ head: 'Tổng giá trị HĐ', right: true, cell: <Money value={s.value} /> }] : []),
+          ...(ctx.money ? [{ head: 'Giá trị HĐ', right: true, cell: <Money value={s.value} /> }] : []),
         ],
         mobileTitle: c.name, tel: telOf(phoneText(c.id)),
         mobileMeta: [<span key="a" className="min-w-0 truncate">{c.address || 'chưa có địa chỉ'}</span>, <span key="b" className="shrink-0">{s.n} CT</span>],
@@ -231,9 +235,9 @@ function buildRows(tab: ContactKind, d: ContactsData, report: ReturnType<typeof 
         id: w.id, kind: 'worker', name: w.name, haystack: [w.name, fullName, phoneText(o), sub?.name], extra: { filter: w.role ?? '' },
         cols: [
           { head: 'Tên gọi', cell: <span className="inline-flex items-center gap-1.5"><b className="font-semibold">{w.name}</b>{subTag}</span> }, { head: 'T/P', cell: w.role ? <Pill tone={w.role === 'C' ? 'accent' : 'neutral'}>{ROLE_LABEL[w.role] ?? w.role}</Pill> : dim('—') },
-          { head: 'Họ tên (theo CCCD)', cell: text(fullName) }, { head: 'Năm sinh', cell: year ? <span className="num">{year}</span> : dim(ctx.canSeeIds ? '—' : 'ẩn theo quyền') },
+          { head: 'Họ tên', cell: text(fullName) }, { head: 'Năm sinh', cell: year ? <span className="num">{year}</span> : dim(ctx.canSeeIds ? '—' : 'ẩn theo quyền') },
           { head: 'Quê quán', wrap: true, cell: pv?.hometown ? pv.hometown : dim(ctx.canSeeIds ? '—' : 'ẩn theo quyền') }, { head: 'Số điện thoại', cell: phoneOf(o) },
-          { head: 'CCCD', cell: idOf(o) }, { head: 'Tài khoản nhận lương', cell: hasBank ? (ctx.canSeeIds && pv?.bank_account ? <span className="num text-muted">{[pv.bank_name, '•••' + pv.bank_account.slice(-4)].filter(Boolean).join(' · ')}</span> : <span className="text-muted">Đã có</span>) : dim('—') },
+          { head: 'CCCD', cell: idOf(o) }, { head: 'TK nhận lương', cell: hasBank ? (ctx.canSeeIds && pv?.bank_account ? <span className="num text-muted">{[pv.bank_name, '•••' + pv.bank_account.slice(-4)].filter(Boolean).join(' · ')}</span> : <span className="text-muted">Đã có</span>) : dim('—') },
         ],
         mobileTitle: <>{w.name} {w.role ? <Pill>{ROLE_LABEL[w.role] ?? w.role}</Pill> : null} {subTag}</>,
         tel: telOf(phoneText(o)),

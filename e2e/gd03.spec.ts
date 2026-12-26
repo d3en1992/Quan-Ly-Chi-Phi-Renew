@@ -86,7 +86,7 @@ test.describe('Số trên màn Lợi Nhuận khớp app cũ', () => {
     await expect(page.locator('main')).toContainText('Năm 2025');
     const before = await page.locator('[data-testid="profit-table"] tbody tr').count();
     expect(before).toBeGreaterThan(0);
-    await page.getByLabel('Tìm công trình, chủ đầu tư…').fill('khong co cong trinh nao ten nay');
+    await page.getByLabel('Tìm công trình, chủ đầu tư').fill('khong co cong trinh nao ten nay');
     await expect(page.locator('[data-testid="profit-table"] tbody')).toContainText('Không có công trình');
     await page.screenshot({ path: `${SHOTS}/loi-nhuan-2025-tim.png` });
   });
@@ -121,7 +121,7 @@ test.describe('Quyền', () => {
     await login(page, 'e2e.gd');
     await page.goto('/loi-nhuan');
     await expect(page.locator('main')).not.toContainText('Không có quyền xem mục này');
-    await expect(page.locator('main').getByRole('heading', { name: 'Lợi Nhuận' })).toBeVisible();
+    await expect(page.locator('main').getByRole('heading', { name: 'Lợi nhuận' })).toBeVisible();
     await page.goto('/dashboard');
     await expect(page.locator('main').getByRole('heading', { name: 'Dashboard' })).toBeVisible();
     // Màn chỉ xem: không có nút thêm / sửa / xóa
@@ -137,7 +137,7 @@ test.describe('Quyền', () => {
     }
     await expect(page.locator('aside [data-nav="thulai"]')).toHaveCount(0);
     await page.goto('/thong-ke-cp-hd');
-    await expect(page.locator('main').getByRole('heading', { name: 'Tra Cứu Chi Phí' })).toBeVisible();
+    await expect(page.locator('main').getByRole('tab', { name: 'TRA CỨU', selected: true })).toBeVisible();
   });
 });
 
@@ -148,7 +148,8 @@ test('Thống Kê CP/HĐ: bỏ dải số, Tổng tiền góc phải, Lọc nân
     if (size.w === 1440) await login(page, 'e2e.admin');
     await page.goto('/thong-ke-cp-hd');
     await expect(page.getByTestId('stats-total')).toContainText('Tổng tiền');
-    for (const t of [...(size.w < 640 ? [] : ['Số khoản chi']), 'Mua nợ (chưa tích', 'Nhập từ ảnh', 'Loại chi nhiều nhất']) await expect(page.getByText(t)).toHaveCount(0);
+    await expect(page.getByTestId('stats-total')).toContainText('Số khoản chi');
+    for (const t of ['Mua nợ (chưa tích', 'Nhập từ ảnh', 'Loại chi nhiều nhất']) await expect(page.getByText(t)).toHaveCount(0);
     if (size.w < 640) { // điện thoại (25/12/2026): 1 ô tìm + nút Lọc, bấm mới xổ mọi ô lọc
       await expect(page.getByLabel('Công trình', { exact: true })).toHaveCount(0);
       await page.getByRole('button', { name: 'Bộ lọc' }).click();

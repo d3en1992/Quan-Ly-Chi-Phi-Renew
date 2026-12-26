@@ -57,7 +57,8 @@ test('Ctrl+Enter 2 lần lúc mạng chậm: chỉ 1 phiếu chi', async ({ page
   await page.goto('/thau-phu/phieu-chi');
   await page.getByRole('combobox', { name: 'Đối tác dòng 1' }).fill(`${tag} TP`);
   await page.keyboard.press('Enter');
-  await page.getByLabel('Công trình dòng 1').selectOption(pid);
+  await page.getByLabel('Công trình dòng 1').fill(`${tag}`);
+  await page.keyboard.press('Enter');
   await page.getByLabel('Số tiền dòng 1').fill('123000');
   await page.getByLabel('Nội dung dòng 1').fill(tag);
   await page.keyboard.press('Control+Enter');

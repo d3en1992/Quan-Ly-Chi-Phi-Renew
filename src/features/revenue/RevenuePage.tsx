@@ -7,7 +7,7 @@ import { useLayoutMode } from '@/app/useLayoutMode';
 import { useYears } from '@/app/year';
 import { Button, Icon } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { PhoneFilters, PhoneKpis, FilterSelect, HBar, MobileCard, MobileRow, Pager, SearchBox, Segmented, usePaged } from '@/components/ui/data';
+import { PhoneFilters, PhoneKpis, FilterSelect, HBar, MobileCard, MobileRow, Pager, SearchBox, Segmented, usePaged, FilterBar, KpiStrip, type Kpi } from '@/components/ui/data';
 import { MobileList, PhoneAction } from '@/components/ui/phone';
 import { Field, Input, MoneyInput, Select } from '@/components/ui/input';
 import { Card, CardHeader, EmptyState, ErrorState, LoadingState, PageHeader, Pill } from '@/components/ui/misc';
@@ -31,7 +31,6 @@ type Ctx = { data: RevData; years: YearFilter; phone: boolean; canAdd: boolean; 
 const yearOpts = (ctx: Ctx, keep: string) => ctx.data.projectOptions.filter((p) => !ctx.yearIds || ctx.yearIds.has(p.id) || p.id === keep);
 const Dash = () => <span className="text-faint">—</span>;
 const pct = (a: number, b: number) => percentOf(a, b) ?? 0;
-const SPLIT = 'grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]';
 
 // ───────────────────────── HỢP ĐỒNG CHÍNH ─────────────────────────
 type ContractDraft = { id: string | null; project: string; date: string; value: number; extra: number; variation: number; description: string; items: ContractItem[]; no: string; warranty: number };
@@ -92,7 +91,7 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
           <ItemsEditor items={draft.items} onChange={(v) => set('items', v)} disabled={!editable} />
           {draft.items.length && editable ? <Button size="sm" className="mt-1.5" onClick={() => set('value', contractItemsTotal(draft.items))}>Lấy tổng hạng mục làm Giá trị HĐ chính</Button> : null}
         </div>
-        <div className="col-span-2 text-[13px] text-muted">Tổng hợp đồng: <b className="num text-fg" data-testid="hdc-total">{formatMoney(total)}</b> đ{draft.id && editable ? <Pill tone="accent">Đang sửa hợp đồng đã có</Pill> : null}</div>
+        <div className="col-span-2 text-[13px] text-muted">Tổng hợp đồng: <b className="num text-fg" data-testid="hdc-total">{formatMoney(total)}</b> đ</div>
       </fieldset>
       {existing ? <div className="px-4 pb-3"><AttachmentList target={{ bucket: 'documents', table: 'main_contracts', id: existing.id }} paths={existing.attachment_paths} canEdit={editable} label="Ảnh / tệp hợp đồng" /></div> : null}
       {editable ? (
@@ -102,23 +101,26 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
           <Button onClick={reset}>Hủy</Button>
           <Button variant="primary" data-testid="hdc-save" disabled={save.isPending} onClick={submit}><Icon name="save" />{save.isPending ? 'Đang lưu…' : 'Lưu hợp đồng'}</Button>
         </FormActions>
-      ) : canAdd ? <FormActions><Button onClick={reset}><Icon name="close" />Đóng, nhập mới</Button></FormActions> : null}
+      ) : canAdd ? <FormActions><Button onClick={reset}><Icon name="close" />Đóng</Button></FormActions> : null}
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title="Xóa hợp đồng chính?" danger busy={del.isPending} confirmLabel="Xóa"
         message={<>Xóa hợp đồng {formatMoney(total)} của {data.projectName(draft.project)}. Phiếu thu đã ghi vẫn giữ nguyên. Hợp đồng vào Thùng rác.</>}
         onConfirm={() => { if (!draft.id) return; del.mutate(draft.id, { onSuccess: () => { setConfirm(false); toast('Đã xóa hợp đồng'); reset(); }, onError: (e) => { setConfirm(false); toast(`Chưa xóa được: ${e.message}`, 'error'); } }); }} />
     </>
   );
-  // Điện thoại có ô tìm; máy tính chưa có nên q luôn trống
   const [q, setQ] = useState('');
-  const phoneRows = rows.filter((c) => matchesSearch(q, data.projectName(c.project_id), data.ownerOf(c.project_id), c.description));
+  const shown = rows.filter((c) => matchesSearch(q, data.projectName(c.project_id), data.ownerOf(c.project_id), c.description));
+  const kpis = [
+    { label: 'Hợp đồng gốc', value: formatMoney(sumOf(shown, (c) => c.value)) },
+    { label: 'Phụ, phát sinh', value: formatMoney(sumOf(shown, (c) => mainContractTotal(c) - c.value)) },
+    { label: 'Tổng giá trị', value: formatMoney(sumOf(shown, mainContractTotal)) },
+  ];
   const open = (c: MainContract) => { setDraft(draftOfContract(c)); setFormOpen(true); };
 
   const list = (
     <Card>
-      {phone ? null : <CardHeader title="Danh sách hợp đồng" sub={`${rows.length} hợp đồng`} />}
-      {rows.length === 0 ? <EmptyState icon="description" title="Chưa có hợp đồng chính trong kỳ này" /> : phone ? (
-        <MobileList bare title="Hợp đồng chính" count={`${phoneRows.length} hợp đồng`}>
-          {phoneRows.map((c) => (
+      {shown.length === 0 ? <EmptyState icon="description" title="Chưa có hợp đồng chính trong kỳ này" /> : phone ? (
+        <MobileList bare title="Hợp đồng chính" count={`${shown.length} hợp đồng`}>
+          {shown.map((c) => (
             <MobileCard key={c.id} onClick={() => open(c)}>
               <MobileRow><b className="truncate">{data.projectName(c.project_id)}</b><span className="flex items-center gap-1"><AttachmentsButton target={{ bucket: 'documents', table: 'main_contracts', id: c.id }} paths={c.attachment_paths} canEdit={false} label="Ảnh / tệp hợp đồng" /><b className="num">{formatShortMoney(mainContractTotal(c))}</b></span></MobileRow>
               <MobileRow meta><span className="truncate">{formatDate(c.date)} · {data.ownerOf(c.project_id) || '—'}</span></MobileRow>
@@ -128,19 +130,20 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
       ) : (
         <div className="tbl">
           <table data-testid="hdc-table">
-            <thead><tr><th>Ngày</th><th>Công trình</th><th className="!text-right">HĐ chính</th><th className="!text-right">HĐ phụ</th><th className="!text-right">Tổng HĐ</th></tr></thead>
+            <thead><tr><th>Ngày</th><th className="w-[40%]">Công trình</th><th className="w-[18%] col-pc">Chủ đầu tư</th><th className="!text-right">Hợp đồng gốc</th><th className="!text-right">Phụ, phát sinh</th><th className="!text-right">Tổng giá trị</th></tr></thead>
             <tbody>
-              {rows.map((c) => (
+              {shown.map((c) => (
                 <tr key={c.id} className="cursor-pointer" tabIndex={0} onClick={() => open(c)} onKeyDown={(e) => { if (e.key === 'Enter') open(c); }}>
                   <td className="num whitespace-nowrap">{formatDate(c.date)}</td>
-                  <td className="max-w-[280px] truncate">{data.projectName(c.project_id)}<AttachmentsButton target={{ bucket: 'documents', table: 'main_contracts', id: c.id }} paths={c.attachment_paths} canEdit={canEditRow(access, 'revenue', c.created_by)} label="Ảnh / tệp hợp đồng" /></td>
+                  <td className="max-w-0"><span className="flex items-center gap-1"><b className="min-w-0 truncate font-semibold" title={data.projectName(c.project_id)}>{data.projectName(c.project_id)}</b><AttachmentsButton target={{ bucket: 'documents', table: 'main_contracts', id: c.id }} paths={c.attachment_paths} canEdit={canEditRow(access, 'revenue', c.created_by)} label="Ảnh / tệp hợp đồng" /></span></td>
+                  <td className="col-pc max-w-0 truncate text-muted">{data.ownerOf(c.project_id)}</td>
                   <td className="num text-right">{formatMoney(c.value)}</td>
-                  <td className="num text-right">{c.extra_value ? formatMoney(c.extra_value) : <Dash />}</td>
+                  <td className="num text-right">{mainContractTotal(c) - c.value ? formatMoney(mainContractTotal(c) - c.value) : <Dash />}</td>
                   <td className="num text-right"><b>{formatMoney(mainContractTotal(c))}</b></td>
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr className="font-bold [&>td]:bg-surface-2"><td /><td>Tổng</td><td /><td /><td className="num text-right">{formatMoney(sumOf(rows, mainContractTotal))}</td></tr></tfoot>
+            <tfoot><tr><td colSpan={2}>{shown.length} hợp đồng</td><td className="col-pc" /><td className="num text-right">{formatMoney(sumOf(shown, (c) => c.value))}</td><td className="num text-right">{formatMoney(sumOf(shown, (c) => mainContractTotal(c) - c.value))}</td><td className="num text-right">{formatMoney(sumOf(shown, mainContractTotal))}</td></tr></tfoot>
           </table>
         </div>
       )}
@@ -151,24 +154,21 @@ function ContractsTab({ ctx }: { ctx: Ctx }) {
     return (
       <>
         <PhoneFilters active={0} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm công trình, chủ đầu tư" />} />
-        <PhoneKpis items={[
-          { label: 'Hợp đồng gốc', value: formatMoney(sumOf(phoneRows, (c) => c.value)) },
-          { label: 'Phụ, phát sinh', value: formatMoney(sumOf(phoneRows, (c) => mainContractTotal(c) - c.value)) },
-          { label: 'Tổng giá trị', value: formatMoney(sumOf(phoneRows, mainContractTotal)) },
-        ]} />
+        <PhoneKpis items={kpis} />
         <PhoneViewOnlyNote what="hợp đồng chính" />
         {list}
         <Sheet wide open={formOpen} onOpenChange={(o) => { if (!o) reset(); }} title="Hợp đồng chính"><div className="-m-4">{form}</div></Sheet>
       </>
     );
   }
-  // Chỉ xem: không để khung nhập trống chiếm chỗ, bảng rộng hết hàng; bấm 1 dòng thì xem chi tiết ở bảng trượt
-  if (!canAdd) return <>{list}<Sheet wide open={formOpen} onOpenChange={(o) => { if (!o) reset(); }} title="Hợp đồng chính"><div className="-m-4">{form}</div></Sheet></>;
   return (
-    <div className={SPLIT}>
-      <Card><CardHeader title="Hợp đồng chính" sub="mỗi công trình 1 hợp đồng" />{form}</Card>
+    <>
+      <PageHeader title="Hợp đồng chính" actions={canAdd ? <Button variant="primary" data-testid="hdc-add" onClick={() => { setDraft(blankContract()); setFormOpen(true); }}><Icon name="add" />Thêm hợp đồng</Button> : null} />
+      <FilterBar><SearchBox value={q} onChange={setQ} placeholder="Tìm công trình, chủ đầu tư" /></FilterBar>
+      <KpiStrip items={kpis} />
       {list}
-    </div>
+      <Sheet wide open={formOpen} onOpenChange={(o) => { if (!o) reset(); }} title={!editable ? 'Hợp đồng chính' : draft.id ? 'Sửa hợp đồng chính' : 'Thêm hợp đồng chính'}><div className="-m-4">{form}</div></Sheet>
+    </>
   );
 }
 
@@ -228,7 +228,6 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
     if (!canEditRow(access, 'receipts', r.created_by)) { toast('Phiếu do người khác nhập — bạn chỉ xem được.', 'error'); return; }
     setDraft({ id: r.id, project: r.project_id, date: r.date, kind: r.kind as ReceiptKind, amount: r.amount, note: r.note ?? '', method: r.method ?? null });
     setFormOpen(true);
-    if (!phone) window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const form = (
@@ -261,6 +260,12 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
   );
   const kindPill = (r: Receipt) => <><Pill tone={RECEIPT_KIND[r.kind]?.tone ?? 'neutral'}>{RECEIPT_KIND[r.kind]?.label ?? r.kind}</Pill>{r.method ? <> <Pill>{METHOD_LABEL[r.method]}</Pill></> : null}{r.is_auto ? <> <Pill>Tự động</Pill></> : null}</>;
   const [more, setMore] = useState(false);
+  const shown = progress.filter((x) => matchesSearch(q, x.p.name));
+  const kpis: Kpi[] = [
+    { label: 'Tổng giá trị', value: formatMoney(sumOf(shown, (x) => x.rev.contractValue)) },
+    { label: 'Đã thu', value: formatMoney(sumOf(shown, (x) => x.rev.received)), tone: 'pos' },
+    { label: 'Còn phải thu', value: formatMoney(sumOf(shown, (x) => Math.max(0, x.rev.receivable))), tone: 'neg' },
+  ];
   const pick = (id: string) => { if (!canAdd) return; setDraft({ ...blankReceipt(id), date: draft.date }); setFormOpen(true); };
 
   if (phone) {
@@ -272,13 +277,9 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
         {canAdd ? <PhoneAction><Button variant="primary" data-testid="thu-add" onClick={() => { setDraft(blankReceipt()); setFormOpen(true); }}><Icon name="add" />Phiếu thu mới</Button></PhoneAction> : null}
         {!seeContract ? null : progress.length === 0 ? <Card><EmptyState icon="attach_money" title="Chưa có hợp đồng / phiếu thu trong kỳ này" /></Card> : (
           <>
-            <PhoneKpis items={[
-              { label: 'Tổng giá trị', value: formatMoney(sumOf(progress, (x) => x.rev.contractValue)) },
-              { label: 'Đã thu', value: formatMoney(sumOf(progress, (x) => x.rev.received)), tone: 'pos' },
-              { label: 'Còn phải thu', value: formatMoney(sumOf(progress, (x) => Math.max(0, x.rev.receivable))), tone: 'neg' },
-            ]} />
+            <PhoneKpis items={kpis} />
             <MobileList title="Tiến độ thu theo công trình" count={progress.length}>
-              {progress.filter((x) => matchesSearch(q, x.p.name)).slice(0, more ? undefined : 8).map(({ p, rev }) => (
+              {shown.slice(0, more ? undefined : 8).map(({ p, rev }) => (
                 <MobileCard key={p.id} onClick={() => pick(p.id)}>
                   <MobileRow><b className="truncate">{p.name}</b>{rev.receivable > 0 ? <b className="num text-bad">{formatShortMoney(rev.receivable)}</b> : <Pill tone="good">Thu đủ</Pill>}</MobileRow>
                   <div className="flex items-center gap-2 text-[13px] text-muted"><span className="min-w-0 flex-1"><HBar percent={pct(rev.received, rev.contractValue)} tone="good" /></span><span className="num">{pct(rev.received, rev.contractValue)}%</span></div>
@@ -304,58 +305,65 @@ function ReceiptsTab({ ctx }: { ctx: Ctx }) {
   }
 
   return (
-    <div className={canAdd ? SPLIT : 'grid min-w-0 gap-4'}>
-      {canAdd ? <Card><CardHeader title={draft.id ? 'Sửa phiếu thu' : 'Phiếu thu'} />{form}</Card> : null}
-      <div className="grid min-w-0 gap-4">
-        {/* Tiến độ thu cần giá trị hợp đồng: không được xem hợp đồng thì ẩn cả khung, không hiện số sai */}
-        {!seeContract ? null : <Card>
-          <CardHeader title="Tiến độ thu theo công trình" actions={<FilterSelect label="Công trình" value={project} onChange={setProject} options={yearOpts(ctx, project).map((p) => ({ value: p.id, label: p.name }))} />} />
-          {progress.length === 0 ? <EmptyState icon="attach_money" title="Chưa có hợp đồng / phiếu thu trong kỳ này" /> : (
-            <div className="tbl max-h-[420px] overflow-y-auto">
+    <>
+      <PageHeader title="Thu tiền" actions={canAdd ? <Button variant="primary" data-testid="thu-add" onClick={() => { setDraft(blankReceipt(project)); setFormOpen(true); }}><Icon name="add" />Thêm phiếu thu</Button> : null} />
+      <FilterBar>
+        <SearchBox value={q} onChange={setQ} placeholder="Tìm công trình, ghi chú" />
+        <FilterSelect label="Công trình" value={project} onChange={setProject} options={yearOpts(ctx, project).map((p) => ({ value: p.id, label: p.name }))} />
+      </FilterBar>
+      {/* Tiến độ thu cần giá trị hợp đồng: không được xem hợp đồng thì ẩn cả khung, không hiện số sai */}
+      {!seeContract ? null : shown.length === 0 ? (progress.length ? null : <Card><EmptyState icon="attach_money" title="Chưa có hợp đồng / phiếu thu trong kỳ này" /></Card>) : (
+        <>
+          <KpiStrip items={kpis} />
+          <Card>
+            <CardHeader title="Tiến độ thu" sub={canAdd ? 'theo công trình, bấm một dòng để ghi phiếu thu' : 'theo công trình'} />
+            <div className="tbl">
               <table data-testid="thu-progress">
-                <thead><tr><th>Công trình</th><th className="!text-right">Tổng giá trị HĐ</th><th className="!text-right">Đã thu</th><th className="!text-right">Còn phải thu</th><th style={{ width: 120 }}>% đã thu</th><th className="!text-right">Số đợt</th></tr></thead>
+                <thead><tr><th className="w-[36%]">Công trình</th><th className="!text-right">Tổng giá trị</th><th className="!text-right">Đã thu</th><th style={{ width: 130 }}>Tỉ lệ thu</th><th className="!text-right">Còn phải thu</th><th className="!text-right col-pc">Số đợt</th></tr></thead>
                 <tbody>
-                  {progress.map(({ p, rev, count }) => (
+                  {shown.slice(0, more ? undefined : 10).map(({ p, rev, count }) => (
                     <tr key={p.id} data-project={p.id} className="cursor-pointer" tabIndex={0} onClick={() => pick(p.id)} onKeyDown={(e) => { if (e.key === 'Enter') pick(p.id); }}>
-                      <td className="max-w-[260px] truncate" title={p.name}>{p.name}</td>
+                      <td className="max-w-0 truncate" title={p.name}><b className="font-semibold">{p.name}</b></td>
                       <td className="num text-right">{formatMoney(rev.contractValue)}</td>
                       <td className="num text-right">{formatMoney(rev.received)}</td>
+                      <td><div className="flex items-center gap-2"><div className="min-w-[50px] flex-1"><HBar percent={pct(rev.received, rev.contractValue)} tone="good" /></div><span className="num text-[13px] text-muted">{pct(rev.received, rev.contractValue)}%</span></div></td>
                       <td className={`num text-right ${rev.receivable > 0 ? 'text-bad' : ''}`}>{rev.receivable ? formatMoney(rev.receivable) : <Dash />}</td>
-                      <td><div className="flex items-center gap-1.5"><div className="min-w-[50px] flex-1"><HBar percent={pct(rev.received, rev.contractValue)} tone="good" /></div><span className="num text-xs text-muted">{pct(rev.received, rev.contractValue)}%</span></div></td>
-                      <td className="num text-right">{count}</td>
+                      <td className="num text-right col-pc">{count}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          )}
-        </Card>}
-        <Card>
-          <CardHeader title="Sổ thu tiền" sub={`${ledger.length} phiếu · ${formatShortMoney(sumOf(ledger, (r) => r.amount))}`} actions={<SearchBox value={q} onChange={setQ} />} />
-          {ledger.length === 0 ? <EmptyState icon="receipt_long" title="Chưa có phiếu thu trong kỳ này" /> : (
-            <>
-              <div className="tbl">
-                <table data-testid="thu-ledger">
-                  <thead><tr><th>Ngày</th><th>Công trình</th><th>Loại</th><th>Ghi chú</th><th className="!text-right">Số tiền</th></tr></thead>
-                  <tbody>
-                    {paged.slice.map((r) => (
-                      <tr key={r.id} className="cursor-pointer" tabIndex={0} onClick={() => open(r)} onKeyDown={(e) => { if (e.key === 'Enter') open(r); }}>
-                        <td className="num whitespace-nowrap">{formatDate(r.date)}</td>
-                        <td className="max-w-[220px] truncate">{data.projectName(r.project_id)}</td>
-                        <td className="whitespace-nowrap">{kindPill(r)}</td>
-                        <td className="max-w-[200px] truncate text-muted" title={r.note ?? ''}>{r.note}</td>
-                        <td className="num text-right whitespace-nowrap"><AttachmentsButton target={{ bucket: 'documents', table: 'receipts', id: r.id }} paths={r.attachment_paths} canEdit={!r.is_auto && canEditRow(access, 'receipts', r.created_by)} label="Ảnh / tệp phiếu thu" />{formatMoney(r.amount)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <Pager {...paged} />
-            </>
-          )}
-        </Card>
-      </div>
-    </div>
+            {!more && shown.length > 10 ? <button type="button" className="h-11 w-full border-t border-line-soft text-[14px] font-medium text-accent hover:bg-surface-2" onClick={() => setMore(true)}>Xem đủ {shown.length} công trình</button> : null}
+          </Card>
+        </>
+      )}
+      <Card>
+        <CardHeader title="Phiếu thu" sub={`${ledger.length} phiếu · ${formatShortMoney(sumOf(ledger, (r) => r.amount))}, bấm để sửa`} />
+        {ledger.length === 0 ? <EmptyState icon="receipt_long" title="Chưa có phiếu thu trong kỳ này" /> : (
+          <>
+            <div className="tbl">
+              <table data-testid="thu-ledger">
+                <thead><tr><th>Ngày</th><th className="w-[34%]">Công trình</th><th>Loại</th><th className="w-[30%] col-pc">Ghi chú</th><th className="!text-right">Số tiền</th></tr></thead>
+                <tbody>
+                  {paged.slice.map((r) => (
+                    <tr key={r.id} className="cursor-pointer" tabIndex={0} onClick={() => open(r)} onKeyDown={(e) => { if (e.key === 'Enter') open(r); }}>
+                      <td className="num">{formatDate(r.date)}</td>
+                      <td className="max-w-0 truncate" title={data.projectName(r.project_id)}><b className="font-semibold">{data.projectName(r.project_id)}</b></td>
+                      <td>{kindPill(r)}</td>
+                      <td className="col-pc max-w-0 truncate text-muted" title={r.note ?? ''}>{r.note}</td>
+                      <td className="num text-right"><AttachmentsButton target={{ bucket: 'documents', table: 'receipts', id: r.id }} paths={r.attachment_paths} canEdit={!r.is_auto && canEditRow(access, 'receipts', r.created_by)} label="Ảnh / tệp phiếu thu" />{formatMoney(r.amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {ledger.length > 30 ? <div className="border-t border-line-soft px-4 py-2"><Pager {...paged} /></div> : null}
+          </>
+        )}
+      </Card>
+      <Sheet open={formOpen} onOpenChange={(o) => { if (!o) reset(); }} title={draft.id ? 'Sửa phiếu thu' : 'Phiếu thu mới'}><div className="-m-4">{form}</div></Sheet>
+    </>
   );
 }
 
@@ -367,16 +375,14 @@ export function RevenuePage({ tab }: { tab: RevenueTab }) {
   const years = useMemo(() => toYearFilter(yearSel), [yearSel]);
   const query = useRevData();
   const yearIds = useProjectIdsInYear();
-  const header = <PageHeader title={tab === 'contracts' ? 'Hợp Đồng Chính' : 'Thu Tiền'} sub={tab === 'contracts' ? 'Hợp đồng với khách hàng, mỗi công trình 1 hợp đồng' : 'Phiếu thu và tiến độ thu theo công trình'} />;
-  if (query.isPending) return <>{header}<Card><LoadingState label="Đang tải doanh thu…" /></Card></>;
-  if (query.isError) return <>{header}<Card><ErrorState error={query.error} onRetry={() => void query.refetch()} /></Card></>;
+  if (query.isPending) return <><Card><LoadingState label="Đang tải doanh thu…" /></Card></>;
+  if (query.isError) return <><Card><ErrorState error={query.error} onRetry={() => void query.refetch()} /></Card></>;
   const ctx: Ctx = {
     data: query.data, years, phone, canAdd: hasLevel(access.permissions, tab === 'contracts' ? 'revenue' : 'receipts', 'add'),
     company: access.company.short_name || access.company.name, yearIds,
   };
   return (
     <>
-      {header}
       {tab === 'contracts' ? <ContractsTab ctx={ctx} /> : <ReceiptsTab ctx={ctx} />}
     </>
   );

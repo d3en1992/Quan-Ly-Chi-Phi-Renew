@@ -91,23 +91,22 @@ export function TrashPage() {
 
   return (
     <>
-      <PageHeader title="Thùng Rác" sub="Dữ liệu đã xóa, khôi phục được"
+      <PageHeader title="Thùng rác"
         actions={<>{purgeable.length > 0 ? <Button variant="danger" data-testid="trash-empty" onClick={() => setAsk({ rows: purgeable, all: true })}><Icon name="delete_forever" />Xóa hẳn {purgeable.length} mục đang hiện</Button> : null}</>} />
-      <SubTabs tabs={tabs} value={tab} onChange={setTab} />
-      <FilterBar><SearchBox value={q} onChange={setQ} placeholder="Tìm nội dung, công trình, người xóa…" className="min-w-[240px] flex-1" /></FilterBar>
+      <FilterBar><SearchBox value={q} onChange={setQ} placeholder="Tìm nội dung, người xóa" /><div className="flex-1" /><SubTabs seg tabs={tabs} value={tab} onChange={setTab} /></FilterBar>
       {rows.length === 0 ? empty : (
         <Card>
           <div className="tbl" data-testid="trash-table">
             <table>
-              <thead><tr><th>Loại</th><th>Nội dung</th><th>Công trình</th><th className="!text-right">Số tiền</th><th>Người xóa</th><th>Ngày xóa</th><th /></tr></thead>
+              <thead><tr><th>Loại</th><th className="w-[34%]">Nội dung</th><th className="w-[22%] col-pc">Công trình</th><th className="!text-right">Số tiền</th><th className="col-pc">Người xóa</th><th>Ngày xóa</th><th className="w-[1%]" /></tr></thead>
               <tbody>
                 {paged.slice.map((r) => (
                   <tr key={r.key} data-trash={r.key}>
                     <td className="whitespace-nowrap"><Pill tone="neutral">{r.type}</Pill></td>
-                    <td className="wrap" style={{ maxWidth: 420 }} title={r.content}><span className="line-clamp-2">{r.content}</span></td>
-                    <td className="max-w-[240px] truncate" title={r.project}>{r.project}</td>
+                    <td className="max-w-0" title={r.content}><span className="line-clamp-2 whitespace-normal">{r.content}</span></td>
+                    <td className="col-pc max-w-0 truncate" title={r.project}>{r.project}</td>
                     <td className="num text-right">{r.amount !== null ? formatMoney(r.amount) : ''}</td>
-                    <td className="whitespace-nowrap">{r.deletedBy}</td>
+                    <td className="col-pc">{r.deletedBy}</td>
                     <td className="num">{formatDate(r.deletedAt.slice(0, 10))}</td>
                     <td className="text-right whitespace-nowrap"><span className="inline-flex gap-1">{buttons(r)}</span></td>
                   </tr>

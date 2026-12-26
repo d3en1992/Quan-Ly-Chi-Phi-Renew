@@ -58,19 +58,19 @@ export function AccountsTab() {
 
   const actions = (a: AccountRow) =>
     canEdit ? (
-      <div className="flex flex-wrap justify-end gap-0.5">
+      <div className="flex justify-end gap-0.5 max-sm:flex-wrap">
         <Button size="sm" variant="ghost" onClick={() => setEditing(a)}>
           <Icon name="edit" />
-          Sửa
+          <span className="sm:max-lg:sr-only">Sửa</span>
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setResetting(a)}>
+        <Button size="sm" variant="ghost" title="Đặt lại mật khẩu" onClick={() => setResetting(a)}>
           <Icon name="key" />
-          Đặt lại MK
+          <span className="sm:max-[1343px]:sr-only">Đặt lại MK</span>
         </Button>
         {a.id === access.profile.id ? null : (
-          <Button size="sm" variant={a.is_locked ? 'ghost' : 'ghost-danger'} onClick={() => setLocking(a)}>
+          <Button size="sm" variant={a.is_locked ? 'ghost' : 'ghost-danger'} title={a.is_locked ? 'Mở khóa' : 'Khóa'} onClick={() => setLocking(a)}>
             <Icon name={a.is_locked ? 'lock_open' : 'block'} />
-            {a.is_locked ? 'Mở khóa' : 'Khóa'}
+            <span className="sm:max-[1343px]:sr-only">{a.is_locked ? 'Mở khóa' : 'Khóa'}</span>
           </Button>
         )}
       </div>
@@ -91,9 +91,9 @@ export function AccountsTab() {
                 <th>Tên hiển thị</th>
                 <th>Tên đăng nhập</th>
                 <th>Vai trò</th>
-                <th>Công trình được xem</th>
+                <th className="col-pc">Công trình được xem</th>
                 <th>Trạng thái</th>
-                <th>Đăng nhập gần nhất</th>
+                <th className="col-wide">Đăng nhập gần nhất</th>
                 <th />
               </tr>
             </thead>
@@ -109,11 +109,11 @@ export function AccountsTab() {
                     <td>
                       <Pill tone={roleTone(a.role_name)}>{a.role_name}</Pill>
                     </td>
-                    <td>{scopeText(a)}</td>
+                    <td className="col-pc">{scopeText(a)}</td>
                     <td>
                       <Pill tone={st.tone}>{st.label}</Pill>
                     </td>
-                    <td className="num text-faint">{formatLastSeen(a.last_sign_in_at)}</td>
+                    <td className="num col-wide text-muted">{formatLastSeen(a.last_sign_in_at)}</td>
                     <td className="text-right">{actions(a)}</td>
                   </tr>
                 );

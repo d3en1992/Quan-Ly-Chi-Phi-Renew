@@ -28,6 +28,7 @@ export type NavItem = {
   icon: string;       // Material Symbols
   label: string;      // tên tab
   short?: string;     // nhãn ngắn trên điện thoại (mục Thêm)
+  rail?: string;      // nhãn dưới biểu tượng ở cột menu máy tính bảng (92px)
   module?: NavModule; // tab không có tab con
   subs?: SubItem[];   // tab có tab con
   phoneFirst?: string; // điện thoại: tab con mở mặc định (khóa)
@@ -52,7 +53,7 @@ export const NAV_TABS: NavItem[] = [
     ],
   },
   {
-    key: 'thauphu', path: '/thau-phu', icon: 'engineering', label: 'Thầu Phụ & NCC', short: 'Thầu phụ & NCC', group: 'work',
+    key: 'thauphu', path: '/thau-phu', icon: 'engineering', label: 'Thầu Phụ & NCC', short: 'Thầu phụ & NCC', rail: 'Thầu phụ NCC', group: 'work',
     subs: [
       { key: 'hdtp', slug: 'hop-dong', label: 'Thầu phụ', hint: 'Hợp đồng thầu phụ, đã trả, còn nợ', module: 'payables', aka: 'công nợ phải trả' },
       { key: 'ncc', slug: 'ncc', label: 'Nhà cung cấp', short: 'NCC', hint: 'Công nợ nhà cung cấp (hóa đơn mua nợ)', module: 'payables' },
@@ -70,7 +71,7 @@ export const NAV_TABS: NavItem[] = [
   },
   {
     // Đường dẫn giữ /thu-lai cho dấu trang cũ; Lợi nhuận tách thành tab riêng 26/12/2026
-    key: 'thulai', path: '/thu-lai', icon: 'handshake', label: 'Hợp Đồng & Thu', short: 'Hợp đồng & Thu', phoneFirst: 'thutien', group: 'money',
+    key: 'thulai', path: '/thu-lai', icon: 'handshake', label: 'Hợp Đồng & Thu', short: 'Hợp đồng & Thu', rail: 'HĐ & Thu', phoneFirst: 'thutien', group: 'money',
     subs: [
       { key: 'hdchinh', slug: 'hop-dong', label: 'Hợp đồng chính', short: 'HĐ chính', hint: 'Hợp đồng chính với khách hàng, mỗi công trình 1 hợp đồng', module: 'revenue', aka: 'doanh thu' },
       { key: 'thutien', slug: 'thu-tien', label: 'Thu tiền', hint: 'Phiếu thu và tiến độ thu theo công trình', module: 'receipts' },
@@ -92,7 +93,7 @@ export const NAV_TABS: NavItem[] = [
   },
   {
     // 10 chức năng bản vẽ CAD (cad-automation\trien-khai-ban-ve\chuc-nang); danh sách ở features/drawings/features.ts
-    key: 'banve', path: '/ban-ve', icon: 'architecture', label: 'Tối Ưu Bản Vẽ', short: 'Bản vẽ', group: 'tools',
+    key: 'banve', path: '/ban-ve', icon: 'architecture', label: 'Tối Ưu Bản Vẽ', short: 'Bản vẽ', rail: 'Bản vẽ', group: 'tools',
     subs: [
       { key: 'bvchucnang', slug: 'chuc-nang', label: 'Chức năng', hint: 'Gửi file DWG, máy trả bộ bản vẽ chuẩn công ty', module: 'drawings', aka: 'cad chuẩn hóa bản vẽ', desktopOnly: true },
       { key: 'bvviec', slug: 'viec', label: 'Việc đã gửi', short: 'Việc', hint: 'Trạng thái các bộ bản vẽ đã gửi, tải kết quả', module: 'drawings', desktopOnly: true },

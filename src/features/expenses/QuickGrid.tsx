@@ -1,12 +1,12 @@
 // LƯỚI NHẬP NHANH kiểu Excel (PAGES.nhap của mẫu). Hành vi phím chép từ hoadon.sheet-grid.js của app cũ:
 // phím / chọn vùng / chép dán / kéo điền / hoàn tác dùng chung ở components/ui/sheet-grid (cùng hệ với dòng vật tư Hóa đơn chi tiết).
 // Space bật tắt Đã TT. Ô gợi ý (Loại, Công trình, Người lập phiếu, NCC, Nội dung) cũng do sheet-grid lo — ở đây chỉ khai báo từng cột.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Icon } from '@/components/ui/button';
 import type { SuggestItem } from '@/components/ui/combo';
 import { ConfirmDialog } from '@/components/ui/confirm';
-import { Card, Note } from '@/components/ui/misc';
-import { sheetCellClass, sheetClip, SheetKeysHint, useSheetGrid, type SheetSuggestCol } from '@/components/ui/sheet-grid';
+import { Card, KeyHelp } from '@/components/ui/misc';
+import { sheetCellClass, sheetInputClass, sheetClip, SheetKeysHint, useSheetGrid, type SheetSuggestCol } from '@/components/ui/sheet-grid';
 import { useToast } from '@/components/ui/toast';
 import { sumAmounts } from '@/lib/calc';
 import { formatMoney } from '@/lib/format';
@@ -20,12 +20,14 @@ import { findDuplicates, historySuggest, isoToVn, type DupHit } from './logic';
 import type { ExpenseInput } from './schema';
 import { DuplicateDialog, toDupCandidate, type Lists } from './shared';
 
-// Cột Nội dung (0 = phần còn lại) luôn ≥ 300px: tổng cột cố định 922 + 308 = minWidth bảng
-const WIDTHS = [36, 88, 150, 210, 108, 0, 124, 150, 56];
+// Cột Nội dung (0 = phần còn lại). Tổng cột cố định 846 + nội dung ≥ 182 = 1028: vừa khung ở màn 1280 trở lên, không cắt cột
+const WIDTHS = [36, 86, 140, 188, 106, 0, 100, 134, 56];
+const HEAD: Record<Col, string> = { date: 'Ngày', type: 'Loại chi phí *', project: 'Công trình *', amount: 'Số tiền', description: 'Nội dung', buyer: 'Người lập', supplier: 'Nhà cung cấp', paid: 'Đã TT' };
 const AC_LABEL: Partial<Record<Col, string>> = { type: 'Loại chi phí', project: 'Công trình', buyer: 'Người lập phiếu', supplier: 'Nhà cung cấp', description: 'Nội dung đã nhập' };
 const CREATE_KIND: Partial<Record<Col, CreatableKind>> = { type: 'expense_type', buyer: 'person', supplier: 'supplier' };
 
-export function QuickGrid({ lists, expenses, today, onActiveDate }: {
+export function QuickGrid({ lists, expenses, today, onActiveDate, tabs }: {
+  /** Nút chuyển Nhập nhanh / Hóa đơn chi tiết, nằm ở đầu thẻ */ tabs?: ReactNode;
   lists: Lists; expenses: readonly EntryExpense[]; today: string; onActiveDate: (iso: string) => void;
 }) {
   const toast = useToast();
@@ -135,28 +137,27 @@ export function QuickGrid({ lists, expenses, today, onActiveDate }: {
   };
   const clearAll = () => { setRows(blankRows(7)); setTried(false); grid.closeSuggest(); setAskClear(false); setSel({ ar: 0, ac: 0, fr: 0, fc: 0 }); go(0, 0); };
 
-  const cellInput = 'block h-[38px] w-full min-w-0 truncate bg-transparent px-3 text-[13px] text-fg outline-none placeholder:text-faint';
 
   return (
     <Card>
-      <header className="flex flex-wrap items-center gap-2.5 border-b border-line-soft px-4 py-3">
-        <h3 className="m-0 text-sm font-bold">Nhập nhanh</h3>
+      <header className="flex min-h-[52px] flex-wrap items-center gap-1 border-b border-line-soft px-4 py-2">
+        {tabs}
         <div className="flex-1" />
-        <Button variant="ghost" onClick={() => void copyAll()}><Icon name="content_copy" />Copy</Button>
-        <Button variant="ghost" onClick={() => void pasteAll()}><Icon name="content_paste" />Dán</Button>
-        <Button variant="ghost" onClick={() => (rows.some((r) => !isBlank(r)) ? setAskClear(true) : clearAll())}><Icon name="delete_sweep" />Xóa bảng</Button>
+        <Button variant="ghost" aria-label="Copy" title="Copy cả bảng" onClick={() => void copyAll()}><Icon name="content_copy" /><span className="max-lg:hidden">Copy</span></Button>
+        <Button variant="ghost" aria-label="Dán" title="Dán" onClick={() => void pasteAll()}><Icon name="content_paste" /><span className="max-lg:hidden">Dán</span></Button>
+        <Button variant="ghost" aria-label="Xóa bảng" title="Xóa bảng" onClick={() => (rows.some((r) => !isBlank(r)) ? setAskClear(true) : clearAll())}><Icon name="delete_sweep" /><span className="max-lg:hidden">Xóa bảng</span></Button>
         <Button variant="primary" data-testid="grid-save" disabled={createExpenses.isPending} onClick={save}>
           <Icon name="save" />{createExpenses.isPending ? 'Đang lưu…' : `Lưu ${valid.length} dòng`}
         </Button>
       </header>
       <div className="tbl">
-        <table ref={tableRef} data-testid="quick-grid" className="!w-full table-fixed select-none" style={{ minWidth: 1230 }} onCopy={grid.onCopy} onPaste={(e) => grid.onPaste(e, (c) => COLS[c] === 'description')}>
+        <table ref={tableRef} data-testid="quick-grid" className="!w-full table-fixed select-none" style={{ minWidth: 1028 }} onCopy={grid.onCopy} onPaste={(e) => grid.onPaste(e, (c) => COLS[c] === 'description')}>
           <colgroup>{WIDTHS.map((w, i) => <col key={i} style={w ? { width: w } : undefined} />)}</colgroup>
           <thead>
             <tr>
               <th className="!px-0 !text-center">#</th>
               {COLS.map((c) => (
-                <th key={c} className={cn(c === 'amount' && '!text-right', c === 'paid' && '!text-center')} title={c === 'paid' ? 'Đã thanh toán lúc mua' : undefined}>{COL_LABEL[c]}</th>
+                <th key={c} className={cn(c === 'amount' && '!text-right', c === 'paid' && '!text-center')} title={c === 'paid' ? 'Đã thanh toán lúc mua' : undefined}>{HEAD[c]}</th>
               ))}
             </tr>
           </thead>
@@ -167,7 +168,7 @@ export function QuickGrid({ lists, expenses, today, onActiveDate }: {
               return (
                 <tr key={row.key} data-state={check.state}>
                   <td
-                    className="cursor-pointer !px-0 !py-0 text-center text-[12px] text-faint"
+                    className="cursor-pointer !px-0 !py-0 text-center text-[13px] text-muted"
                     onMouseDown={(e) => { e.preventDefault(); grid.selectRow(r); }}
                   >{r + 1}</td>
                   {COLS.map((col, c) => {
@@ -180,7 +181,7 @@ export function QuickGrid({ lists, expenses, today, onActiveDate }: {
                         <td key={col} className={tdClass} {...mouse}>
                           <button
                             type="button" role="checkbox" aria-checked={row.paid} aria-label={`Đã TT dòng ${r + 1}`} data-r={r} data-c={c}
-                            className="flex h-[38px] w-full items-center justify-center outline-none"
+                            className="flex h-[38px] w-full items-center justify-center outline-none max-lg:h-[46px]"
                             onFocus={() => { onFocus(); grid.closeSuggest(); }}
                             onKeyDown={(e) => grid.handleKey(e, r, c)}
                             onClick={() => setCell(r, c, (x) => ({ ...x, paid: !x.paid, auto: false }))}
@@ -198,7 +199,7 @@ export function QuickGrid({ lists, expenses, today, onActiveDate }: {
                         <input
                           data-r={r} data-c={c} aria-label={`${COL_LABEL[col].replace(' *', '')} dòng ${r + 1}`} aria-invalid={wrong || undefined}
                           autoComplete="off" spellCheck={false} inputMode={col === 'amount' ? 'numeric' : undefined}
-                          className={cn(cellInput, col === 'amount' && 'num text-right', col === 'date' && 'num', row.auto && (col === 'type' || col === 'project') && 'text-muted')}
+                          className={cn(sheetInputClass, col === 'amount' && 'num text-right', col === 'date' && 'num', row.auto && (col === 'type' || col === 'project') && 'text-muted')}
                           value={shown} placeholder={placeholder} title={shown || undefined}
                           onChange={(e) => {
                             const v = e.target.value;
@@ -230,10 +231,10 @@ export function QuickGrid({ lists, expenses, today, onActiveDate }: {
           </tfoot>
         </table>
       </div>
-      <div className="border-t border-line-soft px-4 py-2.5"><SheetKeysHint extra={<span><kbd>Space</kbd>bật/tắt Đã TT</span>} /></div>
-      <div className="px-4 pb-3.5">
-        <Note><b>Đã TT</b> (đã thanh toán lúc mua) tự tích sẵn. Chọn nhà cung cấp đang bật <b>Mua nợ</b> thì tự bỏ tích, hóa đơn đó vào Công nợ NCC. Ô <b>Ngày</b> để trống = lấy ngày của dòng trên (dòng đầu là hôm nay).</Note>
-      </div>
+      <KeyHelp className="px-4 py-1.5">
+        <SheetKeysHint extra={<span><kbd>Space</kbd>bật/tắt Đã TT</span>} />
+        <p className="mt-2 mb-0"><b>Đã TT</b> (đã thanh toán lúc mua) tự tích sẵn. Chọn nhà cung cấp đang bật <b>Mua nợ</b> thì tự bỏ tích, hóa đơn đó vào Công nợ NCC. Ô <b>Ngày</b> để trống = lấy ngày của dòng trên (dòng đầu là hôm nay).</p>
+      </KeyHelp>
       {grid.suggestPanel}
       <DuplicateDialog hits={dups?.hits ?? null} lists={lists} busy={createExpenses.isPending} onCancel={() => setDups(null)} onConfirm={() => { if (dups) doSave(dups.inputs, dups.lastDate); }} />
       <ConfirmDialog open={askClear} onOpenChange={setAskClear} title="Xóa trắng bảng nhập?" message="Mọi dòng đang gõ (chưa lưu) sẽ bị bỏ." confirmLabel="Xóa bảng" danger onConfirm={clearAll} />

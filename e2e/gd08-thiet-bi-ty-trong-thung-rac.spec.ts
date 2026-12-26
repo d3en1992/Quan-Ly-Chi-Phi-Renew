@@ -101,15 +101,15 @@ test('Thiết bị: thêm vào kho, chuyển một phần sang công trình, tì
   await expect(page.getByText('Đã lưu 1 thiết bị')).toBeVisible();
 
   // tìm không dấu
-  await page.getByPlaceholder(/Tìm tên thiết bị/).fill(`e2e gd08 may ${N}`);
-  const stockRow = page.getByTestId('tb-stock').locator('tbody tr');
+  await page.getByPlaceholder('Tìm thiết bị, công trình, kho').fill(`e2e gd08 may ${N}`);
+  const stockRow = page.locator('[data-testid="tb-table"] tbody[data-place="warehouse"] tr:not(.gr)');
   await expect(stockRow).toHaveCount(1);
   await stockRow.click();
   await page.getByLabel('Nơi chuyển đến').selectOption({ label: CT });
   await page.getByLabel('Số lượng chuyển').fill('2');
   await page.getByTestId('tb-transfer-save').click();
   await expect(page.getByText(/Đã chuyển 2/)).toBeVisible();
-  await expect(page.getByTestId('tb-site').locator('tbody tr', { hasText: TB })).toHaveCount(1);
+  await expect(page.locator('[data-testid="tb-table"] tbody:not([data-place="warehouse"]) tr', { hasText: TB })).toHaveCount(1);
   await page.screenshot({ path: `${SHOTS}/thiet-bi-sau-chuyen-1440.png`, fullPage: true });
 
   const rows = await one(admin.from('equipment').select('location,project_id,quantity').eq('name_id', nameId).is('deleted_at', null));

@@ -11,7 +11,7 @@ import { Combo } from '@/components/ui/combo';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { FilterBar, FilterSelect, HBar, KpiStrip, MiniList, MobileCard, MobileRow, PhoneFilters, SearchBox } from '@/components/ui/data';
 import { Field, Input, MoneyInput, Select } from '@/components/ui/input';
-import { Card, EmptyState, ErrorState, LoadingState, Note, Pill } from '@/components/ui/misc';
+import { Card, EmptyState, ErrorState, LoadingState, Note, Pill, PageHeader } from '@/components/ui/misc';
 import { FormActions, Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { MobileList, PhoneAction } from '@/components/ui/phone';
@@ -184,7 +184,7 @@ function ContractsTab({ ctx, onPay }: { ctx: Ctx; onPay: (h: Subcontract) => voi
   };
   // Thêm mới: lỡ đóng bảng trượt thì chữ đang gõ vẫn còn, bấm Thêm mở lại đúng chỗ. Lưu xong mới xóa trắng.
   const add = () => { if (draft.id) setDraft(blankContract()); setFormOpen(true); };
-  const addBtn = canAdd ? <Button variant="primary" data-testid="hdtp-add" onClick={add}><Icon name="add" />{phone ? 'Thêm hợp đồng' : 'Thêm hợp đồng thầu phụ'}</Button> : null;
+  const addBtn = canAdd ? <Button variant="primary" data-testid="hdtp-add" onClick={add}><Icon name="add" />Thêm hợp đồng</Button> : null;
   const projectSel = <FilterSelect label="Công trình" value={project} onChange={setProject} options={projectFilterOptions(data, years, project)} />;
   const statusSel = <FilterSelect label="Trạng thái" value={status} onChange={setStatus} options={[{ value: 'debt', label: 'Còn nợ' }, { value: 'done', label: 'Đã trả đủ' }]} />;
   const payBtn = (h: Subcontract, debt: number) => (ctx.canPay && debt > 0 ? <Button size="sm" data-testid="hdtp-row-pay" onClick={(e) => { e.stopPropagation(); onPay(h); }}>Trả tiền</Button> : null);
@@ -199,11 +199,10 @@ function ContractsTab({ ctx, onPay }: { ctx: Ctx; onPay: (h: Subcontract) => voi
           {addBtn ? <PhoneAction>{addBtn}</PhoneAction> : null}
         </>
       ) : (
-        <FilterBar>
-          {projectSel}{statusSel}
-          <SearchBox value={q} onChange={setQ} placeholder="Tìm thầu phụ…" />
-          <div className="flex-1" />{addBtn}
-        </FilterBar>
+        <>
+          <PageHeader title="Thầu phụ" actions={addBtn} />
+          <FilterBar><SearchBox value={q} onChange={setQ} placeholder="Tìm thầu phụ, nội dung" />{projectSel}{statusSel}</FilterBar>
+        </>
       )}
       <KpiStrip items={[
         { label: phone ? 'Giá trị hợp đồng' : 'Tổng giá trị hợp đồng', value: formatMoney(T.total), sub: `${rows.length} hợp đồng` },
@@ -228,26 +227,27 @@ function ContractsTab({ ctx, onPay }: { ctx: Ctx; onPay: (h: Subcontract) => voi
         ) : (
           <div className="tbl tbl-tight">
             <table data-testid="hdtp-table">
-              <thead><tr><th style={{ width: 36 }} /><th className="max-lg:hidden">Ngày</th><th>Thầu phụ</th><th>Công trình</th><th className="max-[1399px]:hidden">Nội dung</th><th className="!text-right">Giá trị HĐ</th><th className="!text-right">Đã trả</th><th className="max-xl:hidden" style={{ width: 110 }}>Tỉ lệ trả</th><th className="!text-right">Còn phải trả</th>{ctx.canPay ? <th className="sticky right-0" /> : null}</tr></thead>
+              <thead><tr><th className="w-[1%] col-pc" /><th className="col-pc">Ngày</th><th>Thầu phụ</th><th className="w-[24%]">Công trình</th><th className="w-[24%] col-wide">Nội dung</th><th className="!text-right">Giá trị</th><th className="!text-right">Đã trả</th><th className="col-wide" style={{ width: 120 }}>Tỉ lệ trả</th><th className="!text-right">Còn phải trả</th>{ctx.canPay ? <th className="w-[1%]" /> : null}</tr></thead>
               <tbody>
                 {rows.map(({ h, c }) => (
                   <Fragment key={h.id}>
                     <tr className="cursor-pointer" tabIndex={0} aria-expanded={open === h.id} onClick={() => setOpen(open === h.id ? null : h.id)} onKeyDown={(e) => { if (e.key === 'Enter') setOpen(open === h.id ? null : h.id); }}>
-                      <td><Icon name={open === h.id ? 'expand_more' : 'chevron_right'} className="text-faint" /></td>
-                      <td className="num whitespace-nowrap max-lg:hidden">{formatDate(h.date)}</td>
-                      <td className="whitespace-nowrap"><b className="font-semibold">{data.subcontractorName(h.subcontractor_id)}</b><small className="num block text-muted lg:hidden">{formatDate(h.date)}</small></td>
-                      <td className="max-w-[120px] truncate lg:max-w-[190px]" title={data.projectName(h.project_id)}>{data.projectName(h.project_id)}</td>
-                      <td className="max-w-[160px] truncate text-muted max-[1399px]:hidden" title={h.description ?? ''}>{h.description}</td>
+                      <td className="col-pc"><Icon name={open === h.id ? 'expand_more' : 'chevron_right'} className="text-faint" /></td>
+                      <td className="num col-pc">{formatDate(h.date)}</td>
+                      <td className="max-w-[170px] truncate"><b className="font-semibold">{data.subcontractorName(h.subcontractor_id)}</b><small className="num block text-muted min-[1152px]:hidden">{formatDate(h.date)}</small></td>
+                      <td className="max-w-0 truncate" title={data.projectName(h.project_id)}>{data.projectName(h.project_id)}</td>
+                      <td className="max-w-0 truncate text-muted col-wide" title={h.description ?? ''}>{h.description}</td>
                       <td className="num text-right">{formatMoney(c.total)}</td>
                       <td className="num text-right">{c.paid ? formatMoney(c.paid) : <Dash />}</td>
-                      <td className="max-xl:hidden"><Ratio paid={c.paid} total={c.total} /></td>
+                      <td className="col-wide"><Ratio paid={c.paid} total={c.total} /></td>
                       <td className="text-right whitespace-nowrap">{debtCell(c.debt)}</td>
-                      {ctx.canPay ? <td className="sticky right-0 bg-surface text-right">{payBtn(h, c.debt)}</td> : null}
+                      {ctx.canPay ? <td className="text-right">{payBtn(h, c.debt)}</td> : null}
                     </tr>
                     {open === h.id ? <tr><td colSpan={10} className="!p-0"><ContractDetail ctx={ctx} h={h} debt={c.debt} onEdit={() => edit(h)} /></td></tr> : null}
                   </Fragment>
                 ))}
               </tbody>
+              <tfoot><tr><td className="col-pc" /><td className="col-pc" /><td>{rows.length} hợp đồng</td><td /><td className="col-wide" /><td className="num text-right">{formatMoney(T.total)}</td><td className="num text-right">{formatMoney(T.paid)}</td><td className="col-wide" /><td className="num text-right">{formatMoney(T.debt)}</td>{ctx.canPay ? <td /> : null}</tr></tfoot>
             </table>
           </div>
         )}
@@ -297,13 +297,13 @@ function StatementSheet({ ctx, supplierId, onClose, onPay }: { ctx: Ctx; supplie
       ) : (
         <div className="tbl">
           <table data-testid="dc-table">
-            <thead><tr><th>Ngày</th><th>Công trình</th><th>Nội dung</th><th className="!text-right">Tiền hàng</th><th className="!text-right">Đã trả</th><th className="!text-right">Còn lại</th></tr></thead>
+            <thead><tr><th>Ngày</th><th className="w-[30%]">Công trình</th><th className="w-[24%] col-pc">Nội dung</th><th className="!text-right">Tiền hàng</th><th className="!text-right">Đã trả</th><th className="!text-right">Còn lại</th></tr></thead>
             <tbody>
               {lines.map((l) => (
                 <tr key={l.id}>
                   <td className="num whitespace-nowrap">{formatDate(l.date)}</td>
-                  <td className="max-w-[150px] truncate" title={data.projectName(l.project_id)}>{data.projectName(l.project_id)}</td>
-                  <td className="max-w-[150px] truncate text-muted" title={byId.get(l.id)?.description ?? ''}>{byId.get(l.id)?.description}</td>
+                  <td className="max-w-0 truncate" title={data.projectName(l.project_id)}>{data.projectName(l.project_id)}</td>
+                  <td className="col-pc max-w-0 truncate text-muted" title={byId.get(l.id)?.description ?? ''}>{byId.get(l.id)?.description}</td>
                   <td className="num text-right">{formatMoney(l.amount)}</td>
                   <td className="num text-right">{l.paid ? formatMoney(l.paid) : <Dash />}</td>
                   <td className="text-right">{l.remaining > 0 ? <b className="num text-bad">{formatMoney(l.remaining)}</b> : <Pill tone="good">Đã trả</Pill>}</td>
@@ -374,10 +374,10 @@ function SuppliersTab({ ctx, onPay }: { ctx: Ctx; onPay: (supplierName: string) 
           {ctx.canPay ? <PhoneAction><Button variant="primary" onClick={() => onPay('')}><Icon name="payments" />Trả nhà cung cấp</Button></PhoneAction> : null}
         </>
       ) : (
-        <FilterBar>
-          {projectSel}{statusSel}
-          <SearchBox value={q} onChange={setQ} placeholder="Tìm nhà cung cấp…" />
-        </FilterBar>
+        <>
+          <PageHeader title="Nhà cung cấp" actions={ctx.canPay ? <Button variant="primary" onClick={() => onPay('')}><Icon name="payments" />Trả nhà cung cấp</Button> : null} />
+          <FilterBar><SearchBox value={q} onChange={setQ} placeholder="Tìm nhà cung cấp" />{projectSel}{statusSel}</FilterBar>
+        </>
       )}
       <KpiStrip items={[
         { label: 'Hóa đơn mua nợ', value: formatMoney(T.buy), sub: `${T.count} hóa đơn chưa tích “Đã TT”` },
@@ -399,19 +399,19 @@ function SuppliersTab({ ctx, onPay }: { ctx: Ctx; onPay: (supplierName: string) 
         ) : (
           <div className="tbl">
             <table data-testid="ncc-table">
-              <thead><tr><th>Nhà cung cấp</th><th>Công trình</th><th className="!text-right">HĐ mua nợ</th><th className="!text-right">Tổng mua nợ</th><th className="!text-right">Đã trả</th><th style={{ width: 130 }}>Tỉ lệ trả</th><th className="!text-right">Còn nợ</th><th /></tr></thead>
+              <thead><tr><th>Nhà cung cấp</th><th className="w-[30%] col-pc">Công trình</th><th className="!text-right">Số hóa đơn</th><th className="!text-right">Mua nợ</th><th className="!text-right">Đã trả</th><th className="col-pc" style={{ width: 130 }}>Tỉ lệ trả</th><th className="!text-right">Còn nợ</th><th className="w-[1%]" /></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.supplierId} className="cursor-pointer" tabIndex={0} onClick={() => setStatement(r.supplierId)} onKeyDown={(e) => { if (e.key === 'Enter') setStatement(r.supplierId); }}>
-                    <td className="whitespace-nowrap"><b className="font-semibold">{r.name}</b></td>
-                    <td className="max-w-[240px] truncate">{where(r.projectIds)}</td>
+                    <td className="max-w-[240px] truncate" title={r.name}><b className="font-semibold">{r.name}</b></td>
+                    <td className="col-pc max-w-0 truncate" title={where(r.projectIds)}>{where(r.projectIds)}</td>
                     <td className="num text-right">{r.count}</td>
                     <td className="num text-right">{formatMoney(r.creditInvoices)}</td>
                     <td className="num text-right">{r.paid ? formatMoney(r.paid) : <Dash />}</td>
-                    <td><Ratio paid={r.paid} total={r.creditInvoices} /></td>
+                    <td className="col-pc"><Ratio paid={r.paid} total={r.creditInvoices} /></td>
                     <td className="text-right whitespace-nowrap">{debtCell(r.debt)}</td>
                     <td className="whitespace-nowrap">
-                      <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); setStatement(r.supplierId); }}>Đối chiếu</Button>
+                      <Button size="sm" variant="ghost" className="col-pc" onClick={(e) => { e.stopPropagation(); setStatement(r.supplierId); }}>Đối chiếu</Button>
                       {ctx.canPay ? <Button size="sm" onClick={(e) => { e.stopPropagation(); onPay(r.name); }}>Trả tiền</Button> : null}
                     </td>
                   </tr>

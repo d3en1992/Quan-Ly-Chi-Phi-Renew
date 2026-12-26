@@ -6,122 +6,18 @@ import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { useYears } from '@/app/year';
 import { Button, Icon } from '@/components/ui/button';
-import { Combo } from '@/components/ui/combo';
-import { FilterBar, FilterSelect, MobileCard, MobileRow, Pager, PhoneFilters, PhoneKpis, SearchBox, Segmented, usePaged } from '@/components/ui/data';
-import { Input, MoneyInput, Select } from '@/components/ui/input';
-import { Card, CardHeader, EmptyState, ErrorState, LoadingState, Note, PageHeader, Pill } from '@/components/ui/misc';
+import { FilterBar, FilterSelect, MobileCard, MobileRow, Pager, PhoneFilters, PhoneKpis, SearchBox, usePaged } from '@/components/ui/data';
+import { Card, CardHeader, EmptyState, ErrorState, LoadingState, PageHeader, Pill } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { MobileList, PhoneAction } from '@/components/ui/phone';
 import { allocatedByPayment, inYearLoose, sumOf, toYearFilter } from '@/lib/calc';
 import { formatDate, formatMoney, formatShortMoney } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
 import { copyText } from '@/lib/clipboard';
-import { findByName } from '@/features/expenses/logic';
-import { matchesSearch, todayIso } from '@/features/reports/shared';
-import { KIND_LABEL, MODE_LABEL, useCreateParty, useCreatePayments, usePayData, type PayData, type Payment, type PaymentInput, type PaymentKind } from './api';
-import { autoSubcontractId, blankPayDraft, projectFilterOptions, canEditRow, draftOfPayment, PaymentSheet, paymentZalo, usePayCalc, type PayCalc, type PayDraft } from './shared';
-
-type Row = { date: string; party: string; project: string; amount: number; note: string };
-/** Ngày mặc định = hôm nay (28/11/2026) — dòng thêm sau lấy ngày dòng trên */
-const blankRow = (date = todayIso()): Row => ({ date, party: '', project: '', amount: 0, note: '' });
-const isBlank = (r: Row) => !r.party.trim() && !r.project && !r.amount && !r.note.trim();
-const KINDS: { value: PaymentKind; label: string }[] = (['advance', 'supplier_payment'] as const).map((k) => ({ value: k, label: KIND_LABEL[k]! }));
-
-/** Lưới nhập nhiều phiếu chi một lần (như bảng "Nhập tiền ứng" của app cũ) */
-function EntryGrid({ data, calc }: { data: PayData; calc: PayCalc }) {
-  const toast = useToast();
-  const create = useCreatePayments(), createParty = useCreateParty();
-  const [kind, setKind] = useState<PaymentKind>('advance');
-  const [rows, setRows] = useState<Row[]>(() => [blankRow(), blankRow(), blankRow()]);
-  const [focus, setFocus] = useState(0);
-  const ncc = kind === 'supplier_payment';
-  const parties = useMemo(() => (ncc ? data.suppliers : data.subcontractors).filter((p) => !p.archived), [ncc, data]);
-  const set = (i: number, patch: Partial<Row>) => setRows((rs) => {
-    const old = rs[i]?.date;
-    // Đổi ngày 1 dòng → các dòng trống bên dưới đang cùng ngày cũ đổi theo
-    const next = rs.map((r, j) => (j === i ? { ...r, ...patch } : patch.date !== undefined && j > i && isBlank(r) && r.date === old ? { ...r, date: patch.date } : r));
-    return i === next.length - 1 && !isBlank(next[i]!) ? [...next, blankRow(next[i]!.date || todayIso())] : next;
-  });
-  const filled = rows.filter((r) => !isBlank(r));
-  const total = sumOf(filled, (r) => r.amount);
-
-  // Dòng "còn nợ" theo dòng đang đứng (`_ungRenderDebt`)
-  const cur = rows[focus];
-  const curParty = cur ? findByName(cur.party, parties) : undefined;
-  let debtLine: string | null = null;
-  if (curParty && ncc) {
-    const d = calc.supplier.get(curParty.id)?.debt ?? 0;
-    debtLine = `Còn nợ ${curParty.name}: ${formatMoney(d)} đ${d < 0 ? ' (đang trả trước)' : ''}`;
-  } else if (curParty && cur?.project) {
-    debtLine = `Còn phải trả ${curParty.name} ở ${data.projectName(cur.project)}: ${formatMoney(calc.pairOf(curParty.id, cur.project)?.debt ?? 0)} đ`;
-  } else if (curParty) {
-    debtLine = `Tổng còn phải trả ${curParty.name}: ${formatMoney(sumOf(calc.pairs.filter((p) => p.subcontractorId === curParty.id && p.debt > 0), (p) => p.debt))} đ`;
-  }
-
-  const save = () => {
-    if (create.isPending) return; // Ctrl+Enter 2 lần lúc mạng chậm → 2 phiếu
-    const inputs: PaymentInput[] = [];
-    let lastDate = todayIso();
-    for (const [i, r] of rows.entries()) {
-      if (isBlank(r)) continue;
-      const n = i + 1;
-      const party = findByName(r.party, parties);
-      if (!party) { toast(`Dòng ${n}: ${r.party.trim() ? `"${r.party.trim()}" chưa có trong danh bạ` : `chưa chọn ${ncc ? 'nhà cung cấp' : 'thầu phụ'}`}`, 'error'); setFocus(i); return; }
-      if (!ncc && !r.project) { toast(`Dòng ${n}: chưa chọn công trình`, 'error'); setFocus(i); return; }
-      if (r.amount <= 0) { toast(`Dòng ${n}: chưa nhập số tiền`, 'error'); setFocus(i); return; }
-      lastDate = r.date || lastDate; // ngày trống = lấy ngày dòng trên (dòng đầu = hôm nay)
-      inputs.push({
-        kind, date: lastDate, amount: r.amount, note: r.note, picks: [], mode: ncc && r.project ? 'project' : 'fifo',
-        supplierId: ncc ? party.id : null, subcontractorId: ncc ? null : party.id, projectId: r.project || null,
-        subcontractId: ncc ? null : autoSubcontractId(data, party.id, r.project),
-      });
-    }
-    if (!inputs.length) { toast('Chưa có dòng nào để lưu', 'error'); return; }
-    create.mutate(inputs, {
-      onSuccess: () => { toast(`Đã lưu ${inputs.length} phiếu chi · ${formatMoney(sumOf(inputs, (v) => v.amount))} đ`); setRows([blankRow(), blankRow(), blankRow()]); setFocus(0); },
-      onError: (e) => toast(`Chưa lưu được: ${e.message}`, 'error'),
-    });
-  };
-
-  return (
-    <Card>
-      <CardHeader title="Nhập phiếu chi" sub="nhiều dòng một lần"
-        actions={<><Segmented value={kind} onChange={(k) => { setKind(k); setRows([blankRow(), blankRow(), blankRow()]); setFocus(0); }} options={KINDS} /></>} />
-      <div className="tbl">
-        <table data-testid="pay-grid" style={{ tableLayout: 'fixed', minWidth: 960 }}>
-          <colgroup><col style={{ width: 36 }} /><col style={{ width: 140 }} /><col style={{ width: 210 }} /><col style={{ width: 280 }} /><col style={{ width: 140 }} /><col /></colgroup>
-          <thead><tr><th>#</th><th>Ngày</th><th>{ncc ? 'Nhà cung cấp *' : 'Thầu phụ *'}</th><th>{ncc ? 'Trả cho công trình (không bắt buộc)' : 'Công trình *'}</th><th className="!text-right">Số tiền</th><th>Nội dung</th></tr></thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={i} onFocus={() => setFocus(i)}>
-                <td className="num text-faint">{i + 1}</td>
-                <td className="!p-1"><Input type="date" aria-label={`Ngày dòng ${i + 1}`} value={r.date} onChange={(e) => set(i, { date: e.target.value })} /></td>
-                <td className="!p-1">
-                  <Combo aria-label={`Đối tác dòng ${i + 1}`} placeholder={ncc ? 'NCC…' : 'Thầu phụ…'} value={r.party} onChange={(v) => set(i, { party: v })} items={parties} groupLabel={ncc ? 'Nhà cung cấp' : 'Thầu phụ'}
-                    onCreate={(name) => createParty.mutateAsync({ table: ncc ? 'suppliers' : 'subcontractors', name }).catch((e: Error) => { toast(e.message, 'error'); return ''; })} />
-                </td>
-                <td className="!p-1">
-                  <Select aria-label={`Công trình dòng ${i + 1}`} value={r.project} onChange={(e) => set(i, { project: e.target.value })}>
-                    <option value="">{ncc ? '— Trả theo cục (cũ nhất trước) —' : '— Chọn công trình —'}</option>
-                    {data.projectOptions.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </Select>
-                </td>
-                <td className="!p-1"><MoneyInput aria-label={`Số tiền dòng ${i + 1}`} value={r.amount} onChange={(v) => set(i, { amount: v })} /></td>
-                <td className="!p-1"><Input aria-label={`Nội dung dòng ${i + 1}`} value={r.note} onChange={(e) => set(i, { note: e.target.value })}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save(); }} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex flex-wrap items-center gap-3 border-t border-line-soft px-4 py-2.5 text-[13px]">
-        <span className="min-w-0 flex-1 text-muted" data-testid="pay-grid-debt">{debtLine ?? (ncc ? 'Chọn NCC để xem còn nợ. Ngày để trống = ngày dòng trên (dòng đầu = hôm nay).' : 'Chọn thầu phụ + công trình để xem còn phải trả. Ngày mặc định hôm nay; để trống = ngày dòng trên.')}</span>
-        {filled.length ? <span className="text-muted">Tổng <b className="num text-fg">{formatMoney(total)}</b></span> : null}
-        <Button variant="primary" data-testid="pay-grid-save" disabled={create.isPending || !filled.length} onClick={save}><Icon name="save" />{create.isPending ? 'Đang lưu…' : `Lưu ${filled.length || ''} phiếu`}</Button>
-      </div>
-    </Card>
-  );
-}
+import { matchesSearch } from '@/features/reports/shared';
+import { KIND_LABEL, MODE_LABEL, usePayData, type Payment } from './api';
+import { EntryGrid } from './EntryGrid';
+import { blankPayDraft, projectFilterOptions, canEditRow, draftOfPayment, PaymentSheet, paymentZalo, usePayCalc, type PayDraft } from './shared';
 
 export function PaymentsPage() {
   const phone = useLayoutMode() === 'phone';
@@ -180,10 +76,7 @@ export function PaymentsPage() {
   const kindSel = <FilterSelect label="Loại" value={kind} onChange={setKind} options={[{ value: 'tp', label: KIND_LABEL.advance! }, { value: 'supplier_payment', label: KIND_LABEL.supplier_payment! }]} />;
   const projectSel = <FilterSelect label="Công trình" value={project} onChange={setProject} options={projOpts} />;
   const filters = (
-    <FilterBar>
-      {kindSel}{projectSel}
-      <SearchBox value={q} onChange={setQ} placeholder="Tìm thầu phụ, NCC…" />
-    </FilterBar>
+    <FilterBar><SearchBox value={q} onChange={setQ} placeholder="Tìm thầu phụ, NCC, nội dung" />{kindSel}{projectSel}</FilterBar>
   );
 
   if (phone) {
@@ -213,19 +106,21 @@ export function PaymentsPage() {
 
   return (
     <>
-      <PageHeader title="Phiếu Chi" sub="Phiếu chi trả thầu phụ và trả nợ nhà cung cấp"
-        actions={<>
-          {canAdd ? <Button data-testid="pay-add" onClick={() => { setNccOnly(true); setDraft(blankPayDraft({ kind: 'supplier_payment', mode: 'manual' })); }}><Icon name="checklist" />Trả NCC theo hóa đơn…</Button> : null}
-        </>} />
+      <PageHeader title="Phiếu chi" actions={canAdd ? (
+        <>
+          <Button data-testid="pay-add" onClick={() => { setNccOnly(true); setDraft(blankPayDraft({ kind: 'supplier_payment', mode: 'manual' })); }}><Icon name="checklist" />Trả NCC theo hóa đơn</Button>
+          <Button variant="primary" data-testid="pay-add-one" onClick={() => setDraft(blankPayDraft())}><Icon name="add" />Thêm phiếu chi</Button>
+        </>
+      ) : null} />
       {canAdd ? <EntryGrid data={data} calc={calc} /> : null}
       {filters}
       <Card>
-        <CardHeader title="Lịch sử phiếu chi" sub={summary} />
+        <CardHeader title="Phiếu chi đã lưu" sub={summary} />
         {rows.length === 0 ? <EmptyState icon="account_balance_wallet" title="Chưa có phiếu chi trong kỳ này" /> : (
           <>
             <div className="tbl">
               <table data-testid="pay-history">
-                <thead><tr><th>Ngày</th><th>Loại</th><th>Thầu phụ / NCC</th><th>Công trình</th><th>Nội dung</th><th className="!text-right">Số tiền</th><th /></tr></thead>
+                <thead><tr><th>Ngày</th><th>Loại</th><th>Thầu phụ / NCC</th><th className="w-[26%]">Công trình</th><th className="w-[26%] col-pc">Nội dung</th><th className="!text-right">Số tiền</th><th className="w-[1%]" /></tr></thead>
                 <tbody>
                   {paged.slice.map((p) => {
                     const ncc = p.kind === 'supplier_payment';
@@ -233,10 +128,10 @@ export function PaymentsPage() {
                     return (
                       <tr key={p.id} className="cursor-pointer" tabIndex={0} onClick={() => open(p)} onKeyDown={(e) => { if (e.key === 'Enter') open(p); }}>
                         <td className="num whitespace-nowrap">{formatDate(p.date)}</td>
-                        <td className="whitespace-nowrap"><Pill tone={ncc ? 'neutral' : 'accent'}>{KIND_LABEL[p.kind] ?? p.kind}</Pill>{p.closure_id ? <> <Pill tone="good">Tất toán</Pill></> : null}</td>
-                        <td className="whitespace-nowrap"><b className="font-semibold">{data.partyName(p)}</b></td>
-                        <td className="max-w-[260px] truncate" title={ncc ? MODE_LABEL[p.allocation_mode] : undefined}>{where(p)}{rest > 0 ? <small className="ml-1 text-warn">chưa chia {formatMoney(rest)}</small> : null}</td>
-                        <td className="max-w-[260px] truncate text-muted" title={p.note ?? ''}>{p.note}</td>
+                        <td className="whitespace-nowrap"><Pill tone={ncc ? 'neutral' : 'accent'}>{ncc ? 'Trả NCC' : KIND_LABEL[p.kind] ?? p.kind}</Pill>{p.closure_id ? <span className="col-wide"> <Pill tone="good">Tất toán</Pill></span> : null}</td>
+                        <td className="max-w-[180px] truncate" title={data.partyName(p)}><b className="font-semibold">{data.partyName(p)}</b></td>
+                        <td className="max-w-0 truncate" title={ncc ? MODE_LABEL[p.allocation_mode] : undefined}>{where(p)}{rest > 0 ? <small className="ml-1 text-warn">chưa chia {formatMoney(rest)}</small> : null}</td>
+                        <td className="col-pc max-w-0 truncate text-muted" title={p.note ?? ''}>{p.note}</td>
                         <td className="num text-right whitespace-nowrap">{formatMoney(p.amount)}</td>
                         <td className="text-right whitespace-nowrap"><AttachmentsButton target={{ bucket: 'documents', table: 'payments', id: p.id }} paths={p.attachment_paths} canEdit={canEditRow(access, 'payments', p.created_by)} label="Ảnh / tệp phiếu chi" /><Button size="icon" variant="ghost" aria-label="Copy Zalo phiếu chi" title="Copy tin nhắn Zalo" onClick={(e) => { e.stopPropagation(); void zalo(p); }}><Icon name="chat" /></Button></td>
                       </tr>
@@ -245,11 +140,10 @@ export function PaymentsPage() {
                 </tbody>
               </table>
             </div>
-            <Pager {...paged} />
+            {rows.length > 50 ? <div className="border-t border-line-soft px-4 py-2"><Pager {...paged} /></div> : null}
           </>
         )}
       </Card>
-      <Note>Trả nợ NCC không cần chọn công trình: app tự chia vào hóa đơn mua nợ cũ nhất trước. Muốn trả riêng một công trình thì chọn ở cột “Trả cho công trình”; muốn tích từng hóa đơn thì bấm “Trả NCC theo hóa đơn…”.</Note>
       {sheet}
     </>
   );

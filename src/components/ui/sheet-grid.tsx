@@ -412,10 +412,13 @@ export function useSheetGrid<T>(o: SheetOptions<T>) {
   };
 }
 
+/** Ô chữ trong lưới (chung mọi lưới): lấp kín ô, máy tính bảng cao hơn và chữ 16px để iPad không tự phóng to */
+export const sheetInputClass = 'block h-[38px] w-full min-w-0 truncate bg-transparent px-2.5 text-[14px] text-fg outline-none placeholder:text-faint max-lg:h-[46px] max-lg:text-[16px]';
+
 /** Lớp tô ô theo vùng chọn (dùng chung để 2 bảng nhìn giống nhau) */
 export function sheetCellClass(g: { inRange: boolean; multi: boolean; active: boolean; fill: boolean; wrong?: boolean }): string {
   return [
-    'relative !p-0 border-r border-line-soft last:border-r-0',
+    'relative !h-[38px] !p-0 border-r border-line-soft last:border-r-0 max-lg:!h-[46px]',
     g.inRange && g.multi ? '!bg-accent-soft' : '',
     g.fill ? '!bg-accent-soft outline-1 outline-dashed -outline-offset-1 outline-accent' : '',
     g.wrong ? '!bg-bad-soft' : '',

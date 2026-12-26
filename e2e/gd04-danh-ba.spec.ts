@@ -45,7 +45,7 @@ test('Thêm công nhân có SĐT + CCCD: Admin thấy đủ, Kế toán thấy b
   await login(admin, 'e2e.admin');
   await admin.goto('/danh-ba');
   await admin.getByRole('tab', { name: 'CÔNG NHÂN' }).click();
-  await admin.getByRole('button', { name: 'Thêm', exact: true }).click();
+  await admin.getByRole('button', { name: /^(person_add)?\s*Thêm (công nhân|thầu phụ)$/ }).click();
   await admin.getByLabel('Tên gọi (trong sổ chấm công) *').fill(name);
   await admin.getByLabel('Số điện thoại', { exact: true }).fill('0912345678');
   await admin.getByLabel('Số CCCD').fill('079188012345');
@@ -87,7 +87,7 @@ test('Thầu phụ tích "Cũng làm công nhân" → tạo / nối công nhân,
   await page.goto('/danh-ba');
   const sub = `E2E TP ${Date.now() % 100000}`, worker = `E2E CN ${Date.now() % 100000}`;
   await page.getByRole('tab', { name: 'THẦU PHỤ' }).click();
-  await page.getByRole('button', { name: 'Thêm', exact: true }).click();
+  await page.getByRole('button', { name: /^(person_add)?\s*Thêm (công nhân|thầu phụ)$/ }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByLabel('Tên thầu phụ *').fill(sub);
   await sheet.getByLabel('Cũng làm công nhân (lâu lâu qua làm, có tên trong sổ chấm công)').check();

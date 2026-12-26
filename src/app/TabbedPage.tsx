@@ -1,9 +1,9 @@
 // Khung tab có tab con (Chi Phí, Thầu Phụ & NCC, Thu & Lãi, Định Mức, Cài Đặt).
 // Đường dẫn /<tab>/<tab con>; chặn quyền theo TỪNG tab con; còn 1 tab con thì không hiện dải tab con.
 // Mở /<tab> → tab con mở lần trước (nếu còn quyền) hoặc tab con đầu tiên được thấy.
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { SubTabs } from '@/components/ui/misc';
+import { PageHead, PageHeadSlot, pageLabel, SubTabs } from '@/components/ui/misc';
 import { BlockedPage, DesktopOnlyPage, NotFoundPage } from '@/features/placeholder/pages';
 import { useAccess } from './auth';
 import { canSeeModule, defaultSub, subPath, visibleSubs, type NavItem } from './nav';
@@ -41,6 +41,7 @@ export function TabbedPage({ item, render }: { item: NavItem; render: (subKey: s
   const navigate = useNavigate();
   const phone = useLayoutMode() === 'phone';
   const { sub: slug } = useParams();
+  const [head, setHead] = useState<HTMLElement | null>(null);
   const sub = item.subs?.find((s) => s.slug === slug);
   const allowed = !!sub && canSeeModule(access.permissions, sub.module);
   const locked = phone && !!sub?.desktopOnly;
@@ -56,8 +57,10 @@ export function TabbedPage({ item, render }: { item: NavItem; render: (subKey: s
     const to = subs.find((s) => s.key === key);
     if (to) navigate(subPath(item, to));
   };
+  const slot = phone ? null : { el: head };
   return (
-    <>
+    <PageHeadSlot.Provider value={slot}>
+      {phone ? null : <PageHead title={pageLabel(item.label)}><div ref={setHead} className="flex flex-wrap items-center gap-2 empty:hidden" data-testid="page-actions" /></PageHead>}
       {subs.length > 1 ? (
         <div data-testid="tab-subs" className="max-sm:contents">
           <SubTabs
@@ -68,6 +71,6 @@ export function TabbedPage({ item, render }: { item: NavItem; render: (subKey: s
         </div>
       ) : null}
       {render(sub.key, go)}
-    </>
+    </PageHeadSlot.Provider>
   );
 }

@@ -114,7 +114,7 @@ export function ExportPage() {
   };
 
   const header = (
-    <PageHeader title="Xuất Dữ Liệu" sub="Chọn loại dữ liệu, công trình, thời gian → file Excel có trình bày"
+    <PageHeader title="Xuất dữ liệu"
       actions={<>
         <Button onClick={() => setHistOpen(true)}><Icon name="history" />Đã xuất gần đây</Button>
         <Button onClick={() => void doPreview()} disabled={!!blocked || !store}><Icon name="visibility" />Xem trước</Button>

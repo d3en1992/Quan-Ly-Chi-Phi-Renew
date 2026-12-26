@@ -171,7 +171,7 @@ test('Chỉ xem: thấy tiến độ, không sửa được', async ({ page }) =
   await login(page, 'e2e.cx');
   await page.goto(`/tien-do?project=${projectId}`);
   // tài khoản Chỉ xem có thể không được giao công trình test → thấy trang nhưng không có nút sửa
-  await expect(page.getByText('Tính năng phụ: theo dõi kế hoạch thi công')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Tiến độ|Định mức/ }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Thêm việc' })).toHaveCount(0);
   await expect(page.locator('select[aria-label^="% xong"]')).toHaveCount(0);
 });

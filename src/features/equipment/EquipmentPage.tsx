@@ -91,10 +91,10 @@ function AddSheet({ data, open, onClose, at = '' }: { data: EquipData; open: boo
 }
 
 /** Bảng trượt của 1 dòng: Luân chuyển · Sửa · Xóa (chỉ trong kho) */
-function RowSheet({ data, row, canEdit, onClose }: { data: EquipData; row: Equipment; canEdit: boolean; onClose: () => void }) {
+function RowSheet({ data, row, canEdit, start = 'transfer', onClose }: { data: EquipData; row: Equipment; canEdit: boolean; /** Mở sẵn phần Chuyển hay phần Sửa */ start?: 'transfer' | 'edit'; onClose: () => void }) {
   const toast = useToast();
   const transfer = useTransferEquipment(), edit = useEditEquipment(), del = useDeleteEquipment();
-  const [mode, setMode] = useState<'transfer' | 'edit'>('transfer');
+  const [mode, setMode] = useState<'transfer' | 'edit'>(start);
   const [place, setPlace] = useState('');
   const [moveQty, setMoveQty] = useState(String(row.quantity));
   const [date, setDate] = useState(todayIso());
@@ -227,6 +227,8 @@ export function EquipmentPage() {
   const data = query.data;
   const [q, setQ] = useState('');
   const [cond, setCond] = useState('');
+  const [place, setPlace] = useState('');
+  const [startMode, setStartMode] = useState<'transfer' | 'edit'>('transfer');
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [pickTransfer, setPickTransfer] = useState(false);
@@ -255,7 +257,7 @@ export function EquipmentPage() {
   if (query.isLoading) return <LoadingState />;
   if (query.error || !data || !view) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
   const openRow = openId ? data.rows.find((r) => r.id === openId) : undefined;
-  const filtered = !!q.trim() || !!cond;
+  const filtered = !!q.trim() || !!cond || !!place;
   const actions = canAdd ? (
     <>
       <Button data-testid="tb-transfer" onClick={() => setPickTransfer(true)}><Icon name="swap_horiz" />Chuyển thiết bị</Button>
@@ -265,12 +267,12 @@ export function EquipmentPage() {
   const sheets = (
     <>
       {adding ? <AddSheet data={data} open onClose={() => setAdding(false)} /> : null}
-      {openRow ? <RowSheet key={openRow.id} data={data} row={openRow} canEdit={canEditRow(access, 'equipment', openRow.created_by)} onClose={() => setOpenId(null)} /> : null}
+      {openRow ? <RowSheet key={openRow.id} start={startMode} data={data} row={openRow} canEdit={canEditRow(access, 'equipment', openRow.created_by)} onClose={() => setOpenId(null)} /> : null}
       <Sheet open={pickTransfer} onOpenChange={setPickTransfer} title="Chọn thiết bị cần chuyển">
         <div className="grid gap-2">
           <SearchBox value={q} onChange={setQ} placeholder="Tìm tên thiết bị, công trình, kho…" />
           <MobileList>{[...view.site, ...view.stock].slice(0, 60).map((r) => (
-            <MobileCard key={r.id} onClick={() => { setPickTransfer(false); setOpenId(r.id); }}>
+            <MobileCard key={r.id} onClick={() => { setPickTransfer(false); setStartMode('transfer'); setOpenId(r.id); }}>
               <MobileRow><b className="truncate">{data.nameOf(r.name_id)}</b><span className="num">× {qty(r.quantity)}</span></MobileRow>
               <MobileRow meta><span className="truncate">{data.placeName(r)}{r.note ? ` · ${r.note}` : ''}</span><CondPill c={r.condition} /></MobileRow>
             </MobileCard>
@@ -281,12 +283,19 @@ export function EquipmentPage() {
     </>
   );
 
+  const openAt = (id: string, mode: 'transfer' | 'edit' = 'transfer') => { setStartMode(mode); setOpenId(id); };
+  /** Gom theo nơi để: từng công trình, rồi Kho thiết bị, Kho giàn giáo (cả điện thoại lẫn máy tính) */
+  const allPlaces = [...view.groups.map((g) => ({ key: g.projectId, title: data.projectName(g.projectId), rows: g.rows })),
+    ...(['warehouse', 'scaffold'] as const).map((k) => ({ key: k as string, title: WAREHOUSE[k], rows: view.stock.filter((r) => r.location === k) }))].filter((g) => g.rows.length);
+  const places = allPlaces.filter((g) => !place || g.key === place);
+  const placeOpts = [{ value: 'warehouse', label: WAREHOUSE.warehouse }, { value: 'scaffold', label: WAREHOUSE.scaffold },
+    ...[...new Set(data.rows.filter((r) => r.location === 'project').map((r) => r.project_id!))].map((id) => ({ value: id, label: data.projectName(id), group: 'Công trình' })).sort((a, b) => a.label.localeCompare(b.label, 'vi'))];
+
   if (phone) {
-    const places = [...view.groups.map((g) => ({ key: g.projectId, title: data.projectName(g.projectId), rows: g.rows })),
-      ...(['warehouse', 'scaffold'] as const).map((k) => ({ key: k as string, title: WAREHOUSE[k], rows: view.stock.filter((r) => r.location === k) }))].filter((g) => g.rows.length);
     return (
       <>
-        <PhoneFilters active={cond ? 1 : 0} onClear={() => setCond('')} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm thiết bị, nơi để" />}>
+        <PhoneFilters active={[cond, place].filter(Boolean).length} onClear={() => { setCond(''); setPlace(''); }} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm thiết bị, nơi để" />}>
+          <FilterSelect label="Nơi để" value={place} onChange={setPlace} options={placeOpts} />
           <FilterSelect label="Tình trạng" value={cond} onChange={setCond} options={CONDITION_OPTS} />
         </PhoneFilters>
         <div data-testid="tb-phone-sub"><PhoneKpis items={[
@@ -316,73 +325,50 @@ export function EquipmentPage() {
 
   return (
     <>
-      <PageHeader title="Thiết Bị" sub="Thiết bị tại công trình, Kho thiết bị, Kho giàn giáo" actions={<>{actions}</>} />
+      <PageHeader title="Thiết bị" actions={actions} />
       <FilterBar>
-        <SearchBox value={q} onChange={setQ} placeholder="Tìm tên thiết bị hoặc công trình (không dấu cũng được)…" className="min-w-[260px] flex-1 sm:max-w-[440px]" />
+        <SearchBox value={q} onChange={setQ} placeholder="Tìm thiết bị, công trình, kho" />
+        <FilterSelect label="Nơi để" value={place} onChange={setPlace} options={placeOpts} />
         <FilterSelect label="Tình trạng" value={cond} onChange={setCond} options={CONDITION_OPTS} />
       </FilterBar>
       <KpiStrip items={[
-        { label: 'Tại công trình', value: qty(view.kpi.site), sub: 'món' },
+        { label: 'Tại công trình', value: qty(view.kpi.site) },
         { label: 'Kho thiết bị', value: qty(view.kpi.warehouse) },
         { label: 'Kho giàn giáo', value: qty(view.kpi.scaffold) },
         { label: 'Cần sửa / bảo trì', value: qty(view.kpi.broken), tone: view.kpi.broken > 0 ? 'neg' : '' },
       ]} />
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Card>
-          <CardHeader title="Tại công trình" sub="gom theo công trình" />
-          {view.site.length === 0 ? <EmptyState icon="build" title={filtered ? 'Không có thiết bị khớp' : 'Chưa có thiết bị ở công trình'} /> : (
-            <div className="tbl" data-testid="tb-site">
-              <table>
-                <thead><tr><th>Tên thiết bị</th><th className="!text-right">SL</th><th>Tình trạng</th><th>Thông tin máy</th><th>Ngày</th></tr></thead>
-                <tbody>
-                  {view.groups.map((g) => (
-                    <FragmentGroup key={g.projectId} title={data.projectName(g.projectId)} total={sumQty(g.rows)}>
-                      {g.rows.map((r) => (
-                        <tr key={r.id} className="cursor-pointer" onClick={() => setOpenId(r.id)}>
-                          <td><b className="font-semibold">{data.nameOf(r.name_id)}</b></td>
-                          <td className="num text-right">{qty(r.quantity)}</td>
-                          <td><CondPill c={r.condition} /></td>
-                          <td className="text-muted">{r.note}</td>
-                          <td className="num">{formatDate(r.date)}</td>
-                        </tr>
-                      ))}
-                    </FragmentGroup>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-        <Card>
-          <CardHeader title="Trong kho" />
-          {view.stock.length === 0 ? <EmptyState icon="warehouse" title={filtered ? 'Không có thiết bị khớp' : 'Kho đang trống'} /> : (
-            <div className="tbl" data-testid="tb-stock">
-              <table>
-                <thead><tr><th>Tên</th><th>Kho</th><th className="!text-right">SL</th></tr></thead>
-                <tbody>
-                  {view.stock.map((r) => (
-                    <tr key={r.id} className="cursor-pointer" onClick={() => setOpenId(r.id)}>
-                      <td>{data.nameOf(r.name_id)}{r.note ? <span className="block text-[11.5px] text-faint">{r.note}</span> : null}{r.condition !== 'working' ? <span className="ml-1.5"><CondPill c={r.condition} /></span> : null}</td>
-                      <td><Pill tone={r.location === 'scaffold' ? 'warn' : 'neutral'}>{WAREHOUSE[r.location as 'warehouse' | 'scaffold']}</Pill></td>
+      <Card>
+        {places.length === 0 ? <EmptyState icon="build" title={filtered ? 'Không có thiết bị khớp' : 'Chưa có thiết bị'} /> : (
+          <div className="tbl" data-testid="tb-table">
+            <table>
+              <thead><tr><th className="w-[34%]">Tên thiết bị</th><th className="!text-right">Số lượng</th><th>Tình trạng</th><th className="w-[26%] col-pc">Thông tin máy</th><th>Từ ngày</th><th className="w-[1%]" /></tr></thead>
+              {places.map((g) => (
+                <tbody key={g.key} data-place={g.key}>
+                  <tr className="gr"><td colSpan={6}>{g.title} <span className="num font-normal text-muted">· {qty(sumQty(g.rows))} món</span></td></tr>
+                  {g.rows.map((r) => (
+                    <tr key={r.id} className="cursor-pointer" tabIndex={0} onClick={() => openAt(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') openAt(r.id); }}>
+                      <td className="max-w-0 truncate"><b className="font-semibold">{data.nameOf(r.name_id)}</b></td>
                       <td className="num text-right">{qty(r.quantity)}</td>
+                      <td><CondPill c={r.condition} /></td>
+                      <td className="col-pc max-w-0 truncate text-muted" title={r.note ?? ''}>{r.note}</td>
+                      <td className="num">{r.date ? formatDate(r.date) : ''}</td>
+                      <td className="text-right">
+                        {canEditRow(access, 'equipment', r.created_by) ? (
+                          <span className="inline-flex gap-1.5">
+                            <Button size="sm" onClick={(e) => { e.stopPropagation(); openAt(r.id, 'edit'); }}>Sửa</Button>
+                            <Button size="sm" onClick={(e) => { e.stopPropagation(); openAt(r.id, 'transfer'); }}>Chuyển</Button>
+                          </span>
+                        ) : null}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-      </div>
+              ))}
+            </table>
+          </div>
+        )}
+      </Card>
       {sheets}
-    </>
-  );
-}
-
-function FragmentGroup({ title, total, children }: { title: string; total: number; children: React.ReactNode }) {
-  return (
-    <>
-      <tr className="[&>td]:bg-surface-2"><td colSpan={5} className="!py-1.5 text-[12px] font-semibold text-muted">{title} · <span className="num">{qty(total)}</span> món</td></tr>
-      {children}
     </>
   );
 }

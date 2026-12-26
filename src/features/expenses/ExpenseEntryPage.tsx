@@ -1,11 +1,11 @@
 // Tab NHẬP CHI PHÍ (PAGES.nhap của mẫu): NHẬP NHANH (lưới kiểu Excel + hóa đơn trong ngày) · HÓA ĐƠN CHI TIẾT. (AI đọc ảnh nằm ở tab Trợ lý AI riêng.)
 // Điện thoại: màn Nhập tay (MP.nhap) ở PhoneEntry.tsx.
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from '@/components/ui/button';
 import { Money } from '@/components/ui/data';
-import { Card, EmptyState, ErrorState, LoadingState, PageHeader, Pill, SubTabs } from '@/components/ui/misc';
+import { Card, CardHeader, EmptyState, ErrorState, LoadingState, PageHeader, Pill, SubTabs } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { sumAmounts } from '@/lib/calc';
 import { formatMoney } from '@/lib/format';
@@ -36,35 +36,30 @@ function DayInvoices({ date, expenses, lists, onOpen }: { date: string; expenses
   const total = sumAmounts(rows.map((r) => r.amount));
   return (
     <Card>
-      <header className="flex flex-wrap items-center gap-2.5 border-b border-line-soft px-4 py-3">
-        <h3 className="m-0 text-sm font-bold">Hóa đơn trong ngày</h3>
-        <small className="num text-muted" data-testid="day-date">{isoToVn(date)}</small>
-        <div className="flex-1" />
-        <small className="text-muted">Bấm một dòng để sửa</small>
-      </header>
+      <CardHeader title="Hóa đơn trong ngày" sub={<><span className="num" data-testid="day-date">{isoToVn(date)}</span>, bấm một dòng để sửa</>} />
       {rows.length === 0 ? <EmptyState icon="receipt_long" title={`Ngày ${isoToVn(date)} chưa có hóa đơn nào`}>Lưu ở lưới phía trên thì hóa đơn hiện ở đây.</EmptyState> : (
         <div className="tbl">
           <table data-testid="day-table">
             <thead>
-              <tr><th>Loại chi phí</th><th>Công trình</th><th>Nội dung</th><th>Người lập phiếu</th><th>Nhà cung cấp</th><th>Thanh toán</th><th>Nguồn</th><th className="!text-right">Số tiền</th></tr>
+              <tr><th>Loại chi phí</th><th className="w-[22%]">Công trình</th><th className="w-[30%]">Nội dung</th><th className="col-pc">Người lập</th><th className="col-pc">Nhà cung cấp</th><th>Thanh toán</th><th className="col-wide">Nguồn</th><th className="!text-right">Số tiền</th></tr>
             </thead>
             <tbody>
               {rows.map((e) => (
                 <tr key={e.id} className="cursor-pointer" tabIndex={0} onClick={() => onOpen(e)} onKeyDown={(ev) => { if (ev.key === 'Enter') onOpen(e); }}>
-                  <td className="whitespace-nowrap">{lists.nameOf(e.expense_type_id) || 'Chưa phân loại'}</td>
-                  <td className="whitespace-nowrap">{lists.nameOf(e.project_id) || '—'}</td>
-                  <td className="max-w-[300px] min-w-[150px] truncate text-muted" title={e.description}>{e.description}</td>
-                  <td className="whitespace-nowrap">{lists.nameOf(e.buyer_id)}</td>
-                  <td className="whitespace-nowrap">{lists.nameOf(e.supplier_id)}</td>
+                  <td><b className="font-semibold">{lists.nameOf(e.expense_type_id) || 'Chưa phân loại'}</b></td>
+                  <td className="max-w-0 truncate" title={lists.nameOf(e.project_id)}>{lists.nameOf(e.project_id) || '—'}</td>
+                  <td className="max-w-0 truncate text-muted" title={e.description}>{e.description}</td>
+                  <td className="col-pc">{lists.nameOf(e.buyer_id)}</td>
+                  <td className="col-pc max-w-[170px] truncate">{lists.nameOf(e.supplier_id)}</td>
                   <td>{e.paid_at_purchase ? <Pill tone="good">Đã trả</Pill> : <Pill tone="warn">Mua nợ</Pill>}</td>
-                  <td className="whitespace-nowrap text-muted">{SOURCE_SHORT[e.source] ?? e.source}<HasPhotoMark path={e.receipt_image_path} /></td>
+                  <td className="col-wide text-muted">{SOURCE_SHORT[e.source] ?? e.source}<HasPhotoMark path={e.receipt_image_path} /></td>
                   <td className="text-right"><Money value={e.amount} /></td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr className="font-bold [&>td]:bg-surface-2">
-                <td colSpan={7}>Tổng <span data-testid="day-count">{rows.length}</span> hóa đơn</td>
+                <td>Tổng <span data-testid="day-count">{rows.length}</span> hóa đơn</td><td /><td /><td className="col-pc" /><td className="col-pc" /><td /><td className="col-wide" />
                 <td className="text-right" data-testid="day-total"><Money value={total} /></td>
               </tr>
             </tfoot>
@@ -76,7 +71,7 @@ function DayInvoices({ date, expenses, lists, onOpen }: { date: string; expenses
 }
 
 /** Tab HÓA ĐƠN CHI TIẾT: nhiều dòng vật tư trong một hóa đơn */
-function DetailInvoice({ lists, expenses, onSavedDate }: { lists: Lists; expenses: readonly EntryExpense[]; onSavedDate: (iso: string) => void }) {
+function DetailInvoice({ lists, expenses, onSavedDate, tabs }: { tabs?: ReactNode; lists: Lists; expenses: readonly EntryExpense[]; onSavedDate: (iso: string) => void }) {
   const toast = useToast();
   const create = useCreateExpenses();
   const lineHistory = useLineHistory(true);
@@ -113,17 +108,14 @@ function DetailInvoice({ lists, expenses, onSavedDate }: { lists: Lists; expense
 
   return (
     <Card>
-      <header className="flex flex-wrap items-center gap-2.5 border-b border-line-soft px-4 py-3">
-        <h3 className="m-0 text-sm font-bold">Hóa đơn chi tiết</h3>
-        <small className="text-muted">Nhiều dòng vật tư trong một hóa đơn</small>
+      <header className="flex min-h-[52px] flex-wrap items-center gap-2 border-b border-line-soft px-4 py-2">
+        {tabs}
         <div className="flex-1" />
+        <Button variant="ghost" onClick={() => { setDraft(blankInvoice(today(), true)); setBad([]); }}><Icon name="restart_alt" />Làm lại</Button>
+        <Button variant="primary" data-testid="detail-save" disabled={create.isPending} onClick={save}><Icon name="save" />{create.isPending ? 'Đang lưu…' : 'Lưu hóa đơn'}</Button>
       </header>
       <div className="grid gap-3 p-4" onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } }}>
         <InvoiceFields draft={draft} setDraft={setDraft} lists={lists} suggestions={suggestions} descriptions={descriptions} bad={bad} onSave={save} />
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button onClick={() => { setDraft(blankInvoice(today(), true)); setBad([]); }}><Icon name="restart_alt" />Làm lại</Button>
-          <Button variant="primary" data-testid="detail-save" disabled={create.isPending} onClick={save}><Icon name="save" />{create.isPending ? 'Đang lưu…' : 'Lưu hóa đơn'}</Button>
-        </div>
       </div>
       <DuplicateDialog hits={dups?.hits ?? null} lists={lists} busy={create.isPending} onCancel={() => setDups(null)} onConfirm={() => { if (dups) doSave(dups.input); }} />
     </Card>
@@ -155,19 +147,19 @@ export function ExpenseEntryPage() {
   if (mode === 'phone') {
     return <><PhoneEntry lists={lists} expenses={expenses} canAdd={canAdd} today={todayIso} onOpen={setEditing} />{sheet}</>;
   }
+  const seg = <SubTabs seg tabs={TABS} value={tab} onChange={setTab} />;
   return (
     <>
       {header}
-      <SubTabs tabs={TABS} value={tab} onChange={setTab} />
       {!canAdd ? <Card><EmptyState icon="lock" title="Tài khoản chỉ được xem">Bạn xem được hóa đơn trong ngày bên dưới; muốn nhập cần quyền Nhập ở mục Nhập Chi Phí.</EmptyState></Card> : null}
       {tab === 'quick' ? (
         <>
-          {canAdd ? <QuickGrid lists={lists} expenses={expenses} today={todayIso} onActiveDate={onActiveDate} /> : null}
+          {canAdd ? <QuickGrid lists={lists} expenses={expenses} today={todayIso} onActiveDate={onActiveDate} tabs={seg} /> : null}
           <DayInvoices date={activeDate} expenses={expenses} lists={lists} onOpen={setEditing} />
         </>
       ) : (
         <>
-          {canAdd ? <DetailInvoice lists={lists} expenses={expenses} onSavedDate={setActiveDate} /> : null}
+          {canAdd ? <DetailInvoice lists={lists} expenses={expenses} onSavedDate={setActiveDate} tabs={seg} /> : null}
           <DayInvoices date={activeDate} expenses={expenses} lists={lists} onOpen={setEditing} />
         </>
       )}

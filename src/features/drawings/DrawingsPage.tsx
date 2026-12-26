@@ -28,7 +28,7 @@ const usd = (n: number) => usdNum(n) + ' USD';
 const dateTime = (iso: string) => `${formatDate(iso)} ${new Date(iso).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`;
 
 function Header({ title, sub, actions }: { title: string; sub: string; actions?: ReactNode }) {
-  return <div className="hidden sm:block"><PageHeader title={title} sub={sub} actions={actions} /></div>;
+  return <PageHeader title={title} sub={sub} actions={actions} />;
 }
 
 // ============ Chức năng ============
