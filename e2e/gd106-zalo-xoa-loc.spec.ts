@@ -105,3 +105,17 @@ test('Zalo phiếu ứng thầu phụ ghi lần ứng, tổng đã ứng', async
   expect(clip).toMatch(/Ứng thầu phụ lần \d+/);
   expect(clip).toMatch(/Ứng lần \d+: [\d.]+ đ/);
 });
+
+test('Điện thoại: mỗi phiếu chi có nút copy Zalo, bấm không mở phiếu', async ({ page }) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await login(page);
+  await page.goto('/thau-phu/phieu-chi');
+  const btn = page.locator('[data-mobile-card]', { hasText: 'Trả thầu phụ' }).first().getByRole('button', { name: 'Copy Zalo phiếu chi' });
+  await btn.click();
+  await expect(page.getByText('Đã chép — dán vào Zalo')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Ứng lần \d+: [\d.]+ đ/);
+  expect((await btn.boundingBox())!.height).toBeGreaterThanOrEqual(40);
+  await page.screenshot({ path: `${SHOTS}/phieu-chi-360.png` });
+});
