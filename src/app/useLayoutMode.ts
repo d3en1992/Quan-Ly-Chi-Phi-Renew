@@ -22,3 +22,8 @@ export function useLayoutMode(): LayoutMode {
     () => 'desktop',
   );
 }
+
+/** Màn rộng ít nhất `px`: dùng khi số cột / số bảng phải đổi theo bề rộng mà CSS không làm được */
+export function useMinWidth(px: number): boolean {
+  return useSyncExternalStore(subscribe, () => window.innerWidth >= px, () => true);
+}

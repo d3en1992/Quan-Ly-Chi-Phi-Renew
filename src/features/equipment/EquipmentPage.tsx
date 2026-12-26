@@ -2,7 +2,8 @@
 // Một ô tìm chung không dấu (tên thiết bị, công trình / kho, thông tin máy). Thêm, luân chuyển, sửa, xóa (chỉ trong kho — như app cũ).
 import { useMemo, useState } from 'react';
 import { useAccess } from '@/app/auth';
-import { useLayoutMode } from '@/app/useLayoutMode';
+import { useLayoutMode, useMinWidth } from '@/app/useLayoutMode';
+import { includesThisYear, thisYear, useYears } from '@/app/year';
 import { Button, Icon } from '@/components/ui/button';
 import { Combo } from '@/components/ui/combo';
 import { ConfirmDialog } from '@/components/ui/confirm';
@@ -14,15 +15,19 @@ import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { formatDate } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
+import { cn } from '@/lib/utils';
 import { canEditRow } from '@/features/payments/shared';
 import { matchesSearch, normalizeText, todayIso } from '@/features/reports/shared';
 import {
   CONDITION, CONDITION_OPTS, useCreateEquipmentName, useDeleteEquipment, useEditEquipment, useEquipData, useSaveEquipment, useTransferEquipment,
   WAREHOUSE, type EquipCondition, type EquipData, type Equipment,
 } from './api';
+import { countTypes, splitTwo } from './layout';
 
 const qty = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
 const sumQty = (rows: Equipment[]) => rows.reduce((s, r) => s + r.quantity, 0);
+/** "20 loại thiết bị (210 món)" */
+const countLabel = (rows: Equipment[], short = false) => `${countTypes(rows)} loại${short ? '' : ' thiết bị'} (${qty(sumQty(rows))} món)`;
 const CondPill = ({ c }: { c: EquipCondition }) => <Pill tone={CONDITION[c].tone}>{CONDITION[c].label}</Pill>;
 
 type AddRow = { name: string; quantity: string; condition: EquipCondition; note: string };
@@ -189,7 +194,7 @@ export function ProjectEquipment({ projectId }: { projectId: string }) {
   return (
     <>
       <Card>
-        <CardHeader title={phone ? 'Thiết bị' : 'Thiết bị tại công trình'} sub={rows.length ? `${qty(sumQty(rows))} món${broken ? ` · ${qty(broken)} cần sửa / bảo trì` : ''}` : undefined}
+        <CardHeader title={phone ? 'Thiết bị' : 'Thiết bị tại công trình'} sub={rows.length ? `${countLabel(rows, phone)}${broken ? ` · ${qty(broken)} cần sửa / bảo trì` : ''}` : undefined}
           actions={!phone && hasLevel(access.permissions, 'equipment', 'add') ? <Button size="sm" variant="primary" data-testid="ct-tb-add" onClick={() => setAdding(true)}><Icon name="add" />Thêm</Button> : undefined} />
         {rows.length === 0 ? <EmptyState icon="build" title="Chưa có thiết bị ở công trình này" /> : phone ? (
           <MiniList className="rounded-none border-0" testId="detail-equipment-list" items={rows.map((r) => ({
@@ -219,8 +224,27 @@ export function ProjectEquipment({ projectId }: { projectId: string }) {
   );
 }
 
+/** Chọn toàn năm cũ: thiết bị chỉ biết đang nằm đâu lúc này, nên không hiện danh sách (anh chốt 26/12/2026) */
 export function EquipmentPage() {
+  const { years, setYears, label } = useYears();
+  if (includesThisYear(years)) return <EquipmentList />;
+  return (
+    <>
+      <PageHeader title="Thiết bị" />
+      <div data-testid="tb-old-year"><Card>
+        <EmptyState icon="build" title={`Năm ${label} không có danh sách thiết bị`}>
+          Trang này chỉ theo dõi thiết bị đang có hiện nay, không lưu theo từng năm cũ.
+          <div className="pt-2"><Button onClick={() => setYears([thisYear()])}>Xem năm {thisYear()}</Button></div>
+        </EmptyState>
+      </Card></div>
+    </>
+  );
+}
+
+function EquipmentList() {
   const phone = useLayoutMode() === 'phone';
+  // Từ 1280 chia 2 bảng cạnh nhau; đủ rộng (1536) mới có chỗ cho cột Từ ngày, hẹp hơn thì ngày nằm dưới tên
+  const twoTables = useMinWidth(1280), roomy = useMinWidth(1536);
   const access = useAccess();
   const canAdd = hasLevel(access.permissions, 'equipment', 'add');
   const query = useEquipData();
@@ -303,7 +327,7 @@ export function EquipmentPage() {
           ...(view.kpi.broken ? [{ label: 'Cần sửa / bảo trì', value: qty(view.kpi.broken), tone: 'neg' as const }] : []),
         ]} /></div>
         {places.length === 0 ? <Card><EmptyState icon="build" title={filtered ? 'Không có thiết bị khớp' : 'Chưa có thiết bị'} /></Card> : places.map((g) => (
-          <MobileList key={g.key} title={g.title} count={`${qty(sumQty(g.rows))} món`}>
+          <MobileList key={g.key} title={g.title} count={countLabel(g.rows, true)}>
             {g.rows.map((r) => (
               <MobileCard key={r.id} onClick={() => setOpenId(r.id)}>
                 <MobileRow><b className="truncate">{data.nameOf(r.name_id)}</b><b className="num">{qty(r.quantity)}</b></MobileRow>
@@ -323,6 +347,9 @@ export function EquipmentPage() {
     );
   }
 
+  const halves = splitTwo(places, twoTables);
+  const showDate = halves.length === 1 || roomy;
+
   return (
     <>
       <PageHeader title="Thiết bị" actions={actions} />
@@ -337,37 +364,46 @@ export function EquipmentPage() {
         { label: 'Kho giàn giáo', value: qty(view.kpi.scaffold) },
         { label: 'Cần sửa / bảo trì', value: qty(view.kpi.broken), tone: view.kpi.broken > 0 ? 'neg' : '' },
       ]} />
-      <Card>
-        {places.length === 0 ? <EmptyState icon="build" title={filtered ? 'Không có thiết bị khớp' : 'Chưa có thiết bị'} /> : (
-          <div className="tbl" data-testid="tb-table">
-            <table>
-              <thead><tr><th className="w-[34%]">Tên thiết bị</th><th className="!text-right">Số lượng</th><th>Tình trạng</th><th className="w-[26%] col-pc">Thông tin máy</th><th>Từ ngày</th><th className="w-[1%]" /></tr></thead>
-              {places.map((g) => (
-                <tbody key={g.key} data-place={g.key}>
-                  <tr className="gr"><td colSpan={6}>{g.title} <span className="num font-normal text-muted">· {qty(sumQty(g.rows))} món</span></td></tr>
-                  {g.rows.map((r) => (
-                    <tr key={r.id} className="cursor-pointer" tabIndex={0} onClick={() => openAt(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') openAt(r.id); }}>
-                      <td className="max-w-0 truncate"><b className="font-semibold">{data.nameOf(r.name_id)}</b></td>
-                      <td className="num text-right">{qty(r.quantity)}</td>
-                      <td><CondPill c={r.condition} /></td>
-                      <td className="col-pc max-w-0 truncate text-muted" title={r.note ?? ''}>{r.note}</td>
-                      <td className="num">{r.date ? formatDate(r.date) : ''}</td>
-                      <td className="text-right">
-                        {canEditRow(access, 'equipment', r.created_by) ? (
-                          <span className="inline-flex gap-1.5">
-                            <Button size="sm" onClick={(e) => { e.stopPropagation(); openAt(r.id, 'edit'); }}>Sửa</Button>
-                            <Button size="sm" onClick={(e) => { e.stopPropagation(); openAt(r.id, 'transfer'); }}>Chuyển</Button>
-                          </span>
-                        ) : null}
-                      </td>
-                    </tr>
+      {places.length === 0 ? <Card><EmptyState icon="build" title={filtered ? 'Không có thiết bị khớp' : 'Chưa có thiết bị'} /></Card> : (
+        <div className={cn('grid items-start gap-4', halves.length === 2 && 'grid-cols-2')} data-testid="tb-table">
+          {halves.map((half, i) => (
+            <Card key={i}>
+              <div className="tbl">
+                <table>
+                  <thead><tr><th>Tên thiết bị</th><th className="!text-right">Số lượng</th><th>Tình trạng</th>{showDate ? <th>Từ ngày</th> : null}<th className="w-[1%]" /></tr></thead>
+                  {half.map((g) => (
+                    <tbody key={g.key} data-place={g.key}>
+                      <tr className="gr"><td colSpan={showDate ? 5 : 4} className="max-w-0 truncate" title={g.title}>{g.title} <span className="num font-normal text-muted">· {countLabel(g.all)}{g.continued ? ' · tiếp theo' : ''}</span></td></tr>
+                      {g.rows.map((r) => {
+                        const day = showDate || !r.date ? '' : formatDate(r.date);
+                        return (
+                          <tr key={r.id} className="cursor-pointer" tabIndex={0} onClick={() => openAt(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') openAt(r.id); }}>
+                            <td className="w-full max-w-0">
+                              <b className="block leading-snug font-semibold whitespace-normal">{data.nameOf(r.name_id)}</b>
+                              {day || r.note ? <small className="line-clamp-2 text-[13px] whitespace-normal text-muted" title={r.note ?? ''}>{day ? <span className="num">{day}</span> : null}{day && r.note ? ' · ' : ''}{r.note}</small> : null}
+                            </td>
+                            <td className="num text-right">{qty(r.quantity)}</td>
+                            <td><CondPill c={r.condition} /></td>
+                            {showDate ? <td className="num">{r.date ? formatDate(r.date) : ''}</td> : null}
+                            <td className="text-right">
+                              {canEditRow(access, 'equipment', r.created_by) ? (
+                                <span className="inline-flex gap-1.5">
+                                  <Button size="sm" onClick={(e) => { e.stopPropagation(); openAt(r.id, 'edit'); }}>Sửa</Button>
+                                  <Button size="sm" onClick={(e) => { e.stopPropagation(); openAt(r.id, 'transfer'); }}>Chuyển</Button>
+                                </span>
+                              ) : null}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
                   ))}
-                </tbody>
-              ))}
-            </table>
-          </div>
-        )}
-      </Card>
+                </table>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
       {sheets}
     </>
   );

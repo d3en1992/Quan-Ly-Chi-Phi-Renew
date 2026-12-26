@@ -82,6 +82,10 @@ Khi nguồn khác nhau, tin theo thứ tự: lời anh mới nhất → file nà
 
 **Ô tìm trong trang** chỉ thêm khi danh sách dài và thật sự cần. Phần **Chấm công không có ô tìm công nhân** (anh bỏ 26/12/2026), đừng thêm lại. Đã có ô tìm chung ở đầu màn.
 
+**Ô lọc và năm đang chọn** (anh chốt 26/12/2026):
+- Ô lọc có mặc định riêng ("Đang chạy + Hoàn thành", "Còn nợ") chỉ dùng mặc định đó khi xem đúng một mình năm hiện tại. Chọn năm cũ, từ 2 năm trở lên hoặc "Tất cả các năm" thì tự về **"Tất cả"**. Luôn dùng `useYearDefault()` (`src/app/year.tsx`), đừng `useState('live')`.
+- Trang chỉ có dữ liệu lúc này (Thiết bị): thêm `nowOnly` trong `nav.ts`. Không chọn năm hiện tại thì mục mờ đi trên menu, trang hiện lời báo và nút về năm nay.
+
 **Phiếu thêm / sửa** luôn mở `Sheet`: từ bên phải (máy tính, máy tính bảng), từ dưới lên (điện thoại). Không xổ form ra giữa trang. Nút Lưu ở đáy phiếu, đang lưu thì khóa nút và ghi "Đang lưu…". Xóa thì hỏi lại, và là xóa mềm.
 
 ## 5. Bảng
@@ -91,6 +95,8 @@ Khi nguồn khác nhau, tin theo thứ tự: lời anh mới nhất → file nà
 - Hàng tổng để trong `<tfoot>`. Thêm / bỏ cột thì sửa đủ **đầu cột, thân, hàng tổng, `colSpan`** và danh sách trên điện thoại.
 - **Cột tên:** thêm lớp `cap` (khóa trần bề rộng). **Cột chữ dài** (địa chỉ, nội dung): `max-w-0 truncate` ở ô, `w-[…%]` ở đầu cột. Hai loại đều kèm `title` để rê chuột đọc đủ.
 - **Cột phụ** tự ẩn khi chật: `col-wide` ẩn dưới 1344, `col-pc` ẩn dưới 1280, `col-tab` ẩn dưới 768. Ẩn cột quan trọng thì phải xem được ở chỗ khác (dưới tên, hoặc bấm vào dòng).
+- **Danh sách dài mà ít cột** thì chia 2 bảng cạnh nhau từ 1280 để đỡ thưa, dưới 1280 một bảng (mẫu: Thiết bị, `equipment/layout.ts`). Chật thì ngày, ghi chú xuống dòng nhỏ dưới tên.
+- Đầu nhóm thiết bị ghi theo loại: "20 loại thiết bị (210 món)"; cùng tên là một loại. Điện thoại: "20 loại (210 món)".
 - Tên trong kho thật dài tới 36 chữ, ô điện thoại có khi ghi 2 số. Luôn thử với chữ dài.
 - Bấm được cả dòng thì có `cursor-pointer`, `tabIndex={0}`, và Enter cũng mở.
 - Được cuộn ngang trong khung: lưới Nhập nhanh, dòng vật tư, Phiếu chi, Phân quyền, Tỉ trọng, Sổ chấm công khi bật "Hiện phụ cấp, HĐ lẻ". Bảng khác thì không.

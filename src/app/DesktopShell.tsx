@@ -8,8 +8,9 @@ import { useAccess } from './auth';
 import { ConnectionBadge, OfflineBanner } from './connection';
 import { CommandPalette, useGlobalSearchState } from './CommandPalette';
 import { useSearchFocus } from './search-intent';
-import { visibleTabs, type NavItem } from './nav';
+import { isDimmed, visibleTabs, type NavItem } from './nav';
 import { AccountMenu, YearPicker } from './TopBarParts';
+import { includesThisYear, useYears } from './year';
 import { PreviewBanner, ReadOnlyBanner } from './ReadOnlyBanner';
 
 /** Máy tính: biểu tượng + chữ một hàng. Máy tính bảng: biểu tượng trên, chữ nhỏ dưới (cột 92px) */
@@ -17,16 +18,19 @@ function SideLink({ item, compact }: { item: NavItem; compact: boolean }) {
   const { pathname } = useLocation();
   const active = pathname === item.path || pathname.startsWith(item.path + '/');
   const label = pageLabel(item.label);
+  const dimmed = isDimmed(item.key, includesThisYear(useYears().years));
   return (
     <Link
       to={item.path}
-      title={label}
+      title={dimmed ? `${label}: chỉ có ở năm hiện tại` : label}
+      data-dimmed={dimmed || undefined}
       aria-label={compact && item.rail ? label : undefined}
       aria-current={active ? 'page' : undefined}
       data-nav={item.key}
       className={cn(
         'flex min-w-0 shrink-0 items-center rounded-lg font-medium text-muted hover:bg-surface-2 hover:text-fg',
         compact ? 'h-[58px] w-full flex-col justify-center gap-px px-0.5 text-center text-[12px] leading-[1.35]' : 'h-[38px] w-full gap-2.5 px-2.5 text-[14px]',
+        dimmed && 'opacity-45',
         active && 'bg-accent-soft font-semibold text-accent hover:bg-accent-soft hover:text-accent',
       )}
     >

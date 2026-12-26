@@ -10,9 +10,10 @@ import { useAccess } from './auth';
 import { OfflineBanner } from './connection';
 import { CommandPalette, useGlobalSearchState } from './CommandPalette';
 import { useSearchFocus } from './search-intent';
-import { AI_TAB, findByPath, PHONE_MORE_PATH, phoneTabs, type PhoneTile } from './nav';
+import { AI_TAB, findByPath, isDimmed, PHONE_MORE_PATH, phoneTabs, type PhoneTile } from './nav';
 import { PreviewBanner, ReadOnlyBanner } from './ReadOnlyBanner';
 import { YearPicker } from './TopBarParts';
+import { includesThisYear, useYears } from './year';
 
 export function PhoneShell() {
   const access = useAccess();
@@ -29,6 +30,7 @@ export function PhoneShell() {
     : found?.item.key === 'caidat' && found.sub ? found.sub.label : (found?.item.label ?? '');
   // Trang Thêm: tên + vai trò; trang khác: ô chọn năm ngay trên đầu (điện thoại trước đây không đổi được năm)
   const isMore = pathname === PHONE_MORE_PATH;
+  const hasThisYear = includesThisYear(useYears().years);
   const bar = phoneTabs(access.permissions);
   const inTab = (t: PhoneTile) => pathname === t.path || pathname.startsWith(`${t.path}/`);
   const active = [...bar.left, ...bar.right].find(inTab);
@@ -47,7 +49,7 @@ export function PhoneShell() {
       to={t.path}
       data-bottom={t.key}
       aria-current={current === t.key ? 'page' : undefined}
-      className="grid min-w-0 content-center justify-items-center gap-0.5 text-[12px] font-medium text-muted aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+      className={cn('grid min-w-0 content-center justify-items-center gap-0.5 text-[12px] font-medium text-muted aria-[current=page]:font-semibold aria-[current=page]:text-accent', isDimmed(t.key, hasThisYear) && 'opacity-45')}
     >
       <Icon name={t.icon} className="!text-[24px]" />
       <span className="max-w-full truncate">{t.label}</span>

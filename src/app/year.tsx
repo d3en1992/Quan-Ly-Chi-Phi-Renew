@@ -48,6 +48,28 @@ export function yearLabel(years: YearSelection): string {
   return `${sorted[0]}–${sorted[sorted.length - 1]} (${sorted.length} năm)`;
 }
 
+export const thisYear = (now: Date = new Date()): number => now.getFullYear();
+/** Có xem năm hiện tại không ("Tất cả" tính là có). Không có thì tab Thiết bị mờ đi: thiết bị chỉ biết đang ở đâu lúc này. */
+export function includesThisYear(years: YearSelection, now: Date = new Date()): boolean {
+  return years === 'all' || years.includes(thisYear(now));
+}
+/** Chỉ chọn đúng năm hiện tại. Năm cũ hoặc từ 2 năm trở lên → các ô lọc trạng thái tự về "Tất cả" (anh chốt 26/12/2026) */
+export function onlyThisYear(years: YearSelection, now: Date = new Date()): boolean {
+  return years !== 'all' && years.length === 1 && years[0] === thisYear(now);
+}
+
+/**
+ * Ô lọc có giá trị mặc định khác "Tất cả" (Đang chạy, Còn nợ…): chỉ dùng mặc định đó khi xem riêng năm hiện tại, còn lại là "Tất cả" ('').
+ * Người dùng tự chọn thì giữ tới khi đổi năm. Trả về [giá trị, hàm đổi, giá trị mặc định lúc này].
+ */
+export function useYearDefault(current: string): [string, (v: string) => void, string] {
+  const { years } = useYears();
+  const key = years === 'all' ? 'all' : [...years].sort().join();
+  const base = onlyThisYear(years) ? current : '';
+  const [pick, setPick] = useState<{ key: string; value: string } | null>(null);
+  return [pick?.key === key ? pick.value : base, (value) => setPick({ key, value }), base];
+}
+
 function load(): YearSelection {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -57,7 +79,7 @@ function load(): YearSelection {
   } catch {
     /* bỏ qua */
   }
-  return [new Date().getFullYear()];
+  return [thisYear()];
 }
 
 export function YearProvider({ children }: { children: ReactNode }) {

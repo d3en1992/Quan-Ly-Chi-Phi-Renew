@@ -5,7 +5,7 @@ import { AttachmentList, AttachmentsButton } from '@/features/attachments/Attach
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
-import { useYears } from '@/app/year';
+import { useYearDefault, useYears } from '@/app/year';
 import { Button, Icon } from '@/components/ui/button';
 import { Combo } from '@/components/ui/combo';
 import { ConfirmDialog } from '@/components/ui/confirm';
@@ -167,7 +167,7 @@ function ContractDetail({ ctx, h, debt, onEdit }: { ctx: Ctx; h: Subcontract; de
 function ContractsTab({ ctx, onPay }: { ctx: Ctx; onPay: (h: Subcontract) => void }) {
   const { data, calc, years, phone, canAdd } = ctx;
   const [project, setProject] = useState('');
-  const [status, setStatus] = useState('debt');
+  const [status, setStatus, statusBase] = useYearDefault('debt');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [draft, setDraft] = useState<ContractDraft>(blankContract);
@@ -195,7 +195,7 @@ function ContractsTab({ ctx, onPay }: { ctx: Ctx; onPay: (h: Subcontract) => voi
     <>
       {phone ? (
         <>
-          <PhoneFilters active={(project ? 1 : 0) + (status === 'debt' ? 0 : 1)} onClear={() => { setProject(''); setStatus('debt'); }} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm thầu phụ" />}>{projectSel}{statusSel}</PhoneFilters>
+          <PhoneFilters active={(project ? 1 : 0) + (status === statusBase ? 0 : 1)} onClear={() => { setProject(''); setStatus(statusBase); }} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm thầu phụ" />}>{projectSel}{statusSel}</PhoneFilters>
           {addBtn ? <PhoneAction>{addBtn}</PhoneAction> : null}
         </>
       ) : (
@@ -352,7 +352,7 @@ function StatementSheet({ ctx, supplierId, onClose, onPay }: { ctx: Ctx; supplie
 function SuppliersTab({ ctx, onPay }: { ctx: Ctx; onPay: (supplierName: string) => void }) {
   const { data, calc, years, phone } = ctx;
   const [project, setProject] = useState('');
-  const [status, setStatus] = useState('debt');
+  const [status, setStatus, statusBase] = useYearDefault('debt');
   const [q, setQ] = useState('');
   const [statement, setStatement] = useState<string | null>(null);
   // Đang lọc 1 công trình → mua nợ, đã trả, còn nợ chỉ tính phần của công trình đó (trước 25/12/2026 vẫn hiện số mọi công trình)
@@ -370,7 +370,7 @@ function SuppliersTab({ ctx, onPay }: { ctx: Ctx; onPay: (supplierName: string) 
     <>
       {phone ? (
         <>
-          <PhoneFilters active={(project ? 1 : 0) + (status === 'debt' ? 0 : 1)} onClear={() => { setProject(''); setStatus('debt'); }} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm nhà cung cấp" />}>{projectSel}{statusSel}</PhoneFilters>
+          <PhoneFilters active={(project ? 1 : 0) + (status === statusBase ? 0 : 1)} onClear={() => { setProject(''); setStatus(statusBase); }} search={<SearchBox value={q} onChange={setQ} placeholder="Tìm nhà cung cấp" />}>{projectSel}{statusSel}</PhoneFilters>
           {ctx.canPay ? <PhoneAction><Button variant="primary" onClick={() => onPay('')}><Icon name="payments" />Trả nhà cung cấp</Button></PhoneAction> : null}
         </>
       ) : (

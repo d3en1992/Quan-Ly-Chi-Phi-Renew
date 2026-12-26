@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAccess } from '@/app/auth';
 import { useLayoutMode } from '@/app/useLayoutMode';
+import { useYearDefault } from '@/app/year';
 import { Button, Icon } from '@/components/ui/button';
 import { FilterBar, FilterSelect, HBar, PhoneFilters, SearchBox } from '@/components/ui/data';
 import { MobileList, PhoneAction } from '@/components/ui/phone';
@@ -125,7 +126,7 @@ function ProjectsPage() {
   const projectsQ = useProjectsFull();
   const customersQ = useCustomersLite();
 
-  const [status, setStatus] = useState('live');
+  const [status, setStatus, statusBase] = useYearDefault('live');
   const [search, setSearch] = useState('');
   const [adding, setAdding] = useState(false);
 
@@ -184,7 +185,7 @@ function ProjectsPage() {
   );
 
   const phoneFilters = (
-    <PhoneFilters active={status === 'live' ? 0 : 1} onClear={() => setStatus('live')} search={<SearchBox value={search} onChange={setSearch} placeholder="Tìm công trình" />}>
+    <PhoneFilters active={status === statusBase ? 0 : 1} onClear={() => setStatus(statusBase)} search={<SearchBox value={search} onChange={setSearch} placeholder="Tìm công trình" />}>
       <FilterSelect label="Trạng thái" value={status} onChange={setStatus} allLabel="Tất cả"
         options={[{ value: 'live', label: 'Đang chạy + Hoàn thành' }, ...PROJECT_STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))]} />
     </PhoneFilters>

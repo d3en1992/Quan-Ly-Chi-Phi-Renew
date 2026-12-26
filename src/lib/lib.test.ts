@@ -10,7 +10,7 @@ import {
 } from '@shared/username';
 import { credentialsText } from '@/features/accounts/credentials';
 import { accountStatus, createAccountSchema, suggestUsername } from '@/features/accounts/schema';
-import { yearLabel } from '@/app/year';
+import { includesThisYear, onlyThisYear, yearLabel } from '@/app/year';
 import { modeForWidth } from '@/app/useLayoutMode';
 
 describe('tên đăng nhập → email ẩn', () => {
@@ -99,6 +99,11 @@ describe('định dạng', () => {
     expect(yearLabel([2026])).toBe('2026');
     expect(yearLabel([2026, 2025])).toBe('2025, 2026');
     expect(yearLabel([2024, 2026, 2025])).toBe('2024–2026 (3 năm)');
+  });
+  it('năm cũ / nhiều năm: ô lọc về Tất cả, Thiết bị chỉ mở khi có năm hiện tại', () => {
+    const now = new Date(2026, 11, 26);
+    expect([[2026], [2025], [2025, 2026], 'all' as const].map((y) => onlyThisYear(y as number[], now))).toEqual([true, false, false, false]);
+    expect([[2026], [2025], [2024, 2025], [2025, 2026], 'all' as const].map((y) => includesThisYear(y as number[], now))).toEqual([true, false, false, true, true]);
   });
   it('3 khổ màn hình', () => {
     expect(modeForWidth(1440)).toBe('desktop');

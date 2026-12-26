@@ -19,7 +19,7 @@ import { useAccess } from './auth';
 import { allEntries, canSeeEntry, canSeeModule, pathOfSub, type NavEntry } from './nav';
 import { setSearchIntent } from './search-intent';
 import { useLayoutMode } from './useLayoutMode';
-import { useYears } from './year';
+import { thisYear, useYears } from './year';
 
 const OPEN_EVENT = 'qlcp:open-search';
 const RECENT_KEY = 'qlcp-search-recent';
@@ -131,7 +131,8 @@ export function CommandPalette({ open, onOpenChange, listen = false }: { open: b
 
   const goTarget = (t: Target, date: string | null = null) => {
     // Dòng thuộc năm đang ẩn → bật thêm năm đó trên ô chọn năm (không thì trang đích lọc mất)
-    const y = yearOf(date);
+    // Thiết bị chỉ hiện khi có năm hiện tại, bất kể ngày chuyển
+    const y = t.sub === KIND_META.equipment.sub ? thisYear() : yearOf(date);
     if (y && years !== 'all' && !years.includes(y)) setYears([...years, y].sort((a, b) => a - b));
     setSearchIntent({ seed: t.seed, focusText: t.focusText, params: t.params });
     navigate(t.path ?? pathOfSub(t.sub!));

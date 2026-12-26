@@ -5,7 +5,8 @@ import { Icon } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Card, EmptyState, Note, pageLabel } from '@/components/ui/misc';
 import { useAccess, useAuth } from '@/app/auth';
-import { desktopOnlyNames, firstVisiblePath, phoneTabs } from '@/app/nav';
+import { desktopOnlyNames, firstVisiblePath, isDimmed, phoneTabs } from '@/app/nav';
+import { includesThisYear, useYears } from '@/app/year';
 import { toggleTheme } from '@/app/theme';
 import { Avatar, RenameSheet } from '@/app/TopBarParts';
 
@@ -56,6 +57,7 @@ export function PhoneMorePage() {
   const { signOut } = useAuth();
   const navigate = useNavigate();
   const [renameOpen, setRenameOpen] = useState(false);
+  const hasThisYear = includesThisYear(useYears().years);
   const tiles = phoneTabs(access.permissions).more;
   const locked = desktopOnlyNames(access.permissions);
   const row = 'flex w-full items-center gap-3 border-t border-line-soft px-3.5 py-3 text-left text-[15px] min-h-13 active:bg-surface-2';
@@ -65,7 +67,7 @@ export function PhoneMorePage() {
       <div className={cn('grid gap-2', tiles.length % 3 === 1 && tiles.length > 1 ? 'grid-cols-4' : tiles.length === 2 ? 'grid-cols-2' : 'grid-cols-3')} data-testid="phone-more">
         {tiles.map((i) => (
           <button key={i.key} type="button" data-more={i.key} onClick={() => navigate(i.path)}
-            className="grid min-h-[84px] content-center justify-items-center gap-1.5 rounded-xl border border-line bg-surface px-1.5 py-2 text-center text-[13px] leading-tight font-medium active:bg-surface-2">
+            className={cn('grid min-h-[84px] content-center justify-items-center gap-1.5 rounded-xl border border-line bg-surface px-1.5 py-2 text-center text-[13px] leading-tight font-medium active:bg-surface-2', isDimmed(i.key, hasThisYear) && 'opacity-45')}>
             <Icon name={i.icon} className="!text-[26px] text-accent" />
             {i.label}
           </button>

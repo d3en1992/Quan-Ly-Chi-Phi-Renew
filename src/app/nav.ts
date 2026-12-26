@@ -32,6 +32,8 @@ export type NavItem = {
   module?: NavModule; // tab không có tab con
   subs?: SubItem[];   // tab có tab con
   phoneFirst?: string; // điện thoại: tab con mở mặc định (khóa)
+  /** Chỉ có dữ liệu của lúc này: chọn năm cũ thì mục mờ đi, trang hiện lời báo thay cho danh sách */
+  nowOnly?: boolean;
   /** Nhóm trên menu máy tính: ngăn nhau bằng đường kẻ; ẩn hết tab trong nhóm thì đường kẻ cũng mất */
   group?: 'work' | 'money' | 'tools';
   aka?: string;        // từ khóa Ctrl K của tab không có tab con
@@ -60,7 +62,7 @@ export const NAV_TABS: NavItem[] = [
       { key: 'phieuchi', slug: 'phieu-chi', label: 'Phiếu chi', hint: 'Phiếu chi trả thầu phụ và trả nợ nhà cung cấp', module: 'payments', aka: 'chi trả tp ncc' },
     ],
   },
-  { key: 'thietbi', path: '/thiet-bi', icon: 'build', label: 'Thiết Bị', short: 'Thiết bị', module: 'equipment', aka: 'theo dõi thiết bị giàn giáo kho', group: 'work' },
+  { key: 'thietbi', path: '/thiet-bi', icon: 'build', label: 'Thiết Bị', short: 'Thiết bị', module: 'equipment', aka: 'theo dõi thiết bị giàn giáo kho', group: 'work', nowOnly: true },
   // ── Tiền với khách ──
   {
     key: 'quyettoan_tab', path: '/quyet-toan', icon: 'request_quote', label: 'Quyết Toán', short: 'Quyết toán', group: 'money',
@@ -165,6 +167,9 @@ export function firstVisiblePath(perms: PermissionMap): string {
   const sub = defaultSub(perms, tab);
   return sub ? subPath(tab, sub) : tab.path;
 }
+
+/** Mục mờ đi trên menu theo năm đang chọn */
+export const isDimmed = (key: string, hasThisYear: boolean): boolean => !hasThisYear && !!NAV_TABS.find((t) => t.key === key)?.nowOnly;
 
 export type PhoneTile = { key: string; path: string; icon: string; label: string };
 /** Điện thoại: thứ tự ưu tiên lên thanh dưới (anh chốt 26/12/2026: Công trình, Chấm công, AI ở giữa, Chi phí, Thêm).
