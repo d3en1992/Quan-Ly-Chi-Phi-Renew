@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { transformSnapshot } from '../../../../scripts/legacy/transform.ts';
 import {
   buildPayrollIndex, calcSheetRow, currentDebt, cycleDayUnit, debtBefore, debtUpTo, isOddUnit, ledgerRows, monthRange, netPayLedgerAdj,
-  parseDayUnit, payslipData, payslipText, sheetTotals, shiftWeek, weekHistory, weekLabel, weekRangeLabel, weeklyPayroll,
+  parseDayUnit, payslipData, payslipsText, payslipText, type Payslip, sheetTotals, shiftWeek, weekHistory, weekLabel, weekRangeLabel, weeklyPayroll,
   workerLedger, type PayrollLine, type PayWeek, type WageAdvance,
 } from '../payroll';
 import { weekStartOf } from '../stats';
@@ -264,5 +264,42 @@ describe('dayWage — tiền công luôn là đồng nguyên', () => {
     expect(dayWage(2.05, 400_000)).toBe(820_000);
     expect(dayWage(0.5, 350_000)).toBe(175_000);
     expect(Number.isInteger(dayWage(0.33, 333_333))).toBe(true);
+  });
+});
+
+describe('phiếu lương nhiều người trong 1 tin', () => {
+  const slip = (o: Partial<Payslip>): Payslip => ({ workerId: 'x', from: '2026-12-20', to: '2026-12-26', projects: [], dayUnits: 0, wage: 0, allowance: 0, retail: 0, advance: 0, repay: 0, netPay: 0, debt: 0, ...o });
+  const name = (id: string) => ({ H: 'CT A Huynh (PTH, TP)', B: 'SN A Bảo (Đụt giếng trời)', H2: 'CT A Huynh (Q12)' })[id] ?? '—';
+  const hien = { workerName: 'HIỀN', slip: slip({ projects: [{ projectId: 'H', dayUnits: 7, dailyWage: 560_000 }], dayUnits: 7, wage: 3_920_000, repay: 1_000_000, netPay: 2_920_000, debt: 2_000_000 }) };
+  const nhu = { workerName: 'NHƯ', slip: slip({ projects: [{ projectId: 'H', dayUnits: 3.5, dailyWage: 450_000 }, { projectId: 'B', dayUnits: 2, dailyWage: 450_000 }], dayUnits: 5.5, wage: 2_475_000, allowance: 20_000, netPay: 2_495_000 }) };
+  const khoa = { workerName: 'KHOA', slip: slip({ projects: [{ projectId: 'H', dayUnits: 7, dailyWage: 540_000 }], dayUnits: 7, wage: 3_780_000, netPay: 3_780_000 }) };
+  it('tuần, công ty ghi 1 lần; cuối có tổng cộng', () => {
+    expect(payslipsText([hien, nhu, khoa], name)).toBe([
+      'PHIẾU LƯƠNG TUẦN 20/12–26/12/2026',
+      '────────────',
+      '1. HIỀN: 7 công × 560.000 đ = 3.920.000 đ (CT A Huynh)',
+      '   Trừ trả nợ −1.000.000 đ',
+      '   Thực lãnh: 2.920.000 đ (nợ còn lại 2.000.000 đ)',
+      '2. NHƯ: 5,5 công × 450.000 đ = 2.475.000 đ (CT A Huynh 3,5, SN A Bảo 2)',
+      '   Phụ cấp 20.000 đ',
+      '   Thực lãnh: 2.495.000 đ',
+      '3. KHOA: 7 công × 540.000 đ (CT A Huynh)',
+      '   Thực lãnh: 3.780.000 đ',
+      '────────────',
+      'TỔNG CỘNG 3 NGƯỜI: 9.195.000 đ',
+      '— CTY NGUYỄN HỮU',
+    ].join('\n'));
+  });
+  it('cùng một công trình thì ghi công trình 1 lần ở đầu', () => {
+    const t = payslipsText([hien, khoa], name);
+    expect(t).toContain('Công trình: CT A Huynh (PTH, TP)\n');
+    expect(t).toContain('2. KHOA: 7 công × 540.000 đ\n');
+  });
+  it('lương ngày khác nhau giữa 2 công trình thì tách dòng; tên rút gọn trùng thì giữ đủ', () => {
+    const t = payslipsText([khoa, { workerName: 'SƠN', slip: slip({ projects: [{ projectId: 'H', dayUnits: 1, dailyWage: 500_000 }, { projectId: 'H2', dayUnits: 2, dailyWage: 600_000 }], dayUnits: 3, wage: 1_700_000, netPay: 1_700_000 }) }], name);
+    expect(t).toContain('2. SƠN: 3 công\n   • CT A Huynh (PTH, TP): 1 công × 500.000 đ\n   • CT A Huynh (Q12): 2 công × 600.000 đ\n   Thực lãnh: 1.700.000 đ');
+  });
+  it('một người thì vẫn là phiếu đầy đủ', () => {
+    expect(payslipsText([hien], name)).toBe(payslipText(hien.slip, 'HIỀN', name));
   });
 });

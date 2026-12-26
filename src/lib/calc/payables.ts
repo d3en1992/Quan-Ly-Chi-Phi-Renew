@@ -149,6 +149,38 @@ export function subcontractPaymentPieces(contracts: readonly CalcSubcontract[], 
 
 // ───────────────────────── GĐ7 ─────────────────────────
 
+export type AdvanceProgress = {
+  /** Lần ứng thứ mấy, tính cả phiếu này */
+  nth: number;
+  /** Tổng đã ứng từ đầu tới hết phiếu này */
+  paid: number;
+  /** Giá trị các hợp đồng phiếu này trả vào; null = chưa có hợp đồng */
+  total: number | null;
+  /** Hợp đồng còn lại sau phiếu này (âm = ứng dư) */
+  left: number | null;
+};
+
+/**
+ * Lũy kế ứng thầu phụ tính tới hết phiếu `paymentId` (tin Zalo phiếu chi). Phiếu trả vào hợp đồng nào thì cộng các lần ứng của hợp đồng đó
+ * (cách chia như `subcontractPaymentPieces`); chưa có hợp đồng thì cộng theo cặp thầu phụ × công trình. Phiếu ghi sau không tính.
+ */
+export function advanceProgress(contracts: readonly CalcSubcontract[], payments: readonly CalcPayment[], paymentId: string): AdvanceProgress | null {
+  const me = payments.find((p) => p.id === paymentId);
+  if (!me || (me.kind !== 'advance' && me.kind !== 'progress') || !me.subcontractor_id) return null;
+  const same = sortByDateThenCreated(payments.filter((p) => (p.kind === 'advance' || p.kind === 'progress')
+    && p.subcontractor_id === me.subcontractor_id && (p.project_id ?? '') === (me.project_id ?? '')));
+  const upTo = new Set(same.slice(0, same.findIndex((p) => p.id === paymentId) + 1).map((p) => p.id));
+  const pieces = subcontractPaymentPieces(contracts, payments);
+  const mine = new Set(pieces.filter((x) => x.paymentId === paymentId).map((x) => x.subcontractId));
+  if (!mine.size) {
+    const list = same.filter((p) => upTo.has(p.id));
+    return { nth: list.length, paid: sumOf(list, (p) => p.amount), total: null, left: null };
+  }
+  const list = pieces.filter((x) => mine.has(x.subcontractId) && upTo.has(x.paymentId));
+  const paid = sumOf(list, (x) => x.amount), total = sumOf(contracts.filter((h) => mine.has(h.id)), subcontractTotal);
+  return { nth: new Set(list.map((x) => x.paymentId)).size, paid, total, left: total - paid };
+}
+
 export type CreditInvoice = { id: string; supplier_id: string; project_id: string; date: string | null; created_at?: string | null; amount: number };
 export type SupplierPaymentIn = {
   id: string; supplier_id: string; date: string | null; created_at?: string | null; amount: number; project_id: string | null;

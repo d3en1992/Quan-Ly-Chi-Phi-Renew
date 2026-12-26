@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TsAdvance, TsLine, TsWeek, TsWorker } from './api';
-import { blankRow, checkSheet, copyRows, pasteRows, rowsFromWeek, sameRows } from './sheet-model';
+import { blankRow, checkSheet, copyRows, pasteRows, rowsFromWeek, sameRows, workedPairs } from './sheet-model';
 
 const workers: TsWorker[] = [
   { id: '11111111-1111-4111-8111-111111111111', name: 'LONG', role: 'C', archived: false },
@@ -42,5 +42,14 @@ describe('sổ chấm công — bảng nháp', () => {
     expect(sameRows(p, c)).toBe(true);
     expect(sameRows(p, [...c, blankRow()])).toBe(true);
     expect(sameRows(p, [])).toBe(false);
+  });
+});
+
+describe('ô lọc Tuần và Công trình của Tổng lương', () => {
+  it('chỉ lấy cặp tuần × công trình có người làm', () => {
+    const w = (id: string, week_start: string, project_id: string) => ({ id, week_start, project_id }) as never;
+    const l = (week_id: string, day_units: number[], allowance = 0) => ({ week_id, day_units, allowance, retail_purchase: 0 }) as never;
+    expect(workedPairs([w('1', '2026-12-20', 'A'), w('2', '2026-12-20', 'B'), w('3', '2026-12-13', 'B'), w('4', '2026-12-06', 'C')],
+      [l('1', [1, 0]), l('2', [0, 0]), l('3', [0, 0], 50_000)])).toEqual([{ week: '2026-12-20', projectId: 'A' }, { week: '2026-12-13', projectId: 'B' }]);
   });
 });

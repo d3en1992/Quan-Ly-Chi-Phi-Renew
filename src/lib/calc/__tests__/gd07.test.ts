@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { transformSnapshot } from '../../../../scripts/legacy/transform.ts';
 import {
-  contractItemsTotal, paidByInvoice, reallocateSupplierPayments, remainingAfterSettlement, settlementHistory, subcontractorPairPayables,
+  advanceProgress, contractItemsTotal, paidByInvoice, reallocateSupplierPayments, remainingAfterSettlement, settlementHistory, subcontractorPairPayables,
   ledgerCheck, sumOf, supplierPayables, supplierProjectPayables, supplierStatement, type AllocationRow, type CreditInvoice, type SupplierPaymentIn,
 } from '../index';
 
@@ -142,5 +142,27 @@ describe.skipIf(!existsSync(SNAP))('dữ liệu thật: tính lại cách chia p
     const fresh = reallocateSupplierPayments(invoices, payments).map(key).sort();
     expect(payments.length).toBeGreaterThan(0);
     expect(fresh).toEqual(old);
+  });
+});
+
+describe('lũy kế ứng thầu phụ (tin Zalo phiếu chi)', () => {
+  const hd = (id: string, date: string, value: number, o = {}) => ({ id, project_id: 'A', subcontractor_id: 'be', date, value, legacy_variation: 0, created_at: `${date}T01:00:00Z`, ...o });
+  const ung = (id: string, date: string, amount: number, o = {}) => ({ id, kind: 'advance', date, amount, project_id: 'A', subcontractor_id: 'be', subcontract_id: null, created_at: `${date}T02:00:00Z`, ...o });
+  it('lần 5: tổng ứng 50, hợp đồng 60, còn 10; phiếu cũ chỉ tính tới lúc đó', () => {
+    const ps = [1, 2, 3, 4, 5].map((n) => ung(`u${n}`, `2026-10-0${n}`, 10, { subcontract_id: n % 2 ? 'h' : null }));
+    const all = [...ps, ung('khac', '2026-10-01', 99, { project_id: 'B' }), ung('nguoi-khac', '2026-10-01', 99, { subcontractor_id: 'x' })];
+    expect(advanceProgress([hd('h', '2026-10-01', 60)], all, 'u5')).toEqual({ nth: 5, paid: 50, total: 60, left: 10 });
+    expect(advanceProgress([hd('h', '2026-10-01', 60)], all, 'u2')).toEqual({ nth: 2, paid: 20, total: 60, left: 40 });
+  });
+  it('hai hợp đồng cùng công trình: phiếu gắn hợp đồng nào chỉ tính hợp đồng đó', () => {
+    const hs = [hd('h1', '2026-10-01', 60), hd('h2', '2026-10-02', 30)];
+    const ps = [ung('a', '2026-10-03', 20, { subcontract_id: 'h1' }), ung('b', '2026-10-04', 5, { subcontract_id: 'h2' }), ung('c', '2026-10-05', 10, { subcontract_id: 'h2' })];
+    expect(advanceProgress(hs, ps, 'c')).toEqual({ nth: 2, paid: 15, total: 30, left: 15 });
+    // phiếu không gắn hợp đồng, tiền tràn sang cả 2 → tính gộp 2 hợp đồng
+    expect(advanceProgress(hs, [ung('d', '2026-10-06', 70)], 'd')).toEqual({ nth: 1, paid: 70, total: 90, left: 20 });
+  });
+  it('chưa có hợp đồng thì chỉ cộng số đã ứng; phiếu trả NCC thì không tính', () => {
+    expect(advanceProgress([], [ung('a', '2026-10-01', 5), ung('b', '2026-10-01', 7, { created_at: '2026-10-01T09:00:00Z' })], 'b')).toEqual({ nth: 2, paid: 12, total: null, left: null });
+    expect(advanceProgress([], [ung('n', '2026-10-01', 5, { kind: 'supplier_payment' })], 'n')).toBeNull();
   });
 });

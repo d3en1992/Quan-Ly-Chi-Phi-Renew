@@ -13,6 +13,7 @@ import { Note } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import {
+  advanceProgress,
   contractItemsTotal, inYear, paidByInvoice, subcontractorPairPayables, subcontractPayables, sumOf, supplierPayables,
   type ContractItem, type PairPayable, type SubcontractPayable, type SupplierPayable, type YearFilter,
 } from '@/lib/calc';
@@ -64,6 +65,7 @@ export function paymentZalo(p: Payment, data: PayData): string {
   return paymentZaloText({
     kind: KIND_LABEL[p.kind] ?? p.kind, date: p.date, party: data.partyName(p), partyLabel: ncc ? 'Nhà cung cấp' : 'Thầu phụ',
     project: p.project_id ? data.projectName(p.project_id) : 'Trả theo cục (chia vào hóa đơn cũ nhất trước)', note: p.note, amount: p.amount,
+    progress: ncc ? null : advanceProgress(data.subcontracts, data.payments, p.id),
   });
 }
 

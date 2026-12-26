@@ -1,38 +1,37 @@
 // Tin nhắn chữ để copy dán Zalo cho thầu phụ / nhà cung cấp (thay cho xuất ảnh, 13/11/2026).
 // Chỉ ghép chữ từ số đã tính ở lib/calc — không cộng trừ tiền ở đây.
+import type { AdvanceProgress } from '@/lib/calc';
 import { formatDate, formatMoney } from '@/lib/format';
 
 const money = (n: number) => `${formatMoney(n)} đ`;
 const line = (label: string, value: string | null | undefined) => (value ? `${label}: ${value}` : null);
 const join = (rows: (string | null | undefined | false)[]) => rows.filter(Boolean).join('\n');
 
-export type ZaloPayment = { date: string; amount: number; note?: string | null };
-
-/** Công nợ 1 hợp đồng thầu phụ: giá trị, các lần đã trả, còn phải trả */
-export function subcontractZaloText(x: {
-  subcontractor: string; project: string; description?: string | null; date?: string | null;
-  total: number; paid: number; debt: number; payments: readonly ZaloPayment[];
-}): string {
+/** Một hợp đồng thầu phụ: chỉ giá trị hợp đồng (26/12/2026). Các lần ứng và phần còn lại nằm ở tin của từng phiếu chi. */
+export function subcontractZaloText(x: { subcontractor: string; project: string; description?: string | null; date?: string | null; total: number }): string {
   return join([
-    `CÔNG NỢ THẦU PHỤ — ${x.subcontractor}`,
+    `HỢP ĐỒNG THẦU PHỤ — ${x.subcontractor}`,
     line('Công trình', x.project),
     line('Nội dung', x.description),
     line('Ngày HĐ', x.date ? formatDate(x.date) : null),
-    `Giá trị HĐ: ${money(x.total)}`,
-    `Đã trả: ${money(x.paid)}${x.payments.length ? ` (${x.payments.length} lần)` : ''}`,
-    ...x.payments.map((p) => ` • ${formatDate(p.date)}: ${formatMoney(p.amount)}${p.note ? ` — ${p.note}` : ''}`),
-    x.debt > 0 ? `CÒN PHẢI TRẢ: ${money(x.debt)}` : x.debt < 0 ? `TRẢ DƯ: ${money(-x.debt)}` : 'ĐÃ TRẢ ĐỦ',
+    `GIÁ TRỊ HĐ: ${money(x.total)}`,
   ]);
 }
 
-/** Một phiếu chi (tạm ứng / thanh toán đợt thầu phụ, trả nợ NCC) */
-export function paymentZaloText(x: { kind: string; date: string; party: string; partyLabel: string; project: string; note?: string | null; amount: number }): string {
+/** Một phiếu chi (ứng thầu phụ, trả nợ NCC). Thầu phụ có `progress`: ghi lần ứng thứ mấy, tổng đã ứng, hợp đồng còn lại. */
+export function paymentZaloText(x: {
+  kind: string; date: string; party: string; partyLabel: string; project: string; note?: string | null; amount: number; progress?: AdvanceProgress | null;
+}): string {
+  const g = x.progress;
   return join([
-    `PHIẾU CHI ${formatDate(x.date)} — ${x.kind}`,
+    `PHIẾU CHI ${formatDate(x.date)} — ${g ? `Ứng thầu phụ lần ${g.nth}` : x.kind}`,
     `${x.partyLabel}: ${x.party}`,
     line('Công trình', x.project),
     line('Nội dung', x.note),
-    `Số tiền: ${money(x.amount)}`,
+    g ? `Ứng lần ${g.nth}: ${money(x.amount)}` : `Số tiền: ${money(x.amount)}`,
+    g && g.nth > 1 && `Tổng đã ứng ${g.nth} lần: ${money(g.paid)}`,
+    g && g.total !== null && `Giá trị HĐ: ${money(g.total)}`,
+    g && g.left !== null && (g.left > 0 ? `CÒN LẠI: ${money(g.left)}` : g.left < 0 ? `ỨNG DƯ: ${money(-g.left)}` : 'ĐÃ ỨNG ĐỦ'),
   ]);
 }
 

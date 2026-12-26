@@ -7,12 +7,13 @@ import { Card, CardHeader, EmptyState, PageHeader } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
 import { MobileList, PhoneAction } from '@/components/ui/phone';
 import {
-  inYear, payslipData, payslipText, sumNetPay, weekEnd, weekHistory, weekLabel, weekRangeLabel, weeklyPayroll,
+  inYear, payslipData, payslipsText, sumNetPay, weekEnd, weekHistory, weekLabel, weekRangeLabel, weeklyPayroll,
   type PayrollIndex, type PayrollRow, type YearFilter,
 } from '@/lib/calc';
 import { formatMoney } from '@/lib/format';
 import type { TimesheetData } from './api';
 import { cDay, PayslipSheet, RoleTag } from './shared';
+import { workedPairs } from './sheet-model';
 
 
 type Props = {
@@ -22,19 +23,23 @@ type Props = {
 
 export function PayrollTab({ data, ix, years, yearLabel, phone, onOpenWeek }: Props) {
   const toast = useToast();
-  const [week, setWeek] = useState('');
-  const [project, setProject] = useState('');
+  const [weekPick, setWeek] = useState('');
+  const [projectPick, setProject] = useState('');
+  // Hai ô lọc theo nhau: chọn tuần thì chỉ còn công trình có người làm tuần đó, và ngược lại. Đổi năm mà lựa chọn cũ không còn thì coi như "Tất cả".
+  const pairs = useMemo(() => workedPairs(data.weeks, data.lines).filter((p) => inYear(p.week, years)), [data.weeks, data.lines, years]);
+  const week = pairs.some((p) => p.week === weekPick) ? weekPick : '';
+  const project = pairs.some((p) => p.projectId === projectPick && (!week || p.week === week)) ? projectPick : '';
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [slip, setSlip] = useState<string | null>(null);
 
   const weekOpts = useMemo(() => {
-    const s = [...new Set(data.weeks.filter((w) => inYear(w.week_start, years)).map((w) => w.week_start))].sort().reverse();
+    const s = [...new Set(pairs.filter((p) => !project || p.projectId === project).map((p) => p.week))].sort().reverse();
     return s.map((w) => ({ value: w, label: weekRangeLabel(w) }));
-  }, [data.weeks, years]);
+  }, [pairs, project]);
   const projOpts = useMemo(() => {
-    const ids = new Set(data.weeks.filter((w) => inYear(w.week_start, years)).map((w) => w.project_id));
+    const ids = new Set(pairs.filter((p) => !week || p.week === week).map((p) => p.projectId));
     return data.projects.filter((p) => ids.has(p.id)).sort((a, b) => a.name.localeCompare(b.name, 'vi')).map((p) => ({ value: p.id, label: p.name }));
-  }, [data.weeks, data.projects, years]);
+  }, [pairs, data.projects, week]);
 
   const rows = useMemo(() => {
     const all = weeklyPayroll(ix, { years, weekStart: week || null, projectId: project || null });
@@ -50,7 +55,7 @@ export function PayrollTab({ data, ix, years, yearLabel, phone, onOpenWeek }: Pr
 
   const slipFor = (weekStart: string, workerIds: string[]) => {
     const to = weekEnd(weekStart);
-    setSlip(workerIds.map((id) => payslipText(payslipData(ix, id, weekStart, to), data.workerName(id), data.projectName)).join('\n\n'));
+    setSlip(payslipsText([...new Set(workerIds)].map((id) => ({ slip: payslipData(ix, id, weekStart, to), workerName: data.workerName(id) })), data.projectName));
   };
   const slipTicked = () => {
     if (!week) { toast('Chọn 1 tuần ở ô lọc Tuần trước — phiếu lương tính theo từng tuần', 'error'); return; }

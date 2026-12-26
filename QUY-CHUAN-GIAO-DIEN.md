@@ -84,9 +84,16 @@ Khi nguồn khác nhau, tin theo thứ tự: lời anh mới nhất → file nà
 
 **Ô lọc và năm đang chọn** (anh chốt 26/12/2026):
 - Ô lọc có mặc định riêng ("Đang chạy + Hoàn thành", "Còn nợ") chỉ dùng mặc định đó khi xem đúng một mình năm hiện tại. Chọn năm cũ, từ 2 năm trở lên hoặc "Tất cả các năm" thì tự về **"Tất cả"**. Luôn dùng `useYearDefault()` (`src/app/year.tsx`), đừng `useState('live')`.
+- Hai ô lọc liên quan nhau (Tuần và Công trình ở Tổng lương) thì **lọc theo nhau**: chọn ô này, ô kia chỉ còn mục có dữ liệu. Không để người dùng chọn ra bảng trống.
 - Trang chỉ có dữ liệu lúc này (Thiết bị): thêm `nowOnly` trong `nav.ts`. Không chọn năm hiện tại thì mục mờ đi trên menu, trang hiện lời báo và nút về năm nay.
 
 **Phiếu thêm / sửa** luôn mở `Sheet`: từ bên phải (máy tính, máy tính bảng), từ dưới lên (điện thoại). Không xổ form ra giữa trang. Nút Lưu ở đáy phiếu, đang lưu thì khóa nút và ghi "Đang lưu…". Xóa thì hỏi lại, và là xóa mềm.
+
+**Bảng xem chi tiết** có nút Sửa thì có luôn nút **Xóa** (bên trái, màu đỏ, hỏi lại, đúng quyền), khỏi phải bấm Sửa mới xóa được.
+
+**Tin chép qua Zalo** (anh chốt 26/12/2026): ngắn, dòng lặp lại chỉ ghi một lần, dòng cần nhìn nhất viết HOA ở cuối.
+- Phiếu lương từ 2 người: một dòng tuần, một dòng công ty, mỗi người vài dòng, cuối cùng là tổng cộng thực lãnh.
+- Hợp đồng thầu phụ: chỉ giá trị hợp đồng. Phiếu ứng thầu phụ: lần ứng thứ mấy, tổng đã ứng, giá trị hợp đồng, còn lại.
 
 ## 5. Bảng
 

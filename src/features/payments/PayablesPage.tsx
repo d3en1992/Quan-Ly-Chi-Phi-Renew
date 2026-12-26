@@ -98,7 +98,7 @@ const paymentsOf = (data: PayData, h: Subcontract) => data.payments
   .sort((a, b) => a.date.localeCompare(b.date));
 
 function ContractDetail({ ctx, h, debt, onEdit }: { ctx: Ctx; h: Subcontract; debt: number; onEdit: () => void }) {
-  const { data, calc } = ctx;
+  const { data } = ctx;
   const toast = useToast();
   const access = useAccess();
   const pay = useCreatePayments(), del = useDeleteSubcontract();
@@ -109,10 +109,9 @@ function ContractDetail({ ctx, h, debt, onEdit }: { ctx: Ctx; h: Subcontract; de
   const list = paymentsOf(data, h);
   const editable = canEditRow(access, 'payables', h.created_by);
   const zalo = async () => {
-    const c = calc.contract.get(h.id);
     const text = subcontractZaloText({
       subcontractor: data.subcontractorName(h.subcontractor_id), project: data.projectName(h.project_id), description: h.description, date: h.date,
-      total: c?.total ?? subcontractTotal(h), paid: c?.paid ?? 0, debt: c?.debt ?? subcontractTotal(h), payments: list,
+      total: subcontractTotal(h),
     });
     { const ok = await copyText(text); toast(ok ? 'Đã chép — dán vào Zalo' : 'Trình duyệt chặn chép, thử lại', ok ? 'ok' : 'error'); }
   };

@@ -115,7 +115,7 @@ export function PayslipSheet({ text, title, onClose }: { text: string | null; ti
     <Sheet open={text !== null} onOpenChange={(o) => { if (!o) onClose(); }} title={title}
       footer={<><Button onClick={onClose}>Đóng</Button><div className="flex-1" /><Button variant="primary" onClick={() => void copy()}><Icon name="content_copy" />Sao chép</Button></>}>
       <textarea aria-label="Phiếu lương" data-testid="payslip-text" value={value} onChange={(e) => setValue(e.target.value)}
-        className="num min-h-[60vh] w-full resize-y rounded-lg border border-line bg-surface-2 p-3 text-[13px] leading-relaxed text-fg focus:outline-2 focus:outline-accent" />
+        className="num min-h-[60vh] w-full resize-y !whitespace-pre-wrap rounded-lg border border-line bg-surface-2 p-3 text-[13px] leading-relaxed text-fg focus:outline-2 focus:outline-accent" />
     </Sheet>
   );
 }

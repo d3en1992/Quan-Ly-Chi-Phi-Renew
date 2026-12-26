@@ -415,6 +415,52 @@ export function payslipText(d: Payslip, workerName: string, projectName: (id: st
   return L.join('\n');
 }
 
+/** "CT A Huynh (PTH, TP)" → "CT A Huynh"; hai công trình bỏ ngoặc mà trùng nhau thì giữ tên đủ */
+function shortProjectNames(ids: readonly string[], projectName: (id: string) => string): Map<string, string> {
+  const short = (id: string) => (projectName(id) || '—').replace(/\s*\([^()]*\)\s*$/, '') || '—';
+  const uniq = [...new Set(ids)];
+  return new Map(uniq.map((id) => [id, uniq.some((o) => o !== id && short(o) === short(id)) ? projectName(id) || '—' : short(id)]));
+}
+
+/**
+ * Phiếu lương nhiều người trong 1 tin Zalo (anh chốt 26/12/2026): tuần, tên công ty và công trình chung chỉ ghi 1 lần, mỗi người vài dòng,
+ * cuối cùng là tổng Thực lãnh. Một người thì vẫn là phiếu đầy đủ `payslipText`.
+ */
+export function payslipsText(list: readonly { slip: Payslip; workerName: string }[], projectName: (id: string) => string, signature = 'CTY NGUYỄN HỮU'): string {
+  if (!list.length) return '';
+  if (list.length === 1) return payslipText(list[0]!.slip, list[0]!.workerName, projectName, signature);
+  const units = (n: number) => String(n).replace('.', ',');
+  const ids = list.flatMap((x) => x.slip.projects.map((p) => p.projectId));
+  const names = shortProjectNames(ids, projectName);
+  const common = new Set(ids).size === 1 ? ids[0]! : null;
+  const L = ['PHIẾU LƯƠNG TUẦN ' + weekLabel(list[0]!.slip.from)];
+  if (common) L.push('Công trình: ' + (projectName(common) || '—'));
+  L.push('────────────');
+  list.forEach(({ slip: d, workerName }, i) => {
+    const extras = [
+      d.allowance ? 'Phụ cấp ' + fmtM(d.allowance) : '',
+      d.retail ? 'Mua vật tư lẻ ' + fmtM(d.retail) : '',
+      d.advance ? 'Cộng tiền ứng ' + fmtM(d.advance) : '',
+      d.repay ? 'Trừ trả nợ −' + fmtM(d.repay) : '',
+    ].filter(Boolean);
+    // Không có khoản cộng / trừ thì tiền công chính là Thực lãnh, khỏi ghi 2 lần
+    const wage = extras.length ? ' = ' + fmtM(d.wage) : '';
+    const where = (p: Payslip['projects'][number]) => names.get(p.projectId) ?? '—';
+    const head = `${i + 1}. ${workerName}: `;
+    if (new Set(d.projects.map((p) => p.dailyWage)).size <= 1) {
+      const at = common || !d.projects.length ? '' : ` (${d.projects.map((p) => where(p) + (d.projects.length > 1 ? ' ' + units(p.dayUnits) : '')).join(', ')})`;
+      L.push(head + units(d.dayUnits) + ' công' + (d.projects.length ? ' × ' + fmtM(d.projects[0]!.dailyWage) : '') + wage + at);
+    } else {
+      L.push(head + units(d.dayUnits) + ' công' + wage);
+      for (const p of d.projects) L.push(`   • ${where(p)}: ${units(p.dayUnits)} công × ${fmtM(p.dailyWage)}`);
+    }
+    if (extras.length) L.push('   ' + extras.join(' · '));
+    L.push('   Thực lãnh: ' + fmtM(d.netPay) + (Math.round(d.debt) ? ` (nợ còn lại ${fmtM(d.debt)})` : ''));
+  });
+  L.push('────────────', `TỔNG CỘNG ${list.length} NGƯỜI: ` + fmtM(list.reduce((s, x) => s + x.slip.netPay, 0)), '— ' + signature);
+  return L.join('\n');
+}
+
 // ───────────── Xuất dữ liệu (TN02) ─────────────
 
 /**

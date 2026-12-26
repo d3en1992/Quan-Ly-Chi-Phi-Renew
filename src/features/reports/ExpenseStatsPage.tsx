@@ -10,12 +10,16 @@ import { PhoneKpis, KpiStrip, FilterSelect, MiniList, MobileCard, MobileRow, Mon
 import { MobileList } from '@/components/ui/phone';
 import { FilterCombo } from '@/components/ui/combo';
 import { matchFilterText } from '@/features/expenses/logic';
+import { ConfirmDialog } from '@/components/ui/confirm';
 import { Card, EmptyState, ErrorState, LoadingState, Pill } from '@/components/ui/misc';
 import { Sheet } from '@/components/ui/sheet';
+import { useToast } from '@/components/ui/toast';
 import { buildCostEntries, inYear, summarizeExpenses, type CostEntry } from '@/lib/calc';
 import { formatDate, formatMoney } from '@/lib/format';
 import { hasLevel } from '@/lib/permissions';
 import { EditExpenseById } from '@/features/expenses/EditExpenseSheet';
+import { useDeleteExpense } from '@/features/expenses/api';
+import { canEditRow } from '@/features/payments/shared';
 import { useExpenseLines, type ReportData } from './api';
 import { matchesSearch, ReportBody, useReport } from './shared';
 
@@ -68,9 +72,26 @@ export function DetailSheet({ row, onClose, onEdit }: { row: Row | null; onClose
   const expenseId = row?.entry.expense ? row.id : null;
   const lines = useExpenseLines(expenseId);
   const phone = useLayoutMode() === 'phone';
+  const access = useAccess(), toast = useToast(), remove = useDeleteExpense();
+  const [askDelete, setAskDelete] = useState(false);
+  // Cùng quyền với nút Xóa trong Sửa hóa đơn: Toàn quyền, hoặc Nhập + (dòng của mình / được sửa dòng người khác)
+  const canDelete = !!expenseId && canEditRow(access, 'expenses', (row?.entry.expense as ReportData['expenses'][number] | undefined)?.created_by);
+  const doDelete = () => {
+    if (!expenseId || remove.isPending) return;
+    remove.mutate(expenseId, {
+      onSuccess: () => { toast('Đã xóa hóa đơn (nằm trong Thùng Rác, khôi phục được)'); setAskDelete(false); onClose(); },
+      onError: (e) => { setAskDelete(false); toast(`Chưa xóa được: ${e.message}`, 'error'); },
+    });
+  };
   return (
     <Sheet open={!!row} onOpenChange={(o) => { if (!o) onClose(); }} title="Chi tiết khoản chi"
-      footer={expenseId && onEdit ? <Button variant="primary" data-testid="stats-edit" onClick={() => onEdit(expenseId)}><Icon name="edit" />Sửa hóa đơn</Button> : undefined}>
+      footer={expenseId && (canDelete || onEdit) ? (
+        <>
+          {canDelete ? <Button variant="danger" data-testid="stats-delete" disabled={remove.isPending} onClick={() => setAskDelete(true)}><Icon name="delete" />Xóa</Button> : null}
+          <div className="flex-1" />
+          {onEdit ? <Button variant="primary" data-testid="stats-edit" onClick={() => onEdit(expenseId)}><Icon name="edit" />Sửa hóa đơn</Button> : null}
+        </>
+      ) : undefined}>
       {row ? (
         <>
           <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 text-[13px] [&>dt]:text-muted">
@@ -95,13 +116,13 @@ export function DetailSheet({ row, onClose, onEdit }: { row: Row | null; onClose
                 sub: [l.quantity === null ? '' : `${l.quantity.toLocaleString('vi-VN')} ${l.unit ?? ''}`.trim(), l.unit_price === null ? '' : `× ${formatMoney(l.unit_price)}`, l.note].filter(Boolean).join(' ') || undefined,
               }))} />
             ) : (
-              <div className="tbl rounded-lg border border-line">
-                <table>
+              <div className="tbl tbl-tight rounded-lg border border-line">
+                <table data-testid="expense-lines">
                   <thead><tr><th>Vật tư</th><th className="!text-right">SL</th><th className="!text-right">Đơn giá</th><th className="!text-right">Thành tiền</th></tr></thead>
                   <tbody>
                     {lines.data.map((l) => (
                       <tr key={l.id}>
-                        <td>{l.name}{l.note ? <div className="text-[12px] text-muted">{l.note}</div> : null}</td>
+                        <td className="wrap w-full">{l.name}{l.note ? <div className="text-[12px] text-muted">{l.note}</div> : null}</td>
                         <td className="num text-right">{l.quantity === null ? '' : l.quantity.toLocaleString('vi-VN')} {l.unit}</td>
                         <td className="text-right">{l.unit_price === null ? '' : <Money value={l.unit_price} />}</td>
                         <td className="text-right"><Money value={l.amount} /></td>
@@ -114,6 +135,8 @@ export function DetailSheet({ row, onClose, onEdit }: { row: Row | null; onClose
           ) : <div className="rounded-lg bg-surface-2 px-3 py-2.5 text-[12.5px] text-muted">Dòng này tự sinh từ bảng chấm công của tuần, không nhập ở tab Nhập Chi Phí.</div>}
         </>
       ) : null}
+      <ConfirmDialog open={askDelete} onOpenChange={setAskDelete} title="Xóa hóa đơn này?" danger confirmLabel="Xóa" busy={remove.isPending} onConfirm={doDelete}
+        message={row ? <>{formatDate(row.date)} · {row.project} · <b className="num">{formatMoney(row.amount)} đ</b>. Hóa đơn sẽ vào Thùng Rác, khôi phục được.</> : ''} />
     </Sheet>
   );
 }

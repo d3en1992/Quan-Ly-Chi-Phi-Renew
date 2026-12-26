@@ -1,6 +1,6 @@
 // Bảng nháp của Sổ chấm công (hàm thuần, có test). Chép hành vi app cũ: `loadCCWeekForm`, `saveCCWeek`
 // (kiểm tra tên trùng, tên phải có trong danh bạ, bỏ dòng trống), `copyCCWeek` / `pasteCCWeek` (chỉ chép tên, lương, ngày công).
-import type { SheetRowInput } from '@/lib/calc';
+import { totalDayUnits, type SheetRowInput } from '@/lib/calc';
 import { findByName } from '@/features/expenses/logic';
 import type { SaveLine, TsAdvance, TsLine, TsWeek, TsWorker } from './api';
 
@@ -15,6 +15,12 @@ export type DraftRow = {
   note: string;
   deduction: number;
 };
+
+/** Các cặp tuần × công trình thật sự có người làm (có công, hoặc có phụ cấp / HĐ lẻ) — cho 2 ô lọc Tuần và Công trình của Tổng lương */
+export function workedPairs(weeks: readonly TsWeek[], lines: readonly TsLine[]): { week: string; projectId: string }[] {
+  const has = new Set(lines.filter((l) => totalDayUnits(l.day_units) > 0 || l.allowance || l.retail_purchase).map((l) => l.week_id));
+  return weeks.filter((w) => has.has(w.id)).map((w) => ({ week: w.week_start, projectId: w.project_id }));
+}
 
 let seq = 0;
 export const newKey = () => `r${++seq}`;

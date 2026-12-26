@@ -11,7 +11,7 @@ import { FilterBar, FilterSelect, KpiStrip, Money, PhoneKpis } from '@/component
 import { Input, MoneyInput } from '@/components/ui/input';
 import { Card, EmptyState, Note, PageHeader, KeyHelp } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
-import { calcSheetRow, cycleDayUnit, isOddUnit, payslipData, payslipText, sheetTotals, shiftWeek, weekEnd, weekRangeLabel, weekStartOf, type PayrollIndex } from '@/lib/calc';
+import { calcSheetRow, cycleDayUnit, isOddUnit, payslipData, payslipsText, sheetTotals, shiftWeek, weekEnd, weekRangeLabel, weekStartOf, type PayrollIndex } from '@/lib/calc';
 import { formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { findByName } from '@/features/expenses/logic';
@@ -168,8 +168,8 @@ export function WeekSheet({ data, ix, weekStart, projectId, onNavigate, canAdd, 
     if (!week) { toast('Tuần này chưa lưu — lưu tuần trước rồi mới in phiếu lương', 'error'); return; }
     if (dirty) { toast('Còn thay đổi chưa lưu — lưu tuần trước để phiếu lương đúng số', 'error'); return; }
     const sat = weekEnd(weekStart);
-    const ids = data.lines.filter((l) => l.week_id === week.id).sort((a, b) => a.position - b.position).map((l) => l.worker_id);
-    setSlip(ids.map((id) => payslipText(payslipData(ix, id, weekStart, sat), data.workerName(id), data.projectName)).join('\n\n'));
+    const ids = [...new Set(data.lines.filter((l) => l.week_id === week.id).sort((a, b) => a.position - b.position).map((l) => l.worker_id))];
+    setSlip(payslipsText(ids.map((id) => ({ slip: payslipData(ix, id, weekStart, sat), workerName: data.workerName(id) })), data.projectName));
   };
   const doDelete = () => {
     if (!week) return;

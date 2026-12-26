@@ -119,6 +119,7 @@ test('Điện thoại: nút Lưu chi phí đủ to, bảng con là danh sách g�
   await page.getByTestId('hdtp-zalo').click();
   await expect(page.getByText('Đã chép — dán vào Zalo')).toBeVisible();
   const clip = await page.evaluate(() => navigator.clipboard.readText());
-  expect(clip).toContain('CÔNG NỢ THẦU PHỤ');
+  expect(clip).toContain('HỢP ĐỒNG THẦU PHỤ');
+  expect(clip).not.toMatch(/Đã trả|CÒN PHẢI TRẢ/); // chỉ giá trị hợp đồng
   expect(errors).toEqual([]);
 });
