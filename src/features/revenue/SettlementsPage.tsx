@@ -234,7 +234,7 @@ export function SettlementsPage() {
         {shown.length === 0 ? <EmptyState icon="fact_check" title="Chưa có quyết toán trong kỳ này" /> : (
           <div className="tbl">
             <table data-testid="qt-history">
-              <thead><tr><th>Ngày</th><th className="w-[32%]">Công trình</th><th className="w-[28%] col-pc">Nội dung</th><th>Loại</th><th className="!text-right">Giá trị trước</th><th className="!text-right">Số quyết toán</th><th /></tr></thead>
+              <thead><tr><th>Ngày</th><th className="w-[32%]">Công trình</th><th className="w-[28%] col-pc">Nội dung</th><th>Loại</th><th className="!text-right col-tab">Giá trị trước</th><th className="!text-right">Số quyết toán</th><th /></tr></thead>
               <tbody>
                 {shown.map(({ s, before, auto }) => (
                   <tr key={s.id} className="cursor-pointer" tabIndex={0} onClick={() => open(s)} onKeyDown={(e) => { if (e.key === 'Enter') open(s); }}>
@@ -242,7 +242,7 @@ export function SettlementsPage() {
                     <td className="max-w-0 truncate" title={data.projectName(s.project_id)}><b className="font-semibold">{data.projectName(s.project_id)}</b></td>
                     <td className="col-pc max-w-0 truncate text-muted" title={s.note ?? ''}>{s.note}</td>
                     <td>{kindPill(s)}</td>
-                    <td className="num text-right text-muted">{before ? formatMoney(before) : <span className="text-faint">—</span>}</td>
+                    <td className="num col-tab text-right text-muted">{before ? formatMoney(before) : <span className="text-faint">—</span>}</td>
                     <td className="num text-right"><b className="font-semibold">{valueText(s)}</b></td>
                     <td><span className="inline-flex gap-1">{s.is_final ? <Pill tone="good">Đã chốt</Pill> : null}{auto ? <span className="col-wide"><Pill>Thu {formatMoney(auto.amount)}</Pill></span> : null}</span></td>
                   </tr>

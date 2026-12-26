@@ -101,7 +101,7 @@ export function DetailSheet({ row, onClose, onEdit }: { row: Row | null; onClose
                   <tbody>
                     {lines.data.map((l) => (
                       <tr key={l.id}>
-                        <td>{l.name}{l.note ? <div className="text-[11.5px] text-muted">{l.note}</div> : null}</td>
+                        <td>{l.name}{l.note ? <div className="text-[12px] text-muted">{l.note}</div> : null}</td>
                         <td className="num text-right">{l.quantity === null ? '' : l.quantity.toLocaleString('vi-VN')} {l.unit}</td>
                         <td className="text-right">{l.unit_price === null ? '' : <Money value={l.unit_price} />}</td>
                         <td className="text-right"><Money value={l.amount} /></td>
@@ -240,7 +240,7 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
             <table data-testid="expense-table">
               <thead>
                 <tr>
-                  <th>Ngày</th><th className="w-[15%]">Loại chi phí</th><th className="w-[22%]">Công trình</th><th className="w-[24%]">Nội dung</th><th className="col-pc">Người lập</th><th className="w-[15%] col-pc">Nhà cung cấp</th>
+                  <th>Ngày</th><th className="w-[22%] lg:w-[15%]">Loại chi phí</th><th className="w-[22%]">Công trình</th><th className="w-[24%] col-tab">Nội dung</th><th className="col-pc">Người lập</th><th className="w-[15%] col-pc">Nhà cung cấp</th>
                   <th>Thanh toán</th><th className="col-wide">Nguồn</th><th className="!text-right">Số tiền</th>
                 </tr>
               </thead>
@@ -250,8 +250,8 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
                     <td className="num">{formatDate(r.date)}</td>
                     <td className="max-w-0 truncate font-semibold" title={r.type}>{r.type}</td>
                     <td className="max-w-0 truncate" title={r.project}>{r.project}</td>
-                    <td className="max-w-0 truncate text-muted" title={r.description}>{r.description}</td>
-                    <td className="col-pc">{r.buyer}</td>
+                    <td className="col-tab max-w-0 truncate text-muted" title={r.description}>{r.description}</td>
+                    <td className="cap col-pc">{r.buyer}</td>
                     <td className="col-pc max-w-0 truncate" title={r.supplier}>{r.supplier}</td>
                     <td><PaidPill paid={r.paid} /></td>
                     <td className="col-wide text-muted">{SOURCE_LABEL[r.source] ?? r.source}<HasPhotoMark path={r.photo} /></td>
@@ -261,7 +261,7 @@ function Content({ data, years, yearLabel }: { data: ReportData; years: readonly
               </tbody>
               <tfoot>
                 <tr className="font-bold [&>td]:border-t [&>td]:border-line [&>td]:bg-surface-2">
-                  <td colSpan={4}>Tổng {rows.length.toLocaleString('vi-VN')} khoản chi đang lọc</td><td className="col-pc" /><td className="col-pc" /><td /><td className="col-wide" />
+                  <td className="col-tab" /><td colSpan={3}>Tổng {rows.length.toLocaleString('vi-VN')} khoản chi đang lọc</td><td className="col-pc" /><td className="col-pc" /><td /><td className="col-wide" />
                   <td className="text-right" data-testid="expense-total"><Money value={summary.total} /></td>
                 </tr>
               </tfoot>

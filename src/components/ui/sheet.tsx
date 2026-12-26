@@ -3,7 +3,9 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
+import { useLayoutMode } from '@/app/useLayoutMode';
 import { Button, Icon } from './button';
+import { PhoneAction } from './phone';
 
 type Props = {
   open: boolean;
@@ -20,12 +22,14 @@ const FooterSlot = createContext<HTMLElement | null>(null);
 
 /**
  * Hàng nút Lưu / Hủy của phiếu có thể vừa đứng trong trang vừa đứng trong tấm trượt (HĐ chính, Thu tiền, Sổ QT, HĐ thầu phụ).
- * Trong tấm trượt: đưa xuống đáy cố định như mọi phiếu khác. Đứng riêng trong trang: nằm ngay tại chỗ.
+ * Trong tấm trượt: đưa xuống đáy cố định như mọi phiếu khác. Đứng riêng trong trang (kết quả AI đọc): điện thoại lên thanh nút ở đáy, khổ khác nằm ngay tại chỗ.
  */
-export function FormActions({ children }: { children: ReactNode }) {
+export function FormActions({ children, className }: { children: ReactNode; className?: string }) {
   const slot = useContext(FooterSlot);
+  const phone = useLayoutMode() === 'phone';
   if (slot) return createPortal(children, slot);
-  return <div className="flex flex-wrap justify-end gap-2 border-t border-line-soft px-4 py-3">{children}</div>;
+  if (phone) return <PhoneAction>{children}</PhoneAction>;
+  return <div className={cn('flex flex-wrap justify-end gap-2 border-t border-line-soft px-4 py-3', className)}>{children}</div>;
 }
 
 export function Sheet({ open, onOpenChange, title, children, footer, wide }: Props) {

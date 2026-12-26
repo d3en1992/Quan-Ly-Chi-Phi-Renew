@@ -23,7 +23,7 @@ const toneText = (t?: KpiTone) => (t === 'pos' ? 'text-good' : t === 'neg' ? 'te
  */
 export function KpiStrip({ items }: { items: (Kpi | null | false)[] }) {
   const list = items.filter(Boolean) as Kpi[];
-  const cols = list.length > 4 ? 'sm:max-[1151px]:grid-cols-3 min-[1152px]:grid-flow-col min-[1152px]:auto-cols-fr min-[1152px]:grid-cols-none' : 'sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none';
+  const cols = list.length > 4 ? 'sm:max-[1279px]:grid-cols-3 min-[1280px]:grid-flow-col min-[1280px]:auto-cols-fr min-[1280px]:grid-cols-none' : 'sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none';
   return (
     <div className={cn('grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-[var(--r)] border border-line bg-line-soft', cols)}>
       {list.map((k) => (
@@ -233,7 +233,7 @@ export function MiniList({ items, footer, className, testId }: {
           {it.value !== undefined || it.valueSub ? (
             <div className="shrink-0 text-right">
               {it.value !== undefined ? <div className="num text-[13.5px] leading-snug font-semibold whitespace-nowrap max-sm:text-[15px]">{it.value}</div> : null}
-              {it.valueSub ? <div className="text-[11.5px] leading-snug whitespace-nowrap text-muted max-sm:mt-0.5 max-sm:text-[13px]">{it.valueSub}</div> : null}
+              {it.valueSub ? <div className="text-[12px] leading-snug whitespace-nowrap text-muted max-sm:mt-0.5 max-sm:text-[13px]">{it.valueSub}</div> : null}
             </div>
           ) : null}
           {it.trail ? <div className="flex shrink-0 items-center">{it.trail}</div> : null}
@@ -254,7 +254,7 @@ export function PhoneKpis({ items }: { items: { label: string; value: ReactNode;
     <div className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-[var(--r)] border border-line bg-line">
       {items.map((k, i) => (
         <div key={k.label} className={cn('min-w-0 bg-surface px-3.5 py-2.5', (k.wide || (i === items.length - 1 && items.length % 2 === 1)) && 'col-span-2')}>
-          <small className="block truncate text-[13px] leading-tight text-muted">{k.label}</small>
+          <small className="block truncate text-[13px] leading-snug text-muted">{k.label}</small>
           <b className={cn('num block truncate text-[clamp(14.5px,4.35vw,17px)] leading-snug font-bold', toneText(k.tone))}>{k.value}</b>
           {k.sub ? <span className="block text-[12.5px] leading-tight text-muted">{k.sub}</span> : null}
         </div>

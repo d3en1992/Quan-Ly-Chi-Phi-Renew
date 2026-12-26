@@ -61,7 +61,7 @@ export function YearPicker({ compact = false, tiny = false }: { compact?: boolea
 
 export function Avatar({ name }: { name: string }) {
   return (
-    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-[11px] font-bold text-accent">
+    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">
       {initials(name)}
     </span>
   );

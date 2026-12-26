@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import type { PayMethod, ReceiptScan } from '@shared/scan';
 import { Segmented } from '@/components/ui/data';
 import { Button, Icon } from '@/components/ui/button';
+import { FormActions } from '@/components/ui/sheet';
 import { Combo } from '@/components/ui/combo';
 import { Field, Input, MoneyInput } from '@/components/ui/input';
 import { Card, ErrorState, LoadingState, Pill } from '@/components/ui/misc';
@@ -97,10 +98,10 @@ export function ScanReceipt({ scan, doc, remember, onDone, onRetake }: Props) {
           <div className="grid gap-1 text-xs font-medium text-muted sm:col-span-2"><span>Loại thu</span><div><Segmented value={kind} onChange={setKind} options={KIND_OPTS} /></div></div>
           <Field label="Ghi chú" className="sm:col-span-2"><Input aria-label="Ghi chú phiếu thu" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Đợt 3 — xong sàn tầng 2" /></Field>
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <FormActions className="border-0 p-0">
           <Button onClick={onRetake}><Icon name="close" />Bỏ</Button>
           <Button variant="primary" data-testid="receipt-save" disabled={busy} onClick={() => void submit()}><Icon name="save" />{busy ? 'Đang lưu…' : 'Lưu phiếu thu'}</Button>
-        </div>
+        </FormActions>
       </div>
     </Card>
   );

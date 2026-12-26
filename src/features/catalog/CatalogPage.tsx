@@ -106,7 +106,7 @@ function CatalogTab({ canEdit }: { canEdit: boolean }) {
                     const used = q.data.usage.get(r.id) ?? 0;
                     return (
                       <tr key={r.id}>
-                        <td className="whitespace-normal">{r.name}</td>
+                        <td className="w-full max-w-0 break-words !whitespace-normal">{r.name}</td>
                         {kind !== 'template' ? <td className="num text-right">{used ? `${used.toLocaleString('vi-VN')} khoản` : <span className="text-faint">—</span>}</td> : null}
                         <td className="num col-pc text-muted">{formatDate(r.updated_at)}</td>
                         {canEdit ? (

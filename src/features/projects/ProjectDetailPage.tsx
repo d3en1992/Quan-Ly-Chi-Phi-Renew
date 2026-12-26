@@ -290,9 +290,9 @@ function InvoicesTab({ data, projectId, years, onOpen }: { data: ReportData; pro
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className="cursor-pointer" onClick={() => onOpen(r)}>
-                <td className="num">{formatDate(r.date)}</td><td><b className="font-semibold">{r.type}</b></td>
+                <td className="num">{formatDate(r.date)}</td><td className="cap" title={r.type}><b className="font-semibold">{r.type}</b></td>
                 <td className="max-w-0 truncate text-muted" title={r.description}>{r.description}</td>
-                <td className="col-pc">{r.buyer}</td><td className="col-pc max-w-0 truncate" title={r.supplier}>{r.supplier}</td>
+                <td className="cap col-pc" title={r.buyer}>{r.buyer}</td><td className="col-pc max-w-0 truncate" title={r.supplier}>{r.supplier}</td>
                 <td><PaidPill paid={r.paid} /></td><td className="col-wide text-muted">{SOURCE_LABEL[r.source] ?? r.source}</td>
                 <td className="text-right"><Money value={r.amount} /></td>
               </tr>
@@ -369,14 +369,14 @@ function SubsTab({ data, rows, extra }: { data: ReportData; rows: ReturnType<typ
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
-                <td className="font-semibold">{name(r.subcontractorId)}</td><td className="num">{formatDate(r.date)}</td>
+                <td className="cap font-semibold" title={name(r.subcontractorId)}>{name(r.subcontractorId)}</td><td className="num">{formatDate(r.date)}</td>
                 <td className="text-right"><Money value={r.total} /></td><td className="text-right"><Money value={r.paid} /></td>
                 <td className="text-right">{Math.round(r.debt) > 0 ? <Money value={r.debt} className="text-bad" /> : <Pill tone="good">Đã trả đủ</Pill>}</td>
               </tr>
             ))}
             {extra.map((r) => (
               <tr key={`nc-${r.subcontractorId}`} data-testid="detail-subs-nocontract">
-                <td className="font-semibold">{name(r.subcontractorId)}<div className="text-[11.5px] font-normal text-muted">{paidNote(r.count, r.lastDate)}</div></td>
+                <td className="cap font-semibold" title={name(r.subcontractorId)}>{name(r.subcontractorId)}<div className="text-[12px] font-normal text-muted">{paidNote(r.count, r.lastDate)}</div></td>
                 <td>{noContract}</td>
                 <td className="text-right text-faint">—</td><td className="text-right"><Money value={r.paid} /></td>
                 <td className="text-right text-faint">—</td>

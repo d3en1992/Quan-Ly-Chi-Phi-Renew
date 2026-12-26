@@ -55,7 +55,7 @@ export function DrawingFeaturesPage() {
             >
               <span className="flex items-center justify-between gap-2">
                 <Icon name={f.icon} className={cn('text-[22px]', live ? 'text-accent' : 'text-muted')} />
-                <small className="num text-[11px] text-faint">{Number(f.code)}</small>
+                <small className="num text-[12px] text-faint">{Number(f.code)}</small>
               </span>
               <b className={cn('text-[13.5px] leading-snug', !live && 'text-muted')}>{f.short}</b>
               <span><Pill tone={st.tone}>{st.label}</Pill></span>

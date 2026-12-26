@@ -9,6 +9,7 @@ import { ScanDocPreview } from '@/features/attachments/Attachments';
 import { useMemo, useState } from 'react';
 import type { IdCardScan } from '@shared/scan';
 import { Button, Icon } from '@/components/ui/button';
+import { FormActions } from '@/components/ui/sheet';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { Card, ErrorState, LoadingState, Pill } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
@@ -193,10 +194,10 @@ export function ScanIdCard({ scan, doc: rawDoc, note, onDone, onRetake }: Props)
           </label>
         </div>
 
-        <div className="flex flex-wrap justify-end gap-2">
+        <FormActions className="border-0 p-0">
           <Button onClick={onRetake}><Icon name="close" />Bỏ</Button>
           <Button variant="primary" data-testid="idcard-save" disabled={busy} onClick={() => void doSave()}><Icon name="save" />{busy ? 'Đang lưu…' : 'Lưu vào danh bạ'}</Button>
-        </div>
+        </FormActions>
       </div>
     </Card>
   );

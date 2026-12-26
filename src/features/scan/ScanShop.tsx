@@ -6,6 +6,7 @@ import type { ShopScan } from '@shared/scan';
 import { useAccess } from '@/app/auth';
 import { ZoomableImage } from '@/components/ui/image-zoom';
 import { Button, Icon } from '@/components/ui/button';
+import { FormActions } from '@/components/ui/sheet';
 import { Checkbox } from '@/components/ui/input';
 import { Card, ErrorState, LoadingState, Note, Pill } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
@@ -65,10 +66,10 @@ export function ScanShop({ scan, image, onDone, onRetake }: Props) {
         <div className="grid gap-3">
           <ShopFields value={f} onChange={setF} low={scan.low_confidence} suppliers={suppliers} link={link} setLink={setLink} />
           {error ? <div role="alert" className="rounded-lg bg-bad-soft px-3 py-2 text-[13px] text-bad">{error}</div> : null}
-          <div className="flex flex-wrap justify-end gap-2">
+          <FormActions className="border-0 p-0">
             <Button onClick={onRetake}><Icon name="close" />Bỏ</Button>
             <Button variant="primary" data-testid="shop-save" disabled={save.isPending} onClick={() => void submit()}><Icon name="save" />{save.isPending ? 'Đang lưu…' : 'Lưu cửa hàng'}</Button>
-          </div>
+          </FormActions>
         </div>
       </div>
     </Card>

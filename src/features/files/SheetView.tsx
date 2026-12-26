@@ -75,7 +75,7 @@ export default function SheetView({ data, onError }: { data: Blob; onError: (msg
           <tbody>
             {s.rows.map((r) => (
               <tr key={r.n}>
-                <td className="sticky left-0 bg-surface-2 text-right text-[11px] text-faint">{r.n}</td>
+                <td className="sticky left-0 bg-surface-2 text-right text-[12px] text-faint">{r.n}</td>
                 {r.cells.map((c, i) => <td key={i} colSpan={c.span} className={c.num ? 'num text-right whitespace-nowrap' : 'max-w-[340px] min-w-[40px] whitespace-pre-wrap'}>{c.text}</td>)}
               </tr>
             ))}

@@ -3,7 +3,7 @@
 /* Token màu lấy nguyên từ thiet-ke/giao-dien-mau.html (:root). Sáng / tối theo máy hoặc theo nút đổi. */
 :root {
   --bg: #f3f5f8; --surface: #ffffff; --surface-2: #edf1f5; --line: #d6dde5; --line-soft: #e6ebf0;
-  --fg: #16202a; --muted: #55626f; --faint: #75828f;
+  --fg: #16202a; --muted: #55626f; --faint: #64707c;
   --accent: #1d5db5; --accent-soft: #e2ebf8; --accent-fg: #ffffff;
   --good: #13703f; --good-soft: #dff2e7; --bad: #b72f25; --bad-soft: #fbe4e2; --warn: #8a5407; --warn-soft: #fbeed6;
   --shadow: 0 1px 2px rgba(22, 32, 42, 0.06), 0 8px 24px rgba(22, 32, 42, 0.08);
@@ -13,7 +13,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --bg: #0e141a; --surface: #151d25; --surface-2: #1b252f; --line: #283441; --line-soft: #212c37;
-    --fg: #e5eaf0; --muted: #97a4b2; --faint: #6f7c8a;
+    --fg: #e5eaf0; --muted: #97a4b2; --faint: #8d9aa8;
     --accent: #6fa3f0; --accent-soft: #1a2a40; --accent-fg: #0e141a;
     --good: #4fc283; --good-soft: #15301f; --bad: #f2786c; --bad-soft: #3a1c1a; --warn: #e2aa4e; --warn-soft: #352812;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
@@ -22,7 +22,7 @@
 }
 :root[data-theme='dark'] {
   --bg: #0e141a; --surface: #151d25; --surface-2: #1b252f; --line: #283441; --line-soft: #212c37;
-  --fg: #e5eaf0; --muted: #97a4b2; --faint: #6f7c8a;
+  --fg: #e5eaf0; --muted: #97a4b2; --faint: #8d9aa8;
   --accent: #6fa3f0; --accent-soft: #1a2a40; --accent-fg: #0e141a;
   --good: #4fc283; --good-soft: #15301f; --bad: #f2786c; --bad-soft: #3a1c1a; --warn: #e2aa4e; --warn-soft: #352812;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
@@ -78,6 +78,7 @@
     overflow-x: hidden;
   }
   button { cursor: pointer; }
+  small { font-size: 12.5px; } /* trước theo % nên trong bảng còn 11,2px, khó đọc */
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 }
 
@@ -107,8 +108,11 @@
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Bảng: MỘT khuôn cho cả app (thiet-ke/dong-bo/mau.css): chữ 14, đầu cột 13, hàng cao 42 (máy tính bảng 48).
-   Bảng phải vừa khung, không để cắt cột: ô chữ dài thì `truncate` + max-w, cột phụ thì thêm lớp `col-wide` (ẩn dưới 1344) hoặc `col-pc` (ẩn dưới 1152). */
+   Bảng phải vừa khung, không để cắt cột: ô chữ dài thì `truncate` + max-w, cột phụ thì thêm lớp `col-wide` (ẩn dưới 1344) hoặc `col-pc` (ẩn dưới 1280). */
 .tbl { overflow-x: auto; scrollbar-width: thin; }
+/* Bảng là khối đầu / cuối của thẻ thì bo theo góc thẻ (trước đây góc vuông đè lên góc bo) */
+section > .tbl:first-child { border-top-left-radius: calc(var(--r) - 1px); border-top-right-radius: calc(var(--r) - 1px); }
+section > .tbl:last-child { border-bottom-left-radius: calc(var(--r) - 1px); border-bottom-right-radius: calc(var(--r) - 1px); }
 .tbl table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tbl th { height: 38px; padding: 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); text-align: left; border-bottom: 1px solid var(--line); background: var(--surface); white-space: nowrap; }
 .tbl td { height: 42px; padding: 4px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; white-space: nowrap; }
@@ -126,11 +130,16 @@
 .tbl tr.gr td { height: 36px; background: var(--surface-2); font-weight: 600; }
 .tbl.tbl-tight th, .tbl.tbl-tight td { padding-left: 7px; padding-right: 7px; }
 @media (width < 84rem) { .col-wide { display: none !important; } }
-@media (width < 72rem) { .col-pc { display: none !important; } }
+@media (width < 80rem) { .col-pc { display: none !important; } }
+@media (width < 48rem) { .col-tab { display: none !important; } } /* Z Fold gập dở, máy tính bảng nhỏ */
+/* Ô tên: dài mấy cũng không đẩy cột khác; bảng khóa bề rộng thì chữ không tràn sang ô bên */
+.tbl td.cap { max-width: 210px; overflow: hidden; text-overflow: ellipsis; }
+@media (width < 64rem) { .tbl td.cap { max-width: 138px; } }
+.tbl .table-fixed td { overflow: hidden; }
 /* Bảng ma trận (Phân quyền, Tỉ trọng): nhiều cột thật sự thì cuộn ngang, cột tên đứng yên */
 .tbl-sticky th:first-child, .tbl-sticky td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
-/* Sổ chấm công: màn dưới 1152 thu ô lại cho đủ 7 ngày + tiền trên một màn */
-@media (width >= 40rem) and (width < 72rem) {
+/* Sổ chấm công: màn dưới 1280 thu ô lại cho đủ 7 ngày + tiền trên một màn */
+@media (width >= 40rem) and (width < 80rem) {
   .cc-grid th, .cc-grid td { padding-left: 3px !important; padding-right: 3px !important; }
   .cc-grid th:first-child, .cc-grid td:first-child, .cc-grid .cc-name { padding-left: 12px !important; }
   .cc-grid [data-day-cell] { width: 38px; }

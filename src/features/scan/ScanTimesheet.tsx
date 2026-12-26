@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import type { TimesheetScan } from '@shared/scan';
 import { useAccess } from '@/app/auth';
 import { Button, Icon } from '@/components/ui/button';
+import { FormActions } from '@/components/ui/sheet';
 import { Combo } from '@/components/ui/combo';
 import { ConfirmDialog } from '@/components/ui/confirm';
 import { ZoomableImage } from '@/components/ui/image-zoom';
@@ -101,7 +102,7 @@ function Sheet({ scan, image, compact = false, remember, onDone, onRetake, data 
   /** Phiếu ghi khác tên đang chọn → hiện để đối chiếu */
   const writtenHint = (r: DraftRow) => {
     const w = written.get(r.key);
-    return w && w.trim().toUpperCase() !== r.name.trim().toUpperCase() ? <div className="text-[11px] text-muted" data-testid="ts-written">phiếu ghi “{w}”</div> : null;
+    return w && w.trim().toUpperCase() !== r.name.trim().toUpperCase() ? <div className="text-[12px] text-muted" data-testid="ts-written">phiếu ghi “{w}”</div> : null;
   };
   const setName = (key: string, name: string) => {
     touch(`${key}:name`);
@@ -220,7 +221,7 @@ function Sheet({ scan, image, compact = false, remember, onDone, onRetake, data 
                             v >= 1 ? 'border-transparent bg-good-soft text-good' : v > 0 ? 'border-transparent bg-warn-soft text-warn' : 'text-faint',
                             unsure(`${r.key}:${d}`) && 'ring-2 ring-warn')}
                           onClick={() => setDay(d, cycleDayUnit(v))}>
-                          <small className="text-[10px] font-medium text-muted">{DAY_LABELS[d]}</small>{dayText(v)}
+                          <small className="text-[12px] font-medium text-muted">{DAY_LABELS[d]}</small>{dayText(v)}
                         </button>
                       ))}
                     </div>
@@ -238,7 +239,7 @@ function Sheet({ scan, image, compact = false, remember, onDone, onRetake, data 
                         className={cn('h-9 w-[104px]', !r.wage && UNSURE)} />
                       <div className="min-w-0 flex-1 text-right">
                         <b className="num text-[13.5px] text-fg">{c.netPay ? formatMoney(c.netPay) : '—'}</b>
-                        {r.retail ? <div className="text-[11px]">gồm mua lẻ {formatMoney(r.retail)}</div> : null}
+                        {r.retail ? <div className="text-[12px]">gồm mua lẻ {formatMoney(r.retail)}</div> : null}
                       </div>
                     </div>
                   </div>
@@ -279,7 +280,7 @@ function Sheet({ scan, image, compact = false, remember, onDone, onRetake, data 
                       <td className={num}>{cDay(c.dayUnits)}</td>
                       <td><MoneyInput aria-label={`Lương/ngày dòng ${i + 1}`} value={r.wage} onChange={(v) => { touch(`${r.key}:wage`); setRow(r.key, { wage: v }); }}
                         className={cn('h-8 w-[88px]', !r.wage && UNSURE)} /></td>
-                      <td className={num}><b>{c.netPay ? formatMoney(c.netPay) : '—'}</b>{r.retail ? <div className="text-[11px] font-normal text-muted">gồm mua lẻ {formatMoney(r.retail)}</div> : null}</td>
+                      <td className={num}><b>{c.netPay ? formatMoney(c.netPay) : '—'}</b>{r.retail ? <div className="text-[12px] font-normal text-muted">gồm mua lẻ {formatMoney(r.retail)}</div> : null}</td>
                       <td><Button size="icon" variant="ghost" aria-label={`Bỏ dòng ${i + 1}`} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><Icon name="close" /></Button></td>
                     </tr>
                   );
@@ -330,10 +331,10 @@ function Sheet({ scan, image, compact = false, remember, onDone, onRetake, data 
             </Field>
           </div>
 
-          <div className={cn('flex flex-wrap justify-end gap-2', compact && '[&>button]:h-11 [&>button:last-child]:flex-1 [&>button]:justify-center')}>
+          <FormActions className="border-0 p-0">
             <Button onClick={onRetake}><Icon name="close" />Bỏ</Button>
             <Button variant="primary" data-testid="ts-save" disabled={save.isPending || finishing} onClick={doSave}><Icon name="save" />{save.isPending || finishing ? 'Đang lưu…' : existing ? 'Lưu (thay tuần đã có)' : 'Lưu vào Sổ chấm công'}</Button>
-          </div>
+          </FormActions>
         </div>
       </Card>
       <ConfirmDialog open={confirmOverwrite} onOpenChange={setConfirmOverwrite} title="Thay tuần chấm công đã có?" danger busy={save.isPending} confirmLabel="Thay bằng phiếu này"

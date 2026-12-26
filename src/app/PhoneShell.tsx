@@ -63,7 +63,7 @@ export function PhoneShell() {
               <Icon name="arrow_back" className="!text-[22px]" />
             </Button>
           )}
-          <h1 className={cn('m-0 min-w-0 flex-1 leading-tight font-bold', isMain ? 'truncate text-[20px]' : 'line-clamp-2 text-[17px]')} data-testid={pageTitle ? 'project-title' : undefined}>{pageTitle ?? pageLabel(title)}</h1>
+          <h1 className={cn('m-0 min-w-0 flex-1 font-bold', isMain ? 'truncate text-[20px] leading-snug' : 'line-clamp-2 text-[17px] leading-[1.35]')} data-testid={pageTitle ? 'project-title' : undefined}>{pageTitle ?? pageLabel(title)}</h1>
           <div ref={setHeaderSlot} className="flex shrink-0 items-center empty:hidden" />
           {isMore ? null : <YearPicker compact tiny />}
           <Button size="icon" aria-label="Tìm" className={plain} onClick={() => search.onOpenChange(true)} data-testid="open-search">

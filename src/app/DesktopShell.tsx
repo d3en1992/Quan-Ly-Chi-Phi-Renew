@@ -26,7 +26,7 @@ function SideLink({ item, compact }: { item: NavItem; compact: boolean }) {
       data-nav={item.key}
       className={cn(
         'flex min-w-0 shrink-0 items-center rounded-lg font-medium text-muted hover:bg-surface-2 hover:text-fg',
-        compact ? 'h-[58px] w-full flex-col justify-center gap-[3px] px-0.5 text-center text-[12px] leading-[1.15]' : 'h-[38px] w-full gap-2.5 px-2.5 text-[14px]',
+        compact ? 'h-[58px] w-full flex-col justify-center gap-px px-0.5 text-center text-[12px] leading-[1.35]' : 'h-[38px] w-full gap-2.5 px-2.5 text-[14px]',
         active && 'bg-accent-soft font-semibold text-accent hover:bg-accent-soft hover:text-accent',
       )}
     >
@@ -63,7 +63,7 @@ export function DesktopShell({ compact }: { compact: boolean }) {
           <img src={access.company.logo_url || '/pwa-192x192.png'} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
           {compact ? null : (
             <div className="min-w-0">
-              <b className="block truncate text-sm leading-tight" title={companyShort}>{companyShort}</b>
+              <b className="block truncate text-sm leading-snug" title={companyShort}>{companyShort}</b>
               <small className="block truncate text-[12px] text-muted" title="Quản lý chi phí công trình">Chi phí công trình</small>
             </div>
           )}
@@ -97,7 +97,7 @@ export function DesktopShell({ compact }: { compact: boolean }) {
             <Icon name="search" />
             <span className="truncate">Tìm công trình, hóa đơn, công nhân</span>
             {compact ? null : (
-              <kbd className="ml-auto rounded border border-line bg-surface px-1.5 font-[inherit] text-[11px]">Ctrl K</kbd>
+              <kbd className="ml-auto rounded border border-line bg-surface px-1.5 font-[inherit] text-[12px]">Ctrl K</kbd>
             )}
           </button>
           <div className="flex-1" />

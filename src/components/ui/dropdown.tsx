@@ -77,5 +77,5 @@ export function DropdownCheckItem({
 
 export const DropdownSeparator = () => <DM.Separator className="my-1 h-px bg-line-soft" />;
 export const DropdownLabel = ({ children }: { children: ReactNode }) => (
-  <DM.Label className="px-2.5 py-1.5 text-[11px] font-semibold tracking-wider text-faint uppercase">{children}</DM.Label>
+  <DM.Label className="px-2.5 py-1.5 text-[12px] font-semibold tracking-wider text-faint uppercase">{children}</DM.Label>
 );

@@ -121,13 +121,13 @@ export function PayrollTab({ data, ix, years, yearLabel, phone, onOpenWeek }: Pr
           {rows.map((r) => (
             <tr key={r.key} className="cursor-pointer" onClick={() => toggle(r.key)}>
               <td><input type="checkbox" readOnly checked={ticked.has(r.key)} aria-label={`Chọn ${data.workerName(r.workerId)}`} className="size-[18px] align-middle accent-[var(--accent)]" /></td>
-              <td className="whitespace-nowrap"><b className="font-semibold">{data.workerName(r.workerId)}</b></td>
+              <td className="cap" title={data.workerName(r.workerId)}><b className="font-semibold">{data.workerName(r.workerId)}</b></td>
               <td className="text-center"><RoleTag role={data.workerById.get(r.workerId)?.role ?? r.role} /></td>
               <td className="num text-right">{cDay(r.dayUnits)}</td>
               <td className="text-right"><Money value={r.wageWithAllowance} /></td>
               <td className="text-right"><Money value={r.avgDaily} /></td>
               {week ? <><td className="text-right">{r.deduction ? <span className="num">−{formatMoney(r.deduction)}</span> : <span className="text-faint">—</span>}</td><td className="text-right"><b><Money value={r.netPay} /></b></td></> : null}
-              <td className="w-full max-w-0 truncate text-muted" title={names(r).join(', ')}>{names(r)[0] ?? '—'}{r.projectIds.length > 1 ? <small className="ml-1 rounded bg-surface-2 px-1">+{r.projectIds.length - 1}</small> : null}</td>
+              <td className="w-full max-w-0 text-muted" title={names(r).join(', ')}><span className="flex items-center gap-1"><span className="min-w-0 truncate">{names(r)[0] ?? '—'}</span>{r.projectIds.length > 1 ? <small className="shrink-0 rounded bg-surface-2 px-1">+{r.projectIds.length - 1}</small> : null}</span></td>
             </tr>
           ))}
         </tbody>

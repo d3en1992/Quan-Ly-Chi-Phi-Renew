@@ -22,7 +22,7 @@ const signedPct = (d: number) => `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(
 const shortName = (s: string) => s.replace(/^Định mức\s*[—–-]\s*/i, '');
 
 function Letter({ i }: { i: number }) {
-  return <span aria-hidden className="inline-grid size-5 shrink-0 place-items-center rounded-full bg-accent-soft text-[11px] font-bold text-accent">{LETTERS[i]}</span>;
+  return <span aria-hidden className="inline-grid size-5 shrink-0 place-items-center rounded-full bg-accent-soft text-[12px] font-bold text-accent">{LETTERS[i]}</span>;
 }
 
 function Diff({ d }: { d: number | null | undefined }) {
@@ -44,18 +44,18 @@ function CompareTable({ items, sections }: { items: Item[]; sections: { title: s
         <colgroup><col className="w-[24%]" />{items.map((it) => <col key={it.key} />)}</colgroup>
         <thead>
           <tr className="align-top">
-            <th className="border-b border-line px-3.5 py-2.5 text-left text-[11.5px] font-semibold text-muted">đồng / m² sàn</th>
+            <th className="border-b border-line px-3.5 py-2.5 text-left text-[12px] font-semibold text-muted">đồng / m² sàn</th>
             {items.map((it, i) => (
               <th key={it.key} className="border-b border-line px-3 py-2.5 text-left font-semibold">
                 <span className="flex items-start gap-1.5"><Letter i={i} /><span className="min-w-0 break-words">{shortName(it.name)}</span></span>
-                <span className="mt-0.5 block pl-[26px] text-[11.5px] font-normal text-faint">{area(it.b.tongSan)} · {formatMoney(it.b.tongChi)} đ</span>
+                <span className="mt-0.5 block pl-[26px] text-[12px] font-normal text-faint">{area(it.b.tongSan)} · {formatMoney(it.b.tongChi)} đ</span>
               </th>
             ))}
           </tr>
         </thead>
         {sections.map((s) => (
           <tbody key={s.title}>
-            {s.strong ? null : <tr><td colSpan={items.length + 1} className="border-b border-line-soft bg-surface-2 px-3.5 py-1.5 text-[11.5px] font-semibold text-muted">{s.title}</td></tr>}
+            {s.strong ? null : <tr><td colSpan={items.length + 1} className="border-b border-line-soft bg-surface-2 px-3.5 py-1.5 text-[12px] font-semibold text-muted">{s.title}</td></tr>}
             {s.rows.map((r) => (
               <tr key={r.key} data-compare-row={r.key}>
                 <td className={cn('border-b border-line-soft px-3.5 py-2 break-words', s.strong && 'font-bold')}>{r.label}</td>
@@ -83,12 +83,12 @@ function CompareStack({ items, sections }: { items: Item[]; sections: { title: s
     <div data-testid="tyt-compare">
       <ul className="grid gap-1.5 border-t border-line-soft px-3.5 py-2.5">
         {items.map((it, i) => (
-          <li key={it.key} className="flex items-start gap-2 text-[13px]"><Letter i={i} /><span className="min-w-0"><b className="font-semibold break-words">{shortName(it.name)}</b><span className="block text-[11.5px] text-faint">{area(it.b.tongSan)} · {formatMoney(it.b.tongChi)} đ</span></span></li>
+          <li key={it.key} className="flex items-start gap-2 text-[13px]"><Letter i={i} /><span className="min-w-0"><b className="font-semibold break-words">{shortName(it.name)}</b><span className="block text-[12px] text-faint">{area(it.b.tongSan)} · {formatMoney(it.b.tongChi)} đ</span></span></li>
         ))}
       </ul>
       {sections.map((s) => (
         <div key={s.title}>
-          {s.strong ? null : <div className="border-y border-line-soft bg-surface-2 px-3.5 py-1.5 text-[11.5px] font-semibold text-muted">{s.title}</div>}
+          {s.strong ? null : <div className="border-y border-line-soft bg-surface-2 px-3.5 py-1.5 text-[12px] font-semibold text-muted">{s.title}</div>}
           {s.rows.map((r) => (
             <div key={r.key} data-compare-row={r.key} className="grid gap-1 border-t border-line-soft px-3.5 py-2.5 first:border-t-0">
               <div className={cn('text-[13px]', s.strong ? 'font-bold' : 'font-medium')}>{r.label}</div>
@@ -115,7 +115,7 @@ function BenchmarkCard({ rec, b, canEdit, busy, picked, onToggle, onRename, onRe
     <li className={cn('grid min-w-0 content-start gap-2.5 rounded-[var(--r)] border bg-surface p-3.5', picked ? 'border-accent' : 'border-line')} data-benchmark={rec.id}>
       <div className="min-w-0">
         <b className="block text-[13.5px] font-semibold break-words">{rec.name}</b>
-        <span className="text-[11.5px] text-faint">{[b.loaiCT, area(b.tongSan), `${formatMoney(b.tongChi)} đ`].filter(Boolean).join(' · ')}</span>
+        <span className="text-[12px] text-faint">{[b.loaiCT, area(b.tongSan), `${formatMoney(b.tongChi)} đ`].filter(Boolean).join(' · ')}</span>
       </div>
       <div><b className="num text-[19px] leading-tight font-bold">{formatMoney(b.dgTong)}</b> <span className="text-[12px] text-muted">đ/m²</span></div>
       <div className="flex h-2 gap-px overflow-hidden rounded-full bg-surface-2">
@@ -237,7 +237,7 @@ export function BenchmarkTab({ benchmarks, projects, yearIds, buildLive, canEdit
             <div className="border-t border-line-soft px-3.5 py-2"><Segmented value={view} onChange={setView} options={[{ value: 'group', label: 'Theo nhóm' }, { value: 'type', label: 'Theo loại' }]} /></div>
             {phone ? <CompareStack items={items} sections={sections} /> : <CompareTable items={items} sections={sections} />}
             {view === 'type' && cmp.types.length > SHORT_TYPES ? <div className="flex justify-center p-2"><Button size="sm" variant="ghost" onClick={() => setAllTypes(!allTypes)}><Icon name={allTypes ? 'expand_less' : 'expand_more'} />{allTypes ? 'Thu gọn' : `Xem đủ ${cmp.types.length} loại`}</Button></div> : null}
-            {base && items.some((it) => it.saved) ? <div className="px-3.5 py-2 text-[11.5px] text-faint">Định mức đã lưu giữ số lúc lưu; chọn mục "Công trình" để lấy số mới nhất.</div> : null}
+            {base && items.some((it) => it.saved) ? <div className="px-3.5 py-2 text-[12px] text-faint">Định mức đã lưu giữ số lúc lưu; chọn mục "Công trình" để lấy số mới nhất.</div> : null}
           </>
         )}
       </Card>

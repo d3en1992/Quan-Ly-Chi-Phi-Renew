@@ -35,7 +35,7 @@ const levelClass: Record<Level, string> = {
 
 export function LevelBadge({ level }: { level: Level }) {
   return (
-    <span className={cn('inline-flex rounded-md border px-2 py-[3px] text-[11.5px] font-semibold whitespace-nowrap', levelClass[level])}>
+    <span className={cn('inline-flex rounded-md border px-2 py-[3px] text-[12px] font-semibold whitespace-nowrap', levelClass[level])}>
       {LEVEL_LABEL[level]}
     </span>
   );
@@ -212,7 +212,7 @@ export function RolesTab() {
                 <Fragment key={g.title}>
                   {g.modules.length > 1 ? (
                     <tr data-group={g.title} className="bg-surface-2">
-                      <td className="text-[11px] font-semibold tracking-[.06em] whitespace-nowrap text-muted uppercase">{g.title}</td>
+                      <td className="text-[12px] font-semibold tracking-[.06em] whitespace-nowrap text-muted uppercase">{g.title}</td>
                       <td />
                       {roleList.map((r) => {
                         const lvs = g.modules.map((m) => (r.is_admin ? 'full' : levelOf(r.id, m.key)));
@@ -222,7 +222,7 @@ export function RolesTab() {
                             {canEdit && !r.is_admin ? (
                               <button
                                 type="button"
-                                className="rounded-md px-1.5 py-0.5 text-[11px] text-muted hover:bg-surface"
+                                className="rounded-md px-1.5 py-0.5 text-[12px] text-muted hover:bg-surface"
                                 data-group-cell={`${r.name}|${g.title}`}
                                 title="Đặt cùng một mức cho cả nhóm"
                                 onClick={() => setGroup(r, g.modules.map((m) => m.key), same)}
@@ -274,7 +274,7 @@ export function RolesTab() {
               <tr>
                 <td
                   colSpan={roleList.length + 2}
-                  className="bg-surface-2 text-[11px] tracking-[.06em] text-faint uppercase"
+                  className="bg-surface-2 text-[12px] tracking-[.06em] text-faint uppercase"
                 >
                   Quyền đặc biệt
                 </td>

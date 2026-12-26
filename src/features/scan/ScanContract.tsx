@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import type { ContractScan, FloorAreaScan } from '@shared/scan';
 import { useAccess } from '@/app/auth';
 import { Button, Icon } from '@/components/ui/button';
+import { FormActions } from '@/components/ui/sheet';
 import { Combo } from '@/components/ui/combo';
 import { Checkbox, Field, Input, MoneyInput } from '@/components/ui/input';
 import { DecimalInput } from '@/components/ui/decimal-input';
@@ -155,10 +156,10 @@ export function ScanContract({ scan, doc, remember, lists, onDone, onRetake }: P
           <div><Button size="sm" onClick={() => setAreas((xs) => [...xs, { name: '', area: 0 }])}><Icon name="add" />Thêm phần</Button></div>
         </div>
 
-        <div className="flex flex-wrap justify-end gap-2">
+        <FormActions className="border-0 p-0">
           <Button onClick={onRetake}><Icon name="close" />Bỏ</Button>
           <Button variant="primary" data-testid="contract-save" disabled={busy} onClick={() => void doSave()}><Icon name="save" />{busy ? 'Đang lưu…' : 'Lưu'}</Button>
-        </div>
+        </FormActions>
       </div>
     </Card>
   );

@@ -29,7 +29,7 @@ function WeekChart({ weeks }: { weeks: WeekCost[] }) {
   const gap = weeks.length > 20 ? 2 : 10;
   const labelEvery = weeks.length > 20 ? 4 : 1;
   return (
-    <svg viewBox={`0 0 ${W} ${H + 28}`} role="img" aria-label={`Chi phí ${weeks.length} tuần gần nhất`} className="block h-auto w-full text-[10px] [&_text]:fill-[var(--muted)]">
+    <svg viewBox={`0 0 ${W} ${H + 28}`} role="img" aria-label={`Chi phí ${weeks.length} tuần gần nhất`} className="block h-auto w-full text-[12px] [&_text]:fill-[var(--muted)]">
       {[0, 0.25, 0.5, 0.75, 1].map((f) => {
         const y = H - f * H + 6;
         return (

@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import type { InvoiceScan } from '@shared/scan';
 import { useAccess } from '@/app/auth';
 import { Button, Icon } from '@/components/ui/button';
+import { FormActions } from '@/components/ui/sheet';
 import { ZoomableImage } from '@/components/ui/image-zoom';
 import { Checkbox, Field, Input } from '@/components/ui/input';
 import { Card, Pill } from '@/components/ui/misc';
@@ -217,10 +218,10 @@ export function ScanInvoice({ scan, image, lists, compact = false, remember, onD
               : <><Icon name="error" className="text-warn" />Tổng các dòng <b>lệch</b> số in trên hóa đơn ({formatMoney(total.printed)}): <Pill tone="warn">{total.gap > 0 ? 'thiếu' : 'thừa'} {formatMoney(Math.abs(total.gap))}</Pill> — xem lại dòng tô vàng.</>}
           </div>
 
-          <div className="flex flex-wrap justify-end gap-2">
+          <FormActions className="border-0 p-0">
             <Button onClick={onRetake}><Icon name="close" />Bỏ</Button>
             <Button variant="primary" data-testid="scan-save" disabled={saving} onClick={() => void save()}><Icon name="save" />{saving ? 'Đang lưu…' : 'Lưu vào chi phí'}</Button>
-          </div>
+          </FormActions>
         </div>
       </Card>
       <DuplicateDialog hits={dups?.hits ?? null} lists={lists} busy={saving} onCancel={() => setDups(null)} onConfirm={() => { if (dups) void doSave(dups.input); }} />

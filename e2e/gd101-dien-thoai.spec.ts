@@ -2,6 +2,7 @@
 // không kéo ngang trang, không cắt số tiền, không chữ lọt ra ngoài màn, nút / ô đủ to để bấm, ô nhập chữ 16px (iPhone không tự phóng to).
 import { expect, test, type Page } from '@playwright/test';
 import { E2E_PASSWORD } from './accounts';
+import { scanText } from './scan-text';
 
 test.use({ viewport: { width: 360, height: 800 } });
 
@@ -54,7 +55,7 @@ for (const [group, screens] of Object.entries(SCREENS)) {
       await expect(page.locator('main')).not.toContainText('Đang tải');
       for (const t of taps) { const el = page.locator(t).first(); if (await el.isVisible()) { await el.click(); await page.waitForTimeout(350); } }
       await page.waitForTimeout(150);
-      bad.push(...(await scan(page)).map((x) => `${path} ${taps.join(' › ')} → ${x}`));
+      bad.push(...[...(await scan(page)), ...(await scanText(page))].map((x) => `${path} ${taps.join(' › ')} → ${x}`));
     }
     expect(bad).toEqual([]);
   });

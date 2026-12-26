@@ -65,12 +65,12 @@ export function AccountsTab() {
         </Button>
         <Button size="sm" variant="ghost" title="Đặt lại mật khẩu" onClick={() => setResetting(a)}>
           <Icon name="key" />
-          <span className="sm:max-[1343px]:sr-only">Đặt lại MK</span>
+          <span className="sm:max-[1439px]:sr-only">Đặt lại MK</span>
         </Button>
         {a.id === access.profile.id ? null : (
           <Button size="sm" variant={a.is_locked ? 'ghost' : 'ghost-danger'} title={a.is_locked ? 'Mở khóa' : 'Khóa'} onClick={() => setLocking(a)}>
             <Icon name={a.is_locked ? 'lock_open' : 'block'} />
-            <span className="sm:max-[1343px]:sr-only">{a.is_locked ? 'Mở khóa' : 'Khóa'}</span>
+            <span className="sm:max-[1439px]:sr-only">{a.is_locked ? 'Mở khóa' : 'Khóa'}</span>
           </Button>
         )}
       </div>

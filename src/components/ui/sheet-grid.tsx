@@ -429,7 +429,7 @@ export function sheetCellClass(g: { inRange: boolean; multi: boolean; active: bo
 /** Dòng chú thích phím dưới bảng (chung 2 bảng) */
 export function SheetKeysHint({ extra }: { extra?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-muted [&_kbd]:mr-1 [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-b-2 [&_kbd]:border-line [&_kbd]:bg-surface [&_kbd]:px-[5px] [&_kbd]:font-sans [&_kbd]:text-[11px] [&_kbd]:text-fg">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-muted [&_kbd]:mr-1 [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-b-2 [&_kbd]:border-line [&_kbd]:bg-surface [&_kbd]:px-[5px] [&_kbd]:font-sans [&_kbd]:text-[12px] [&_kbd]:text-fg">
       <span><kbd>Enter</kbd>xuống dòng</span><span><kbd>Tab</kbd>sang ô kế</span><span><kbd>↑↓←→</kbd>di chuyển</span>
       <span><kbd>Shift</kbd><kbd>↑↓←→</kbd>chọn vùng</span><span><kbd>Ctrl</kbd><kbd>C</kbd>/<kbd>V</kbd>chép, dán vùng Excel</span>
       <span><kbd>Ctrl</kbd><kbd>D</kbd>chép ô trên</span><span>kéo <b className="inline-block size-2 bg-accent align-middle" /> góc ô để điền xuống</span>

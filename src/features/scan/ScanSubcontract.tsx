@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { SubcontractScan } from '@shared/scan';
 import { useAccess } from '@/app/auth';
 import { Button, Icon } from '@/components/ui/button';
+import { FormActions } from '@/components/ui/sheet';
 import { Combo } from '@/components/ui/combo';
 import { Checkbox, Field, Input, MoneyInput } from '@/components/ui/input';
 import { Card, ErrorState, LoadingState, Pill } from '@/components/ui/misc';
@@ -109,10 +110,10 @@ export function ScanSubcontract({ scan, doc, remember, onDone, onRetake }: Props
             ) : null}
           </div>
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <FormActions className="border-0 p-0">
           <Button onClick={onRetake}><Icon name="close" />Bỏ</Button>
           <Button variant="primary" data-testid="subcontract-save" disabled={busy} onClick={() => void submit()}><Icon name="save" />{busy ? 'Đang lưu…' : 'Lưu hợp đồng thầu phụ'}</Button>
-        </div>
+        </FormActions>
       </div>
     </Card>
   );

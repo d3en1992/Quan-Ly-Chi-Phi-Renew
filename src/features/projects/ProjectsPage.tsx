@@ -169,9 +169,9 @@ function ProjectsPage() {
       <div className="flex items-start justify-between gap-2"><b className="text-[14px] max-sm:text-[16px]">{company.name}</b><Pill>Chi phí chung</Pill></div>
       <div className="text-[12px] text-muted max-sm:text-[13px]">Lương văn phòng, bảo hiểm, thuế phí, sửa máy…</div>
       <dl className="m-0 grid grid-cols-3 gap-2">
-        <div><dt className="text-[11.5px] text-muted max-sm:text-[12.5px]">Tổng chi {yearLabel.replace('Năm ', '')}</dt><dd className="num m-0 font-bold">{formatShortMoney(nums.report.overheadTotal)}</dd></div>
-        <div><dt className="text-[11.5px] text-muted max-sm:text-[12.5px]">Đã phân bổ</dt><dd className="num m-0 font-bold">{nums.report.overheadTotal > 0 ? '100%' : '—'}</dd></div>
-        <div><dt className="text-[11.5px] text-muted max-sm:text-[12.5px]">CT gánh</dt><dd className="num m-0 font-bold">{nums.overheadBearers}</dd></div>
+        <div><dt className="text-[12px] text-muted max-sm:text-[12.5px]">Tổng chi {yearLabel.replace('Năm ', '')}</dt><dd className="num m-0 font-bold">{formatShortMoney(nums.report.overheadTotal)}</dd></div>
+        <div><dt className="text-[12px] text-muted max-sm:text-[12.5px]">Đã phân bổ</dt><dd className="num m-0 font-bold">{nums.report.overheadTotal > 0 ? '100%' : '—'}</dd></div>
+        <div><dt className="text-[12px] text-muted max-sm:text-[12.5px]">CT gánh</dt><dd className="num m-0 font-bold">{nums.overheadBearers}</dd></div>
       </dl>
     </div>
   ) : null;

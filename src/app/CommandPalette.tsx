@@ -310,7 +310,7 @@ export function CommandPalette({ open, onOpenChange, listen = false }: { open: b
           </div>
 
           {phone ? null : (
-            <div className="flex items-center gap-3 border-t border-line-soft px-3 py-1.5 text-[11.5px] text-faint">
+            <div className="flex items-center gap-3 border-t border-line-soft px-3 py-1.5 text-[12px] text-faint">
               <span><kbd>↑</kbd> <kbd>↓</kbd> chọn</span><span><kbd>Enter</kbd> mở</span><span><kbd>Esc</kbd> đóng</span>
             </div>
           )}
@@ -323,7 +323,7 @@ export function CommandPalette({ open, onOpenChange, listen = false }: { open: b
 function Section({ icon, title, count, testId, children }: { icon: string; title: string; count?: number; testId?: string; children: ReactNode }) {
   return (
     <section className="mb-1" data-testid={testId}>
-      <h3 className="m-0 flex items-center gap-1.5 px-3 pt-2 pb-1 text-[11px] font-bold tracking-wide text-faint uppercase">
+      <h3 className="m-0 flex items-center gap-1.5 px-3 pt-2 pb-1 text-[12px] font-bold tracking-wide text-faint uppercase">
         <Icon name={icon} className="text-[15px]" />{title}
         {count ? <span className="font-medium normal-case">· {count}</span> : null}
       </h3>
@@ -340,7 +340,7 @@ function HitRow({ hit, icon }: { hit: Row; icon: string }) {
       <span className="grid min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
           <b className="truncate font-semibold text-fg">{hit.title || '—'}</b>
-          {hit.ai ? <span title="AI tìm thêm" className="shrink-0 rounded-full bg-accent-soft px-1.5 text-[10.5px] font-semibold text-accent">✨ AI</span> : null}
+          {hit.ai ? <span title="AI tìm thêm" className="shrink-0 rounded-full bg-accent-soft px-1.5 text-[12px] font-semibold text-accent">✨ AI</span> : null}
         </span>
         {meta ? <small className="truncate text-[12px] text-muted">{meta}</small> : null}
       </span>

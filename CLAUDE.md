@@ -33,8 +33,8 @@ src/components/ui/  nút, ô nhập, bảng trượt (Sheet), hộp xác nhận,
                     phone.tsx = KHUÔN ĐIỆN THOẠI (GĐ101): PhoneAction (nút chính ở đáy), PhoneHeaderActions (⋮ góc phải), MobileList (1 khung, kẻ mảnh);
                     bộ lọc luôn dùng PhoneFilters, nút Lưu trong phiếu dùng FormActions (sheet.tsx). Màn mới phải thêm vào e2e/gd101-dien-thoai.spec.ts
                     misc.tsx = KHUÔN MÁY TÍNH / MÁY TÍNH BẢNG (GĐ102): PageHeader đưa nút lên cùng hàng tên trang (TabbedPage đặt chỗ sẵn, `own` = trang có tên riêng),
-                    SubTabs `seg` cho tab lồng bên trong, KeyHelp cất phím tắt. Bảng: ô dài `max-w-0 truncate` + `w-[%]` ở <th>, cột phụ thêm lớp `col-wide` / `col-pc`
-                    (index.css). Phiếu nhập luôn mở Sheet. Màn mới phải thêm vào e2e/gd102-may-tinh.spec.ts
+                    SubTabs `seg` cho tab lồng bên trong, KeyHelp cất phím tắt. Bảng: ô dài `max-w-0 truncate` + `w-[%]` ở <th>, cột tên thêm `cap`, cột phụ thêm lớp `col-wide` / `col-pc` / `col-tab`
+                    (index.css). Phiếu nhập luôn mở Sheet. Chữ nhỏ nhất 12px. Màn mới phải thêm vào e2e/gd102-may-tinh.spec.ts (có bài thử tên / SĐT dài như kho thật)
 src/features/reports/  Lợi nhuận, Dashboard, Tra cứu chi phí (chỉ xem) + api.ts `useReportData()` đọc mọi bảng cho công thức
 src/features/cost-allocation/  Tỉ Trọng & Định Mức (công thức ở lib/calc/cost-allocation.ts; jsonb giữ tên trường app cũ: nhomTay, theoHdtp, nhomLoai…)
 src/features/project-files/  Hồ sơ: tệp hợp đồng, dự toán, quyết toán theo công trình (chỉ lưu trữ, không vào công thức tiền; bấm mới tải tệp)

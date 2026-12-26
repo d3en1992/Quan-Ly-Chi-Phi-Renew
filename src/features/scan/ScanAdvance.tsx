@@ -9,6 +9,7 @@ import { useState } from 'react';
 import type { AdvanceScan, PayMethod } from '@shared/scan';
 import { Segmented } from '@/components/ui/data';
 import { Button, Icon } from '@/components/ui/button';
+import { FormActions } from '@/components/ui/sheet';
 import { Combo } from '@/components/ui/combo';
 import { Checkbox, Field, Input, MoneyInput } from '@/components/ui/input';
 import { Card, ErrorState, LoadingState, Pill } from '@/components/ui/misc';
@@ -141,10 +142,10 @@ export function ScanAdvance({ scan, doc, remember, onDone, onRetake }: Props) {
           </div>
           <Field label="Nội dung" className="sm:col-span-2"><Input aria-label="Nội dung phiếu chi" value={note} onChange={(e) => setNote(e.target.value)} placeholder={isSup ? 'Trả tiền sắt thép' : 'Ứng tiền điện nước'} /></Field>
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
+        <FormActions className="border-0 p-0">
           <Button onClick={onRetake}><Icon name="close" />Bỏ</Button>
           <Button variant="primary" data-testid="advance-save" disabled={busy} onClick={() => void save()}><Icon name="save" />{busy ? 'Đang lưu…' : 'Lưu phiếu chi'}</Button>
-        </div>
+        </FormActions>
       </div>
     </Card>
   );

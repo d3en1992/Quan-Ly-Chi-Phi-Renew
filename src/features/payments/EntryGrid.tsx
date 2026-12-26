@@ -126,7 +126,7 @@ export function EntryGrid({ data, calc }: { data: PayData; calc: PayCalc }) {
       </header>
       <div className="tbl">
         <table ref={tableRef} data-testid="pay-grid" className="table-fixed select-none" style={{ minWidth: 660 }} onCopy={grid.onCopy} onPaste={(e) => grid.onPaste(e, (c) => PAY_COLS[c] === 'note')}>
-          <colgroup>{WIDTHS.map((w, i) => <col key={i} className={i === 2 || i === 3 ? 'max-[1151px]:!w-[22%]' : undefined} style={w ? { width: w } : undefined} />)}</colgroup>
+          <colgroup>{WIDTHS.map((w, i) => <col key={i} className={i === 2 || i === 3 ? 'max-[1279px]:!w-[22%]' : undefined} style={w ? { width: w } : undefined} />)}</colgroup>
           <thead><tr><th className="!px-0 !text-center">#</th>{PAY_COLS.map((c) => <th key={c} className={c === 'amount' ? '!text-right' : undefined}>{head[c]}</th>)}</tr></thead>
           <tbody>
             {rows.map((row, r) => {

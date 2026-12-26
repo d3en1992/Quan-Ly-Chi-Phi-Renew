@@ -34,7 +34,7 @@ export function applyHint(l: DocLine, h: PriceHint): DocLine {
 
 /** Ô chữ tự xuống hàng, dòng tự cao theo nội dung: bản chép ẩn giữ chiều cao, textarea phủ đúng lên trên. */
 function WrapCell({ className, value, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { value: string }) {
-  const box = cn('col-start-1 row-start-1 block min-h-[34px] w-full min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] px-2 py-[7px] text-[13px] leading-5', className);
+  const box = cn('col-start-1 row-start-1 block min-h-[38px] w-full min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] px-2 py-[9px] text-[14px] leading-5 max-lg:min-h-[46px] max-lg:py-[13px]', className);
   return (
     <span className="grid min-w-0">
       <span aria-hidden className={cn(box, 'pointer-events-none invisible')}>{`${value}\u200b`}</span>
@@ -81,7 +81,7 @@ export function DocGrid({ lines, onChange, disabled, internal, hints, onSave, te
   });
   const totals = docGroupTotals(lines);
   let g = 0, no = 0;
-  const input = 'block h-[34px] w-full min-w-0 truncate bg-transparent px-2 text-[13px] text-fg outline-none placeholder:text-faint';
+  const input = 'block h-[38px] w-full min-w-0 truncate bg-transparent px-2 text-[14px] text-fg outline-none placeholder:text-faint max-lg:h-[46px]';
   const inner = 'num !bg-warn-soft text-right text-[12.5px]';
   const drop = (to: number) => { if (drag !== null) { grid.snapshot(); setLines((xs) => moveLine(xs, drag, to)); } setDrag(null); setOver(null); };
 

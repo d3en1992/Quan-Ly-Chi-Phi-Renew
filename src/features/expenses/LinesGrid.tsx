@@ -111,7 +111,7 @@ export function LinesGrid({ draft, setDraft, suggestions, compact, bad, unsure, 
                   </td>
                 );
               })}
-              <td className="num text-right">{lineIsBlank(l) ? '' : formatMoney(lineTotal(l))}{l.discount.trim() ? <div className="text-[11px] text-muted">CK {l.discount}</div> : null}</td>
+              <td className="num text-right">{lineIsBlank(l) ? '' : formatMoney(lineTotal(l))}{l.discount.trim() ? <div className="text-[12px] text-muted">CK {l.discount}</div> : null}</td>
               <td className="!p-0 text-center"><button type="button" tabIndex={-1} aria-label={`Xóa dòng ${r + 1}`} className="grid h-[38px] w-full place-items-center text-faint hover:text-bad" onClick={() => removeLine(l.key)}><Icon name="close" className="text-[17px]" /></button></td>
             </tr>
           ))}

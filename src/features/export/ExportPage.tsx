@@ -165,14 +165,14 @@ function exportNotes(st: State, keys: DatasetKey[]): string[] {
 function Col({ n, title, children, testId }: { n: number; title: string; children: ReactNode; testId?: string }) {
   return (
     <Card className="min-w-0">
-      <h2 className="m-0 flex items-center gap-2 border-b border-line bg-accent-soft px-3 py-2.5 text-[11.5px] font-extrabold tracking-[.05em] text-accent uppercase">
-        <span className="grid size-[18px] place-items-center rounded-full bg-accent text-[10.5px] text-accent-fg">{n}</span>{title}
+      <h2 className="m-0 flex items-center gap-2 border-b border-line bg-accent-soft px-3 py-2.5 text-[12px] font-extrabold tracking-[.05em] text-accent uppercase">
+        <span className="grid size-[18px] place-items-center rounded-full bg-accent text-[12px] text-accent-fg">{n}</span>{title}
       </h2>
       <div className="grid gap-3 p-3" data-testid={testId}>{children}</div>
     </Card>
   );
 }
-const Label = ({ children }: { children: ReactNode }) => <div className="text-[10.5px] font-extrabold tracking-[.05em] text-faint uppercase">{children}</div>;
+const Label = ({ children }: { children: ReactNode }) => <div className="text-[12px] font-extrabold tracking-[.05em] text-faint uppercase">{children}</div>;
 function Radio({ name, checked, onChange, children }: { name: string; checked: boolean; onChange: () => void; children: ReactNode }) {
   return (
     <label className="flex cursor-pointer items-center gap-2 py-0.5 text-[13px]">
@@ -193,8 +193,8 @@ function FilterColumn({ st, setFilter, set, projects, years }: { st: State; setF
     <Col n={1} title="Bộ lọc" testId="export-filters">
       <div className="grid gap-0.5">
         <Label>Công trình</Label>
-        <Radio name="pm" checked={f.projectMode === 'all'} onChange={() => setFilter({ projectMode: 'all' })}>Tất cả <span className="ml-auto text-[11.5px] text-faint">{projects.length}</span></Radio>
-        <Radio name="pm" checked={f.projectMode === 'selected'} onChange={() => setFilter({ projectMode: 'selected' })}>Đang chọn <span className="ml-auto text-[11.5px] text-faint">{f.projectIds.length}</span></Radio>
+        <Radio name="pm" checked={f.projectMode === 'all'} onChange={() => setFilter({ projectMode: 'all' })}>Tất cả <span className="ml-auto text-[12px] text-faint">{projects.length}</span></Radio>
+        <Radio name="pm" checked={f.projectMode === 'selected'} onChange={() => setFilter({ projectMode: 'selected' })}>Đang chọn <span className="ml-auto text-[12px] text-faint">{f.projectIds.length}</span></Radio>
         <Radio name="pm" checked={f.projectMode === 'none'} onChange={() => setFilter({ projectMode: 'none' })}>Không gán công trình</Radio>
         {f.projectMode === 'selected' ? (
           <div className="mt-1 grid gap-1">
@@ -212,7 +212,7 @@ function FilterColumn({ st, setFilter, set, projects, years }: { st: State; setF
         ) : null}
         {f.projectMode !== 'all' ? (
           <div className="mt-1.5 grid gap-0.5 rounded-lg bg-surface-2 px-2 py-1.5">
-            <span className="text-[11.5px] text-muted">Danh bạ (khách hàng, công nhân, NCC, thầu phụ)</span>
+            <span className="text-[12px] text-muted">Danh bạ (khách hàng, công nhân, NCC, thầu phụ)</span>
             <Radio name="cb" checked={f.contactsByProject} onChange={() => setFilter({ contactsByProject: true })}>Lọc theo công trình</Radio>
             <Radio name="cb" checked={!f.contactsByProject} onChange={() => setFilter({ contactsByProject: false })}>Lấy tất cả</Radio>
           </div>
@@ -233,7 +233,7 @@ function FilterColumn({ st, setFilter, set, projects, years }: { st: State; setF
             <Input type="date" aria-label="Đến ngày" className="!h-8 !px-1.5" value={t.to} onChange={(e) => setTime({ ...t, to: e.target.value })} />
           </div>
         ) : null}
-        {timeRange(t) ? <span className="text-[11.5px] text-faint">Bảng không có ngày (danh mục, tỉ trọng…) luôn lấy tất cả.</span> : null}
+        {timeRange(t) ? <span className="text-[12px] text-faint">Bảng không có ngày (danh mục, tỉ trọng…) luôn lấy tất cả.</span> : null}
       </div>
 
       <div className="grid gap-0.5">
@@ -283,8 +283,8 @@ function DatasetColumn({ st, set, visible, counts, total }: { st: State; set: (p
                 <label key={d.key} className={cn('flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px]', disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer hover:bg-surface-2')} data-ds={d.key}>
                   <input type="checkbox" className="size-3.5 shrink-0 accent-[var(--accent)]" disabled={disabled} checked={!disabled && st.keys.includes(d.key)} onChange={() => toggle(d.key)} aria-label={d.label} />
                   <span className="min-w-0 flex-1 truncate">{d.label}</span>
-                  {d.tag ? <span className="shrink-0 rounded-full bg-accent-soft px-1.5 text-[10px] font-semibold text-accent">{d.tag}</span> : null}
-                  {c === 0 && !locked ? <span className="shrink-0 text-[10.5px] text-faint">không có trong bộ lọc</span> : null}
+                  {d.tag ? <span className="shrink-0 rounded-full bg-accent-soft px-1.5 text-[12px] font-semibold text-accent">{d.tag}</span> : null}
+                  {c === 0 && !locked ? <span className="shrink-0 text-[12px] text-faint">không có trong bộ lọc</span> : null}
                   <span className="num w-12 shrink-0 text-right text-[12px] text-muted" data-count={d.key}>{locked ? '🔒' : fmtN(c)}</span>
                 </label>
               );
@@ -292,10 +292,10 @@ function DatasetColumn({ st, set, visible, counts, total }: { st: State; set: (p
           </div>
         );
         const head = (
-          <span className={cn('flex flex-1 items-center gap-2 text-[10.5px] font-extrabold tracking-[.06em] text-faint uppercase', g.folded && picked && 'text-fg')}>
+          <span className={cn('flex flex-1 items-center gap-2 text-[12px] font-extrabold tracking-[.06em] text-faint uppercase', g.folded && picked && 'text-fg')}>
             {g.label}{g.folded && picked ? <span className="normal-case">({picked} chọn)</span> : null}
             <span className="h-px flex-1 bg-line" />
-            {g.tag ? <span className={cn('rounded-full px-1.5 text-[9.5px] tracking-normal normal-case', g.tag === 'hay xuất' ? 'bg-good-soft text-good' : 'bg-surface-2 text-muted')}>{g.folded ? `${g.tag} · ${items.length} loại` : g.tag}</span> : null}
+            {g.tag ? <span className={cn('rounded-full px-1.5 text-[12px] tracking-normal normal-case', g.tag === 'hay xuất' ? 'bg-good-soft text-good' : 'bg-surface-2 text-muted')}>{g.folded ? `${g.tag} · ${items.length} loại` : g.tag}</span> : null}
           </span>
         );
         return g.folded ? (
@@ -319,7 +319,7 @@ function OptionsColumn({ st, set, canSeeIds, manySheets }: { st: State; set: (p:
         {(Object.keys(GROUP_MODE_LABEL) as GroupMode[]).map((m) => (
           <Radio key={m} name="gm" checked={st.groupMode === m} onChange={() => set({ groupMode: m })}>{GROUP_MODE_LABEL[m]}</Radio>
         ))}
-        <span className="text-[11.5px] text-faint">
+        <span className="text-[12px] text-faint">
           {st.groupMode === 'per-project' ? 'Có sheet TONG HOP (từ 2 công trình); danh bạ đặt ở TONG HOP.' : st.groupMode === 'one-sheet' ? 'Một sheet DU LIEU, có cột CÔNG TRÌNH — tiện copy / PivotTable.' : 'Mỗi loại 1 sheet, có cột CÔNG TRÌNH.'}
         </span>
         {manySheets ? <Pill tone="warn">Quá nhiều sheet — nên chọn kiểu khác</Pill> : null}
@@ -327,14 +327,14 @@ function OptionsColumn({ st, set, canSeeIds, manySheets }: { st: State; set: (p:
       <div className="grid gap-1">
         <Label>Tùy chọn</Label>
         <Checkbox checked={st.header} onChange={(v) => set({ header: v })} label="Đầu trang công ty + ghi chú bộ lọc" />
-        <span className="text-[11.5px] text-faint">Luôn có dòng TỔNG CỘNG (công thức SUBTOTAL — lọc, xóa dòng vẫn đúng).</span>
+        <span className="text-[12px] text-faint">Luôn có dòng TỔNG CỘNG (công thức SUBTOTAL — lọc, xóa dòng vẫn đúng).</span>
       </div>
       <div className="grid gap-1">
         <Label>Dữ liệu cá nhân 🔒</Label>
         {canSeeIds ? (
           <>
             <Checkbox checked={st.includePrivate} onChange={(v) => set({ includePrivate: v, keys: v ? st.keys : st.keys.filter((k) => !DATASET[k].privateOnly) })} label="Kèm SĐT, CCCD, số tài khoản" />
-            <span className="text-[11.5px] text-faint">File sẽ có dòng đỏ cảnh báo; mỗi lần xuất được ghi nhật ký.</span>
+            <span className="text-[12px] text-faint">File sẽ có dòng đỏ cảnh báo; mỗi lần xuất được ghi nhật ký.</span>
           </>
         ) : (
           <span className="flex items-center gap-1.5 rounded-lg bg-surface-2 px-2.5 py-2 text-[12px] text-muted" data-testid="private-locked"><Icon name="lock" className="text-[16px]" />Cần quyền "Xem SĐT, số CCCD"</span>

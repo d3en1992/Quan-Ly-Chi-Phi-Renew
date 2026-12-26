@@ -98,14 +98,14 @@ export function TrashPage() {
         <Card>
           <div className="tbl" data-testid="trash-table">
             <table>
-              <thead><tr><th>Loại</th><th className="w-[34%]">Nội dung</th><th className="w-[22%] col-pc">Công trình</th><th className="!text-right">Số tiền</th><th className="col-pc">Người xóa</th><th>Ngày xóa</th><th className="w-[1%]" /></tr></thead>
+              <thead><tr><th>Loại</th><th className="w-[34%]">Nội dung</th><th className="w-[22%] col-pc">Công trình</th><th className="!text-right col-tab">Số tiền</th><th className="col-pc">Người xóa</th><th>Ngày xóa</th><th className="w-[1%]" /></tr></thead>
               <tbody>
                 {paged.slice.map((r) => (
                   <tr key={r.key} data-trash={r.key}>
-                    <td className="whitespace-nowrap"><Pill tone="neutral">{r.type}</Pill></td>
+                    <td className="cap"><Pill tone="neutral">{r.type}</Pill></td>
                     <td className="max-w-0" title={r.content}><span className="line-clamp-2 whitespace-normal">{r.content}</span></td>
                     <td className="col-pc max-w-0 truncate" title={r.project}>{r.project}</td>
-                    <td className="num text-right">{r.amount !== null ? formatMoney(r.amount) : ''}</td>
+                    <td className="num col-tab text-right">{r.amount !== null ? formatMoney(r.amount) : ''}</td>
                     <td className="col-pc">{r.deletedBy}</td>
                     <td className="num">{formatDate(r.deletedAt.slice(0, 10))}</td>
                     <td className="text-right whitespace-nowrap"><span className="inline-flex gap-1">{buttons(r)}</span></td>

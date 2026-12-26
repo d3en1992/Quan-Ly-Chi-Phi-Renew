@@ -227,18 +227,18 @@ function ContractsTab({ ctx, onPay }: { ctx: Ctx; onPay: (h: Subcontract) => voi
         ) : (
           <div className="tbl tbl-tight">
             <table data-testid="hdtp-table">
-              <thead><tr><th className="w-[1%] col-pc" /><th className="col-pc">Ngày</th><th>Thầu phụ</th><th className="w-[24%]">Công trình</th><th className="w-[24%] col-wide">Nội dung</th><th className="!text-right">Giá trị</th><th className="!text-right">Đã trả</th><th className="col-wide" style={{ width: 120 }}>Tỉ lệ trả</th><th className="!text-right">Còn phải trả</th>{ctx.canPay ? <th className="w-[1%]" /> : null}</tr></thead>
+              <thead><tr><th className="w-[1%] col-pc" /><th className="col-pc">Ngày</th><th>Thầu phụ</th><th className="w-[24%]">Công trình</th><th className="w-[24%] col-wide">Nội dung</th><th className="!text-right">Giá trị</th><th className="!text-right col-tab">Đã trả</th><th className="col-wide" style={{ width: 120 }}>Tỉ lệ trả</th><th className="!text-right">Còn phải trả</th>{ctx.canPay ? <th className="w-[1%]" /> : null}</tr></thead>
               <tbody>
                 {rows.map(({ h, c }) => (
                   <Fragment key={h.id}>
                     <tr className="cursor-pointer" tabIndex={0} aria-expanded={open === h.id} onClick={() => setOpen(open === h.id ? null : h.id)} onKeyDown={(e) => { if (e.key === 'Enter') setOpen(open === h.id ? null : h.id); }}>
                       <td className="col-pc"><Icon name={open === h.id ? 'expand_more' : 'chevron_right'} className="text-faint" /></td>
                       <td className="num col-pc">{formatDate(h.date)}</td>
-                      <td className="max-w-[170px] truncate"><b className="font-semibold">{data.subcontractorName(h.subcontractor_id)}</b><small className="num block text-muted min-[1152px]:hidden">{formatDate(h.date)}</small></td>
+                      <td className="cap"><b className="font-semibold">{data.subcontractorName(h.subcontractor_id)}</b><small className="num block text-muted min-[1280px]:hidden">{formatDate(h.date)}</small></td>
                       <td className="max-w-0 truncate" title={data.projectName(h.project_id)}>{data.projectName(h.project_id)}</td>
                       <td className="max-w-0 truncate text-muted col-wide" title={h.description ?? ''}>{h.description}</td>
                       <td className="num text-right">{formatMoney(c.total)}</td>
-                      <td className="num text-right">{c.paid ? formatMoney(c.paid) : <Dash />}</td>
+                      <td className="num col-tab text-right">{c.paid ? formatMoney(c.paid) : <Dash />}</td>
                       <td className="col-wide"><Ratio paid={c.paid} total={c.total} /></td>
                       <td className="text-right whitespace-nowrap">{debtCell(c.debt)}</td>
                       {ctx.canPay ? <td className="text-right">{payBtn(h, c.debt)}</td> : null}
@@ -247,7 +247,7 @@ function ContractsTab({ ctx, onPay }: { ctx: Ctx; onPay: (h: Subcontract) => voi
                   </Fragment>
                 ))}
               </tbody>
-              <tfoot><tr><td className="col-pc" /><td className="col-pc" /><td>{rows.length} hợp đồng</td><td /><td className="col-wide" /><td className="num text-right">{formatMoney(T.total)}</td><td className="num text-right">{formatMoney(T.paid)}</td><td className="col-wide" /><td className="num text-right">{formatMoney(T.debt)}</td>{ctx.canPay ? <td /> : null}</tr></tfoot>
+              <tfoot><tr><td className="col-pc" /><td className="col-pc" /><td>{rows.length} hợp đồng</td><td /><td className="col-wide" /><td className="num text-right">{formatMoney(T.total)}</td><td className="num col-tab text-right">{formatMoney(T.paid)}</td><td className="col-wide" /><td className="num text-right">{formatMoney(T.debt)}</td>{ctx.canPay ? <td /> : null}</tr></tfoot>
             </table>
           </div>
         )}
@@ -399,13 +399,13 @@ function SuppliersTab({ ctx, onPay }: { ctx: Ctx; onPay: (supplierName: string) 
         ) : (
           <div className="tbl">
             <table data-testid="ncc-table">
-              <thead><tr><th>Nhà cung cấp</th><th className="w-[30%] col-pc">Công trình</th><th className="!text-right">Số hóa đơn</th><th className="!text-right">Mua nợ</th><th className="!text-right">Đã trả</th><th className="col-pc" style={{ width: 130 }}>Tỉ lệ trả</th><th className="!text-right">Còn nợ</th><th className="w-[1%]" /></tr></thead>
+              <thead><tr><th>Nhà cung cấp</th><th className="w-[30%] col-pc">Công trình</th><th className="!text-right col-pc">Số hóa đơn</th><th className="!text-right">Mua nợ</th><th className="!text-right">Đã trả</th><th className="col-pc" style={{ width: 130 }}>Tỉ lệ trả</th><th className="!text-right">Còn nợ</th><th className="w-[1%]" /></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.supplierId} className="cursor-pointer" tabIndex={0} onClick={() => setStatement(r.supplierId)} onKeyDown={(e) => { if (e.key === 'Enter') setStatement(r.supplierId); }}>
-                    <td className="max-w-[240px] truncate" title={r.name}><b className="font-semibold">{r.name}</b></td>
+                    <td className="cap" title={r.name}><b className="font-semibold">{r.name}</b></td>
                     <td className="col-pc max-w-0 truncate" title={where(r.projectIds)}>{where(r.projectIds)}</td>
-                    <td className="num text-right">{r.count}</td>
+                    <td className="num col-pc text-right">{r.count}</td>
                     <td className="num text-right">{formatMoney(r.creditInvoices)}</td>
                     <td className="num text-right">{r.paid ? formatMoney(r.paid) : <Dash />}</td>
                     <td className="col-pc"><Ratio paid={r.paid} total={r.creditInvoices} /></td>

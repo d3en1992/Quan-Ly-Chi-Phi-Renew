@@ -247,16 +247,16 @@ export function AdvancesTab({ data, ix, years, yearLabel, phone, canAdd }: { dat
         ) : (
           <div className="tbl">
             <table data-testid="adv-table">
-              <thead><tr><th>Công nhân</th><th className="!text-center">Loại</th><th>Công trình gần nhất</th><th className="!text-right">Nợ cũ</th><th className="!text-right">Ứng</th><th className="!text-right">Trả</th><th className="!text-right">Còn nợ</th><th className="w-[1%]" /></tr></thead>
+              <thead><tr><th>Công nhân</th><th className="!text-center">Loại</th><th className="col-pc">Công trình gần nhất</th><th className="!text-right col-tab">Nợ cũ</th><th className="!text-right">Ứng</th><th className="!text-right">Trả</th><th className="!text-right">Còn nợ</th><th className="w-[1%]" /></tr></thead>
               <tbody>
                 {rows.map((r) => {
                   const w = data.workerById.get(r.workerId);
                   return (
                     <tr key={r.workerId} className="cursor-pointer" tabIndex={0} onClick={() => setHist(r.workerId)} onKeyDown={(e) => { if (e.key === 'Enter') setHist(r.workerId); }}>
-                      <td className="whitespace-nowrap"><b className="font-semibold">{w?.name ?? '?'}</b></td>
+                      <td className="cap" title={w?.name}><b className="font-semibold">{w?.name ?? '?'}</b></td>
                       <td className="text-center"><RoleTag role={w?.role} /></td>
-                      <td className="w-full max-w-0 truncate">{r.lastProjectId ? data.projectName(r.lastProjectId) : '—'}</td>
-                      <td className="text-right"><DebtCell v={r.before} /></td>
+                      <td className="col-pc w-full max-w-0 truncate">{r.lastProjectId ? data.projectName(r.lastProjectId) : '—'}</td>
+                      <td className="col-tab text-right"><DebtCell v={r.before} /></td>
                       <td className="text-right">{r.advances ? <span className="num">{formatMoney(r.advances)}</span> : <span className="text-faint">—</span>}</td>
                       <td className="text-right">{r.repays ? <span className="num">{formatMoney(r.repays)}</span> : <span className="text-faint">—</span>}</td>
                       <td className="text-right"><b><DebtCell v={r.total} /></b></td>
@@ -267,8 +267,8 @@ export function AdvancesTab({ data, ix, years, yearLabel, phone, canAdd }: { dat
               </tbody>
               <tfoot>
                 <tr className={cn('font-bold [&>td]:bg-surface-2')}>
-                  <td colSpan={3}>Tổng {rows.length} công nhân</td>
-                  <td className="text-right"><Money value={T.before} /></td><td className="text-right"><Money value={T.adv} /></td><td className="text-right"><Money value={T.rep} /></td><td className="text-right"><Money value={T.total} /></td><td />
+                  <td colSpan={2}>Tổng {rows.length} công nhân</td><td className="col-pc" />
+                  <td className="col-tab text-right"><Money value={T.before} /></td><td className="text-right"><Money value={T.adv} /></td><td className="text-right"><Money value={T.rep} /></td><td className="text-right"><Money value={T.total} /></td><td />
                 </tr>
               </tfoot>
             </table>

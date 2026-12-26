@@ -80,12 +80,12 @@ function LinesSheet({ title, showType, items, canEdit, busy, onAssign, onClose }
                   <td className="num">{formatDate(line.ngay)}</td>
                   <td className="wrap w-full !max-w-none !min-w-[180px]" title={[part.mon ? part.ten : '', line.doiTuong, line.nd].filter(Boolean).join(' · ')}>
                     <span className="line-clamp-2">{part.mon ? part.ten : line.nd}</span>
-                    <span className="line-clamp-1 text-[11.5px] text-faint">{[showType ? line.loai : '', line.doiTuong, part.mon ? line.nd : ''].filter(Boolean).join(' · ')}</span>
+                    <span className="line-clamp-1 text-[12px] text-faint">{[showType ? line.loai : '', line.doiTuong, part.mon ? line.nd : ''].filter(Boolean).join(' · ')}</span>
                   </td>
                   <td className="num text-right">{formatMoney(part.tien)}</td>
                   <td className="whitespace-nowrap">
                     <Pill tone={part.nhom === 0 ? 'bad' : part.nhomSrc === 'tay' ? 'accent' : 'neutral'}>{part.nhom === 0 ? 'Chưa xếp' : `Nhóm ${part.nhom}`}</Pill>
-                    <span className="mt-0.5 block text-[11.5px] text-faint">{SRC_LABEL[part.nhomSrc]}</span>
+                    <span className="mt-0.5 block text-[12px] text-faint">{SRC_LABEL[part.nhomSrc]}</span>
                   </td>
                 </tr>
               ))}
@@ -216,7 +216,7 @@ export function CostAllocationPage({ tab, onTabChange: setTab }: { tab: AllocTab
         <Select aria-label="Công trình" value={project.id} onChange={(e) => setPid(e.target.value)}>{projectOpts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>
         <PhoneKpis items={[{ label: 'Tổng sàn', value: `${m2(sum.tongSan)} m²` }, { label: 'Đơn giá / m²', value: perM2(sum.tongChi, sum.tongSan) }, { label: 'Tổng chi phí', value: formatMoney(sum.tongChi), wide: true }]} />
         <Card className="grid gap-1.5 p-3.5 text-[13px]">
-          <div className="text-[11.5px] font-semibold text-muted">Theo nhóm chi phí</div>
+          <div className="text-[12px] font-semibold text-muted">Theo nhóm chi phí</div>
           {[...COST_GROUP_IDS, 0].filter((n) => n !== 0 || showZero).map((n) => (
             <div key={n} className="flex justify-between gap-3"><span className={n === 0 ? 'text-bad' : ''}>{COST_GROUPS[n]!.ten}</span><b className="num">{formatShortMoney(sum.theoNhom[n] ?? 0)}</b></div>
           ))}
@@ -271,11 +271,11 @@ export function CostAllocationPage({ tab, onTabChange: setTab }: { tab: AllocTab
                     </div>
                     <div className="text-[12px] text-muted break-words">{h.nd || formatDate(h.ngay)}</div>
                     <div className="flex items-center justify-between gap-2">
-                      <Select aria-label={`Nhóm của HĐ ${h.ten}`} disabled={!canEdit || saveAlloc.isPending} className="!h-8 !w-[206px]" value={String(sum.st.theoHdtp[h.id]?.nhom ?? '')} onChange={(e) => setContractGroup(h.id, Number(e.target.value))}>
+                      <Select aria-label={`Nhóm của HĐ ${h.ten}`} disabled={!canEdit || saveAlloc.isPending} className="!h-8 max-lg:!h-10 !w-[206px]" value={String(sum.st.theoHdtp[h.id]?.nhom ?? '')} onChange={(e) => setContractGroup(h.id, Number(e.target.value))}>
                         <option value="">Theo loại / luật</option>
                         {GROUP_OPTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                       </Select>
-                      <span className="text-right text-[11.5px] text-faint">đã trả {formatShortMoney(sum.daTraHdtp.get(h.id) ?? 0)}</span>
+                      <span className="text-right text-[12px] text-faint">đã trả {formatShortMoney(sum.daTraHdtp.get(h.id) ?? 0)}</span>
                     </div>
                   </li>
                 ))}
@@ -339,7 +339,7 @@ export function CostAllocationPage({ tab, onTabChange: setTab }: { tab: AllocTab
                 <tr key={t}>
                   <td className="whitespace-nowrap">{t}</td>
                   <td>
-                    <Select aria-label={`Nhóm của ${t}`} disabled={!canEdit || saveCfg.isPending} className="!h-8 !w-[220px]" value={g.src === 'loai' ? String(g.nhom) : ''}
+                    <Select aria-label={`Nhóm của ${t}`} disabled={!canEdit || saveCfg.isPending} className="!h-8 max-lg:!h-10 !w-[220px]" value={g.src === 'loai' ? String(g.nhom) : ''}
                       onChange={(e) => { const nhomLoai = { ...cfg.nhomLoai }; if (e.target.value === '') delete nhomLoai[k]; else nhomLoai[k] = Number(e.target.value); saveConfig({ nhomLoai }, `Đã lưu nhóm của "${t}"`); }}>
                       <option value="">Mặc định: {gDefault ? `Nhóm ${gDefault}` : 'Chưa xếp'}</option>
                       {GROUP_OPTS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

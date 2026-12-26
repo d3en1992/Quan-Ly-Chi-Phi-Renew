@@ -120,7 +120,7 @@ export function PaymentsPage() {
           <>
             <div className="tbl">
               <table data-testid="pay-history">
-                <thead><tr><th>Ngày</th><th>Loại</th><th>Thầu phụ / NCC</th><th className="w-[26%]">Công trình</th><th className="w-[26%] col-pc">Nội dung</th><th className="!text-right">Số tiền</th><th className="w-[1%]" /></tr></thead>
+                <thead><tr><th>Ngày</th><th className="col-tab">Loại</th><th>Thầu phụ / NCC</th><th className="w-[26%]">Công trình</th><th className="w-[26%] col-pc">Nội dung</th><th className="!text-right">Số tiền</th><th className="w-[1%]" /></tr></thead>
                 <tbody>
                   {paged.slice.map((p) => {
                     const ncc = p.kind === 'supplier_payment';
@@ -128,8 +128,8 @@ export function PaymentsPage() {
                     return (
                       <tr key={p.id} className="cursor-pointer" tabIndex={0} onClick={() => open(p)} onKeyDown={(e) => { if (e.key === 'Enter') open(p); }}>
                         <td className="num whitespace-nowrap">{formatDate(p.date)}</td>
-                        <td className="whitespace-nowrap"><Pill tone={ncc ? 'neutral' : 'accent'}>{ncc ? 'Trả NCC' : KIND_LABEL[p.kind] ?? p.kind}</Pill>{p.closure_id ? <span className="col-wide"> <Pill tone="good">Tất toán</Pill></span> : null}</td>
-                        <td className="max-w-[180px] truncate" title={data.partyName(p)}><b className="font-semibold">{data.partyName(p)}</b></td>
+                        <td className="col-tab whitespace-nowrap"><Pill tone={ncc ? 'neutral' : 'accent'}>{ncc ? 'Trả NCC' : KIND_LABEL[p.kind] ?? p.kind}</Pill>{p.closure_id ? <span className="col-wide"> <Pill tone="good">Tất toán</Pill></span> : null}</td>
+                        <td className="cap" title={data.partyName(p)}><b className="font-semibold">{data.partyName(p)}</b></td>
                         <td className="max-w-0 truncate" title={ncc ? MODE_LABEL[p.allocation_mode] : undefined}>{where(p)}{rest > 0 ? <small className="ml-1 text-warn">chưa chia {formatMoney(rest)}</small> : null}</td>
                         <td className="col-pc max-w-0 truncate text-muted" title={p.note ?? ''}>{p.note}</td>
                         <td className="num text-right whitespace-nowrap">{formatMoney(p.amount)}</td>

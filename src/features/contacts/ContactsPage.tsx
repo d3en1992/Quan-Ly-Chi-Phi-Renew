@@ -32,8 +32,14 @@ const TABS: { key: Tab; label: string; short?: string }[] = [
 const ROLE_LABEL: Record<string, string> = { C: 'Cai', T: 'Thợ', P: 'Phụ' };
 const dim = (t: string) => <span className="text-faint">{t}</span>;
 
-type Col = { head: string; right?: boolean; wrap?: boolean; cell: ReactNode };
-/** Cột phụ ẩn khi màn hẹp (index.css: col-wide dưới 1344, col-pc dưới 1152); bấm dòng vẫn xem đủ */
+type Col = { head: string; right?: boolean; wrap?: boolean; cell: ReactNode; /** Khách hàng, NCC (có cột Địa chỉ dài): màn dưới 1280 bỏ cột này, ghi số dưới tên (chuỗi rỗng = chưa có số) */ under?: string };
+/** Cột phụ ẩn khi màn hẹp (index.css: col-wide dưới 1344, col-pc dưới 1280); bấm dòng vẫn xem đủ */
+/** Bề rộng từng cột (bảng khóa bề rộng): tên dài, 2 số điện thoại thì xuống dòng trong ô, không đẩy cột khác. Cột chữ dài nhất (Địa chỉ, Ghi chú…) lấy phần còn lại */
+const WIDTH: Record<string, string> = {
+  'Khách hàng': 'w-[30%] min-[1280px]:w-[20%]', 'Tên gọi': 'w-[24%] min-[1280px]:w-[17%]', 'Nhân viên': 'w-[24%]', 'Nhà cung cấp': 'w-[36%] min-[1280px]:w-[28%]', 'Thầu phụ': 'w-[34%]', 'Số điện thoại': 'w-[136px]', 'Họ tên đầy đủ': 'w-[15%]',
+  CCCD: 'w-[136px]', 'Số CT': 'w-[70px]', 'Giá trị HĐ': 'w-[136px]', 'T/P': 'w-[70px]', 'Năm sinh': 'w-[88px]', 'Tài khoản app': 'w-[140px]', 'Ngày vào làm': 'w-[120px]',
+  'Mua nợ': 'w-[84px]', 'Hóa đơn': 'w-[88px]', 'Số HĐ': 'w-[76px]', 'Còn phải trả': 'w-[130px]', 'TK nhận lương': 'w-[150px]',
+};
 const HIDE: Record<string, string> = {
   'Họ tên đầy đủ': 'col-pc', CCCD: 'col-pc', 'Năm sinh': 'col-pc', 'Quê quán': 'col-wide', 'TK nhận lương': 'col-wide', 'Tài khoản app': 'col-pc', 'Ngày vào làm': 'col-pc', 'Người liên hệ': 'col-pc', 'Lĩnh vực': 'col-pc',
 };
@@ -89,6 +95,7 @@ export function ContactsPage() {
     : tab === 'customer' ? [{ value: 'has', label: 'Có công trình' }, { value: 'none', label: 'Chưa có công trình' }] : [];
   const filterLabel = tab === 'worker' ? 'T/P' : tab === 'supplier' ? 'Mua nợ' : 'Có công trình';
 
+  const under = (r: RowDef) => r.cols.find((c) => c.under)?.under;
   const openRow = (r: RowDef) => { if (canEdit) setForm({ kind: r.kind, id: r.id }); };
   const doDelete = async () => {
     if (!deleting) return;
@@ -143,12 +150,12 @@ export function ContactsPage() {
       ) : (
         <Card>
           <div className="tbl">
-            <table data-testid="contacts-table">
-              <thead><tr>{heads.map((h) => <th key={h.head} className={cn(h.right && '!text-right', HIDE[h.head])}>{h.head}</th>)}{canEdit ? <th className="w-[1%]" /> : null}</tr></thead>
+            <table data-testid="contacts-table" className="table-fixed">
+              <thead><tr>{heads.map((h) => <th key={h.head} className={cn(h.right && '!text-right', WIDTH[h.head], HIDE[h.head], h.head === 'Số điện thoại' && (tab === 'customer' || tab === 'supplier') && 'col-pc')}>{h.head}</th>)}{canEdit ? <th className="w-[92px]" /> : null}</tr></thead>
               <tbody>
                 {filtered.map((r) => (
                   <tr key={r.id} className={canEdit ? 'cursor-pointer' : ''} onClick={() => openRow(r)}>
-                    {r.cols.map((c, i) => <td key={i} className={cn(c.right ? 'text-right' : c.wrap ? 'wrap' : '', HIDE[c.head])}>{c.cell}</td>)}
+                    {r.cols.map((c, i) => <td key={i} className={cn(c.right ? 'text-right' : 'break-words !whitespace-normal [&_.num]:!whitespace-normal [&_b]:whitespace-normal [&_span]:max-w-full [&_span]:flex-wrap [&_span]:whitespace-normal', HIDE[c.head], c.under !== undefined && 'col-pc')}>{c.cell}{i === 0 && under(r) ? <span className="block text-[13px] text-muted min-[1280px]:hidden">{under(r)}</span> : null}</td>)}
                     {canEdit ? (
                       <td className="!px-1 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         <Button size="icon" variant="ghost" className="max-lg:w-9" aria-label={`Sửa ${r.name}`} onClick={() => openRow(r)}><Icon name="edit" /></Button>
@@ -212,7 +219,7 @@ function buildRows(tab: ContactKind, d: ContactsData, report: ReturnType<typeof 
         id: c.id, kind: 'customer', name: c.name, haystack: [c.name, c.full_name, c.address, phoneText(c.id)], extra: { filter: s.n > 0 ? 'has' : 'none' },
         cols: [
           { head: 'Khách hàng', cell: <b className="font-semibold">{c.name}</b> }, { head: 'Họ tên đầy đủ', cell: <span className={c.full_name ? '' : 'text-faint'}>{c.full_name || 'chưa có'}</span> },
-          { head: 'Số điện thoại', cell: phoneOf(c.id) }, { head: 'Địa chỉ', wrap: true, cell: text(c.address) },
+          { head: 'Số điện thoại', cell: phoneOf(c.id), under: phoneText(c.id) }, { head: 'Địa chỉ', wrap: true, cell: text(c.address) },
           { head: 'CCCD', cell: d.masked.get(c.id)?.id_number ? <Pill tone="good">Đã có</Pill> : dim('—') }, { head: 'Số CT', right: true, cell: <span className="num">{s.n}</span> },
           ...(ctx.money ? [{ head: 'Giá trị HĐ', right: true, cell: <Money value={s.value} /> }] : []),
         ],
@@ -263,13 +270,13 @@ function buildRows(tab: ContactKind, d: ContactsData, report: ReturnType<typeof 
       id: s.id, kind: 'supplier', name: s.name, haystack: [s.name, s.address, s.phone], extra: { filter: s.buys_on_credit ? 'credit' : 'cash' },
       cols: [
         { head: 'Nhà cung cấp', cell: <b className="font-semibold whitespace-nowrap">{s.name}</b> }, { head: 'Địa chỉ', wrap: true, cell: text(s.address) },
-        { head: 'Số điện thoại', cell: s.phone ? <span className="num">{s.phone}</span> : dim('chưa có') },
+        { head: 'Số điện thoại', cell: s.phone ? <span className="num">{s.phone}</span> : dim('chưa có'), under: s.phone ?? '' },
         {
           head: 'Mua nợ',
           cell: (
             <button type="button" role="switch" aria-checked={s.buys_on_credit} aria-label={`Mua nợ ${s.name}`} disabled={!ctx.canEdit}
               onClick={(e) => { e.stopPropagation(); ctx.onToggleCredit(s.id, !s.buys_on_credit); }}
-              className={s.buys_on_credit ? 'text-warn' : 'text-faint'}><Icon name={s.buys_on_credit ? 'toggle_on' : 'toggle_off'} className="!text-[28px]" /></button>
+              className={cn('max-lg:px-2 max-lg:py-1.5', s.buys_on_credit ? 'text-warn' : 'text-faint')}><Icon name={s.buys_on_credit ? 'toggle_on' : 'toggle_off'} className="!text-[28px]" /></button>
           ),
         },
         { head: 'Hóa đơn', right: true, cell: <span className="num">{invoices.get(s.id) ?? 0}</span> },
