@@ -57,3 +57,9 @@ begin
 end $$;
 revoke all on function public.guard_doc_advance() from public, anon, authenticated;
 create trigger settlement_docs_advance before insert or update on public.settlement_docs for each row execute function public.guard_doc_advance();
+
+-- ============ 3) Quản lý lập được bảng quyết toán ============
+-- Kho online đang để Quản lý = Ẩn ở mục Quyết toán: mở mức Nhập (thêm, sửa bảng của mình). Đang cao hơn thì giữ nguyên.
+insert into public.role_permissions (role_id, module, level, company_id)
+select r.id, 'settlements', 'add', r.company_id from public.roles r where r.id = '00000000-0000-0000-0000-0000000000a3'
+on conflict (role_id, module) do update set level = 'add' where public.role_permissions.level in ('none', 'view');
